@@ -25,8 +25,9 @@ export class Drones {
   #list = []; #raf = 0; #last = 0; #view = viewFrom(0, 90, 0); #sensor = false; #sprites; #ctx; #next = 0; #bolts = []; #listen;
 
   // on: { hurt(dmg), hit(head, weapon), down(drone, x, y), wave(n), charge(), over() }
-  constructor({ canvas, stage, video, zoom, on }) {
-    Object.assign(this, { canvas, stage, video, zoom, on, hp: 100, score: 0, wave: 0, grenades: 0, kills: 0, over: false });
+  // match: μέσα σε αγώνα. Έρχονται μόνο με send(), και τη ζωή την κρατά ο αγώνας.
+  constructor({ canvas, stage, video, zoom, on, match = false }) {
+    Object.assign(this, { canvas, stage, video, zoom, on, match, hp: 100, score: 0, wave: 0, grenades: 0, kills: 0, over: false });
     this.#ctx = canvas.getContext('2d');
     this.#sprites = Object.fromEntries(['front', 'left', 'right'].map((n) => [n, Object.assign(new Image(), { src: `img/drone-${n}.webp` })]));
     this.#listen = (e) => {
@@ -43,7 +44,7 @@ export class Drones {
 
   start() {
     addEventListener('deviceorientation', this.#listen);
-    this.#next = performance.now() + 1200;
+    this.#next = this.match ? Infinity : performance.now() + 1200;
     this.#last = performance.now();
     this.#raf = requestAnimationFrame((t) => this.#tick(t));
   }
@@ -53,6 +54,8 @@ export class Drones {
     removeEventListener('deviceorientation', this.#listen);
     this.#ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
+  send(count) { this.#next = 0; this.#spawn(count); }
+  clear() { this.#list = []; this.#bolts = []; this.#ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); }
   turn(view) { // λίγο φιλτράρισμα για να μην τρέμουν
     const k = 0.45, mix = (p, q) => { const v = p.map((x, i) => x + (q[i] - x) * k), n = Math.hypot(...v) || 1; return v.map((x) => x / n); };
     this.#view = Object.fromEntries(Object.entries(view).map(([n, v]) => [n, mix(this.#view[n], v)]));
@@ -66,12 +69,12 @@ export class Drones {
   get alive() { return this.#list.filter((d) => !d.dying).length; }
 
   // ---------- Κύματα ----------
-  #spawn() {
-    this.wave++;
+  #spawn(sent) {
+    this.wave = sent ? 2 : this.wave + 1;
     if (this.wave > 1) this.hp = Math.min(100, this.hp + 25);
     this.grenades = 2;
     const facing = Math.atan2(this.#view.ahead[0], this.#view.ahead[1]), spread = this.#sensor ? Math.min(150, 38 + this.wave * 16) : 11;
-    const count = Math.min(7, 1 + this.wave), heavy = Math.floor(this.wave / 3);
+    const count = sent ?? Math.min(7, 1 + this.wave), heavy = sent ? +(Math.random() < 0.18) : Math.floor(this.wave / 3);
     for (let i = 0; i < count; i++) {
       const big = i < heavy;
       this.#list.push({
@@ -79,7 +82,7 @@ export class Drones {
         hp: big ? 160 : 55, va: 0, ve: 0, to: 0, tilt: 0, age: 0, bob: rand(0, 6), charge: 0, wait: rand(2.6, 5.2) / (1 + this.wave * 0.07), flash: 0, dying: 0, spin: 0,
       });
     }
-    this.on.wave(this.wave);
+    this.on.wave(sent ?? this.wave);
   }
 
   #where(d) { return project(direction(d.az, d.el), this.#view, this.focal); }
@@ -116,6 +119,7 @@ export class Drones {
     if (d.hp > 0) return;
     d.dying = 0.001; d.spin = rand(-9, 9); d.fall = 0;
     this.kills++;
+    this.on.killed?.(d);
     this.score += (d.big ? 250 : 100) * (head ? 1.5 : 1);
   }
 
@@ -124,7 +128,7 @@ export class Drones {
     if (this.over) return;
     const dt = Math.min(0.05, (now - this.#last) / 1000);
     this.#last = now;
-    if (!this.#list.length) {
+    if (!this.#list.length && !this.match) {
       if (!this.#next) this.#next = now + 2600;
       if (now >= this.#next) { this.#next = 0; this.#spawn(); }
     }
@@ -140,6 +144,7 @@ export class Drones {
       d.va += ((d.wa - d.az) * 1.5 - d.va * 1.7) * dt * speed; d.ve += ((d.we - d.el) * 1.5 - d.ve * 1.9) * dt * speed;
       d.va = Math.max(-0.65, Math.min(0.65, d.va));
       d.az += d.va * dt * speed; d.el += d.ve * dt * speed + Math.sin(d.age * 2.2 + d.bob) * 0.0009;
+      if (this.match && d.age > 28) { d.goal = 40; d.wait = 9; d.charge = 0; if (d.dist > 24) d.gone = true; } // βαρέθηκε, φεύγει
       d.dist += (d.goal - d.dist) * dt * 0.35;
       d.tilt += (d.va * 0.55 - d.tilt) * Math.min(1, dt * 5);
       d.wait -= dt;
@@ -149,9 +154,9 @@ export class Drones {
         if (d.charge >= 1.15) { // βολή προς εσένα
           d.charge = 0; d.wait = rand(2.4, 4.6) / (1 + this.wave * 0.08);
           this.#bolts.push({ d, age: 0 });
-          this.hp = Math.max(0, this.hp - (d.big ? 18 : 10));
+          if (!this.match) this.hp = Math.max(0, this.hp - (d.big ? 18 : 10));
           this.on.hurt(d.big ? 18 : 10);
-          if (!this.hp) { this.on.over(); return; }
+          if (!this.match && !this.hp) { this.on.over(); return; }
         }
       }
     }

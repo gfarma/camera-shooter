@@ -1,4 +1,4 @@
-import { Game, WEAPONS, GUNS, GRENADE, RULES, MODES, STATIONS, shotDamage, weaponsFor, allies } from './logic.js';
+import { Game, DRONE, WEAPONS, GUNS, GRENADE, RULES, MODES, STATIONS, shotDamage, weaponsFor, allies } from './logic.js';
 import { Host, Client, cleanCode } from './net.js';
 import { Vision, openCamera, keepCamera } from './vision.js';
 import { learnLook, lookName, compare, aimAt, boxQuad } from './vision-math.js';
@@ -54,7 +54,7 @@ const body = new BodyFx({
 
 const player = (id) => state?.players.find((p) => p.id === id);
 const self = () => player(me);
-const nameOf = (id) => (id === me ? 'εσύ' : player(id)?.name ?? '?');
+const nameOf = (id) => (id === null ? 'drone' : id === me ? 'εσύ' : player(id)?.name ?? '?');
 vision.roster = () => (state?.players ?? []).map((p) => ({ id: p.id, looks: p.look ? [p.look, ...(myLooks.has(p.id) ? [myLooks.get(p.id)] : [])] : [] }));
 
 let toastTimer;
@@ -200,11 +200,14 @@ function handle(pid, m) { // τρέχει μόνο στο κινητό που έ
   else if (m.t === 'throw') game.throwGrenade(pid, now);
   else if (m.t === 'boom') game.explode(pid, m.hits, now);
   else if (m.t === 'take') game.take(pid, m.kind, now);
+  else if (m.t === 'sting') game.droneHit(pid, m.dmg, now);
+  else if (m.t === 'downed') game.droneDown(pid);
   else if (m.t === 'early') game.early(pid, now);
   else if (m.t === 'raised') game.setRaised(pid, m.on);
   else if (m.t === 'team') game.switchTeam(m.id);
   else if (m.t === 'mode' && pid === me) game.setMode(m.mode);
   else if (m.t === 'stations' && pid === me) game.setStations(m.on);
+  else if (m.t === 'drones' && pid === me) game.setDrones(m.on);
   else return;
   sync();
 }
@@ -278,6 +281,8 @@ function renderLobby() {
   $('modeInfo').textContent = MODES[state.mode].info;
   $('stationsRow').hidden = state.mode === 'duel';
   $('stations').checked = state.stations; $('stations').disabled = !game;
+  $('dronesRow').hidden = state.mode === 'duel';
+  $('withDrones').checked = state.drones; $('withDrones').disabled = !game;
   $('start').disabled = !state.canStart;
   const need = MODES[state.mode].min - state.players.length;
   $('lobbyHint').textContent = visionState < 0 ? 'Η αναγνώριση δεν φόρτωσε. Κάνε ανανέωση στη σελίδα και ξαναμπές.' : {
@@ -295,6 +300,7 @@ $('modes').append(...Object.entries(MODES).map(([k, m]) => {
   return b;
 }));
 $('stations').onchange = (e) => send({ t: 'stations', on: e.target.checked });
+$('withDrones').onchange = (e) => send({ t: 'drones', on: e.target.checked });
 
 $('start').onclick = () => { if (game.start(Date.now())) sync(); };
 $('again').onclick = () => { if (game.backToLobby()) sync(); };
@@ -409,7 +415,7 @@ function beginMatch() {
   side = self()?.side ?? null;
   resetArms();
   show('game');
-  arsenal.start(); if (!solo) body.start();
+  arsenal.start(); if (!solo) { body.start(); startSwarm(); }
   stayAwake();
   if (side === 'zombie') say('Είσαι το ζόμπι. Κυνήγησέ τους!', true);
   else if (side === 'human') say('Ένα ζόμπι είναι ανάμεσά σας. Τρέξε!', true);
@@ -501,7 +507,7 @@ function shoot() {
   fx.shot(scoped, w.cooldownMs);
   tally.shots++;
   if (duel && drawAt === null) { send({ t: 'early' }); return; }
-  if (solo) solo.shoot(weapon); else judge(weapon, duel ? now - drawAt : undefined);
+  if (solo || swarm?.aimed(weapon)) { (solo ?? swarm).shoot(weapon); } else judge(weapon, duel ? now - drawAt : undefined);
   if (ammo[weapon] === 0) setTimeout(() => { if (ammo[weapon] === 0) reload(); }, Math.min(1150, w.cooldownMs)); // πρώτα η βολή και η όπλιση
 }
 
@@ -555,6 +561,7 @@ async function explode() {
   const hits = new Map();
   capture($('cam'), $('stage'));
   try {
+    swarm?.explode();
     const { now } = await Promise.race([vision.look(true), new Promise((_, no) => setTimeout(no, 1500))]);
     for (const t of now.targets) if (isEnemy(t) && !(hits.get(t.id) < t.dist)) hits.set(t.id, t.dist);
   } catch { /* χωρίς εικόνα σκάει χωρίς να πετύχει κανέναν */ }
@@ -579,11 +586,18 @@ function pellets(pass, spread) {
 
 let hintAt = 0;
 function aimHint(a) {
+  const d = swarm?.aimed(weapon);
+  if (d) { // το drone είναι ανάμεσα, οπότε τρώει αυτό τη σφαίρα
+    hintAt = performance.now();
+    $('target').textContent = `drone, ${d.dist.toFixed(0)} μ.`;
+    $('cross').classList.toggle('enemy', shotDamage(WEAPONS[weapon], d.dist) > 0);
+    return;
+  }
   const p = a?.id && a.id !== me ? player(a.id) : null;
   if (p) {
     hintAt = performance.now();
     const friend = !isEnemy(a);
-    $('target').textContent = friend ? `${p.name}, δικός σου` : `${a.dist.toFixed(0)} μ.`;
+    $('target').textContent = friend ? `${p.name}, δικός σου` : ''; // όνομα και απόσταση γράφονται πάνω από το κεφάλι του
     $('cross').classList.toggle('enemy', !friend && p.alive && shotDamage(WEAPONS[weapon], a.dist) > 0); // κόκκινο μόνο αν φτάνει το όπλο
     aimedDist = a.dist;
   } else if (performance.now() - hintAt > 350) {
@@ -686,6 +700,7 @@ function onEvent(ev) {
     if (onMe) {
       play('hurt'); navigator.vibrate?.(ev.dmg > 30 ? 220 : 90);
       $('hurt').animate([{ opacity: Math.min(1, 0.45 + ev.dmg / 80) }, { opacity: 0 }], 550);
+      if (ev.weapon === 'drone') play('claw');
       if (ev.weapon === 'grenade') { play('boom'); fx.explosion(1, false); } else fx.hurt(ev.dmg);
     }
   } else if (ev.e === 'blocked' && mine) toast('Μόλις ξαναμπήκε, έχει προστασία', 900);
@@ -711,6 +726,9 @@ function onEvent(ev) {
   } else if (ev.e === 'took') {
     if (mine) { play('took'); toast(STATIONS[ev.kind].gives, 2000); say(STATIONS[ev.kind].name); if (ev.kind === 'ammo') { clearTimeout(reloading); reloading = 0; hush(`${weapon}-reload`); ammo = fullAmmo(); fx.reset(); setTimeout(renderAmmo, 60); } }
     else feed(`${nameOf(ev.by)}: ${STATIONS[ev.kind].name}`);
+  } else if (ev.e === 'downed' && mine) {
+    toast(ev.point ? '+1 πόντος' : `+${DRONE.heal} ζωή, ακόμα ${ev.left} για πόντο`, 1500);
+    if (ev.point) play('took');
   } else if (ev.e === 'denied' && onMe) { play('denied'); toast(ev.why === 'full' ? 'Είσαι ήδη γεμάτος' : `Ξαναγεμίζει σε ${Math.ceil(ev.wait / 1000)}″`, 1400); }
   else if (ev.e === 'draw') { drawAt = performance.now(); play('draw'); navigator.vibrate?.(250); renderHud(); }
   else if (ev.e === 'foul') { play('denied'); if (mine) say('Βιάστηκες!', true); }
@@ -726,7 +744,7 @@ function renderHud() {
   const p = self();
   if (!p) return;
   if (solo) { droneHud(p); return; }
-  checkRole();
+  checkRole(); tickSwarm(p);
   const since = Date.now() - stateAt, duel = state.mode === 'duel';
   const left = Math.min(RULES.matchMs, Math.max(0, state.left - since));
   const sec = Math.ceil(left / 1000);
@@ -768,6 +786,37 @@ function renderHud() {
   } else cover.className = '';
 }
 setInterval(() => { if (state?.phase === 'countdown' || state?.phase === 'playing') renderHud(); }, 150);
+
+// ---------- Drones μέσα στον αγώνα ----------
+// Κάθε κινητό βλέπει τα δικά του: μέσα σε κτίριο τα κινητά δεν ξέρουν πού βρίσκεται το ένα ως προς το άλλο.
+let swarm = null, swarmAt = 0;
+function startSwarm() {
+  stopSwarm();
+  if (!state?.drones || state.mode === 'duel') return;
+  swarm = new Drones({
+    canvas: $('air'), stage: $('stage'), video: $('cam'), zoom: () => (scoped ? WEAPONS[weapon].zoom : 1), match: true,
+    on: {
+      hit: (head, w) => onEvent({ e: 'hit', by: me, head, weapon: w }),
+      hurt: (dmg) => send({ t: 'sting', dmg }),
+      killed: () => send({ t: 'downed' }),
+      charge: () => play('beep'),
+      down: (d, x, y, size, seen) => { play('boom-far'); if (seen) fx.blast(x, y, size); },
+      wave: (n) => { feed(n > 1 ? `${n} drones σε κυνηγούν` : 'Drone σε κυνηγάει'); say(n > 1 ? 'Έρχονται drones!' : 'Έρχεται drone!'); },
+    },
+  });
+  swarm.start();
+  swarmAt = performance.now() + 14000;
+}
+function stopSwarm() { if (swarm) { swarm.stop(); swarm = null; hum(0); } }
+
+function tickSwarm(p) {
+  if (!swarm || state.phase !== 'playing') return;
+  const now = performance.now();
+  if (!p.alive || p.side === 'zombie') { if (swarm.alive) swarm.clear(); swarmAt = Math.max(swarmAt, now + 9000); }
+  else if (swarm.alive) swarmAt = now + 11000 + Math.random() * 12000; // το επόμενο μετράει από τότε που καθάρισε
+  else if (now >= swarmAt) { swarmAt = now + 20000; swarm.send(Game.swarm(state.players, me)); }
+  hum(swarm.threat);
+}
 
 // ---------- Προπόνηση με drones ----------
 let solo = null;
@@ -845,7 +894,7 @@ $('quit').addEventListener('pointerdown', () => { if (solo) endDrones(); });
 function cell(text, tag = 'td') { const el = document.createElement(tag); el.textContent = text; return el; }
 
 function showResults() {
-  release(); setScope(false); arsenal.stop(); body.stop();
+  release(); setScope(false); arsenal.stop(); body.stop(); stopSwarm();
   const w = state.winner, p = self();
   const won = !!w && (w.id === me || (w.side && w.side === p?.side));
   $('winner').textContent = !w ? 'Ισοπαλία' : won ? 'Νίκησες!' : w.id ? `Νικητής: ${player(w.id)?.name ?? ''}` : { a: 'Νίκησε η ομάδα Α', b: 'Νίκησε η ομάδα Β', zombie: 'Νίκησαν τα ζόμπι', human: 'Οι άνθρωποι άντεξαν' }[w.side];

@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, RULES, WEAPONS, STATION_WAIT, weaponsFor } from '../js/logic.js';
 
-function match(mode, n = 3, { random = () => 0, stations = false } = {}) {
+function match(mode, n = 3, { random = () => 0, stations = false, drones = false } = {}) {
   const events = [], g = new Game((e) => events.push(e), random), ids = ['a', 'b', 'c', 'd'].slice(0, n);
   ids.forEach((id, i) => { g.join(id, id); g.setLook(id, [[i / 4, 0.5, 0.5, 1]]); g.setReady(id); });
-  g.setStations(stations);
+  g.setStations(stations); g.setDrones(drones);
   assert.ok(g.setMode(mode));
   assert.ok(g.start(0), g.missing());
   g.tick(RULES.countdownMs);
@@ -95,4 +95,22 @@ test('μαχαίρι: μόνο από δίπλα, δύο χτυπήματα, 3 �
   const m = match('teams', 2); slay(m.g, 'a', 'b', m.t, 'knife'); assert.equal(m.g.teamScore('a'), 3);
   const w = match('wanted', 2); slay(w.g, 'b', 'a', w.t, 'knife'); assert.equal(w.p('b').score, 4);
   assert.ok(!weaponsFor('duel').includes('knife') && !weaponsFor('drones').includes('knife') && !weaponsFor('zombies', 'zombie').includes('knife'));
+});
+
+test('drones στον αγώνα: χτυπούν, σκοτώνουν χωρίς πόντο σε κανέναν, δίνουν ζωή και πόντο στα 3', () => {
+  const { g, p, events, t } = match('ffa', 2, { drones: true });
+  assert.ok(g.droneHit('a', 10, t)); assert.equal(p('a').hp, 90);
+  assert.equal(g.droneHit('a', 10, t + 100), false);
+  assert.ok(g.droneHit('a', 9999, t + 1000)); assert.equal(p('a').hp, 72);
+  g.droneDown('a'); assert.equal(p('a').hp, 87); g.droneDown('a'); assert.deepEqual([p('a').hp, p('a').score], [100, 0]);
+  g.droneDown('a'); assert.deepEqual([p('a').score, events.at(-1).point], [1, true]);
+  for (let i = 0; i < 8; i++) g.droneHit('b', 18, t + 5000 + i * 1000);
+  assert.deepEqual([p('b').alive, p('b').deaths, p('a').score, events.at(-1).by], [false, 1, 1, null]);
+  assert.equal(match('ffa', 2).g.droneHit('a', 10, t), false);
+});
+test('drones: δύο μόνο σε όποιον προηγείται, ποτέ σε ζόμπι ή μονομαχία', () => {
+  const list = (a, b) => [{ id: 'a', score: a }, { id: 'b', score: b }];
+  assert.deepEqual([Game.swarm(list(3, 1), 'a'), Game.swarm(list(3, 1), 'b'), Game.swarm(list(2, 2), 'a'), Game.swarm(list(0, 0), 'a')], [2, 1, 1, 1]);
+  const z = match('zombies', 3, { drones: true }); assert.equal(z.g.droneHit('a', 10, z.t), false); assert.ok(z.g.droneHit('b', 10, z.t)); assert.equal(z.p('b').side, 'human');
+  const d = match('duel', 2, { drones: true }); assert.equal(d.g.droneHit('a', 10, d.t), false);
 });

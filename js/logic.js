@@ -44,6 +44,7 @@ export const STATIONS = {
   double: { name: 'Διπλό damage', gives: 'διπλό damage για 15 δευτερόλεπτα', ms: 15000 },
 };
 export const STATION_WAIT = 40000;
+export const DRONE = { heal: 15, perPoint: 3, maxHit: 18 }; // drones μέσα στον αγώνα
 
 // Γεμάτο έως fullRange, πέφτει σταδιακά, μηδέν μετά το zeroRange.
 function falloff(dist, max, min, fullRange, zeroRange) {
@@ -77,6 +78,7 @@ export class Game {
     this.phase = 'lobby'; // lobby | countdown | playing | ended
     this.mode = 'ffa';
     this.stations = false;
+    this.drones = false;
     this.startsAt = 0;
     this.endsAt = 0;
     this.live = new Map();  // χειροβομβίδες στον αέρα
@@ -102,7 +104,7 @@ export class Game {
     this.players.set(id, {
       id, name: cleanName(name), look: null, online: true, ready: false, team: side, side: null,
       hp: RULES.maxHp, maxHp: RULES.maxHp, alive: true, kills: 0, deaths: 0, score: 0, grenades: GRENADE.perLife,
-      respawnAt: 0, shieldUntil: 0, lastShot: 0, ammoUntil: 0, doubleUntil: 0, raised: false, out: false,
+      respawnAt: 0, shieldUntil: 0, lastShot: 0, ammoUntil: 0, doubleUntil: 0, raised: false, out: false, downed: 0, stung: 0,
     });
     return { ok: true };
   }
@@ -127,6 +129,7 @@ export class Game {
   setReady(id) { const p = this.players.get(id); if (p) p.ready = true; }
   setMode(mode) { if (this.phase !== 'lobby' || !Object.hasOwn(MODES, mode)) return false; this.mode = mode; return true; }
   setStations(on) { if (this.phase === 'lobby') this.stations = !!on; }
+  setDrones(on) { if (this.phase === 'lobby') this.drones = !!on; }
   switchTeam(id) { const p = this.players.get(id); if (p && this.phase === 'lobby') p.team = p.team === 'a' ? 'b' : 'a'; }
 
   // Τι λείπει για να ξεκινήσει: null όταν είναι όλα έτοιμα.
@@ -143,7 +146,7 @@ export class Game {
   start(now) {
     if (!this.canStart()) return false;
     for (const p of this.players.values()) {
-      Object.assign(p, { side: this.mode === 'teams' ? p.team : null, kills: 0, deaths: 0, score: 0, respawnAt: 0, lastShot: 0, raised: false, out: false });
+      Object.assign(p, { side: this.mode === 'teams' ? p.team : null, kills: 0, deaths: 0, score: 0, respawnAt: 0, lastShot: 0, raised: false, out: false, downed: 0, stung: 0 });
       this.#revive(p, 0);
       p.shieldUntil = 0;
     }
@@ -266,6 +269,40 @@ export class Game {
     return true;
   }
 
+  // ---------- Drones ----------
+  // Κάθε κινητό έχει τα δικά του drones και λέει στον host τι έγινε. Τα ζόμπι δεν τα κυνηγούν.
+  #droneTarget(id) {
+    const p = this.players.get(id);
+    return this.phase === 'playing' && this.drones && this.mode !== 'duel' && p?.alive && p.side !== 'zombie' ? p : null;
+  }
+  droneHit(id, dmg, now) {
+    const p = this.#droneTarget(id);
+    if (!p || !(dmg > 0) || now < p.stung || now < p.shieldUntil) return false;
+    p.stung = now + 350;
+    p.hp = Math.max(0, p.hp - Math.min(DRONE.maxHit, dmg));
+    this.emit({ e: 'hit', by: null, to: id, dmg: Math.min(DRONE.maxHit, dmg), head: false, weapon: 'drone' });
+    if (p.hp === 0) { // κανείς δεν παίρνει πόντο, και κανείς δεν μολύνεται
+      p.alive = false; p.deaths++; p.respawnAt = now + RULES.respawnMs;
+      this.emit({ e: 'kill', by: null, to: id, head: false, weapon: 'drone' });
+    }
+    return true;
+  }
+  droneDown(id) {
+    const p = this.#droneTarget(id);
+    if (!p) return false;
+    p.downed++;
+    p.hp = Math.min(p.maxHp, p.hp + DRONE.heal);
+    const point = p.downed % DRONE.perPoint === 0;
+    if (point) p.score++;
+    this.emit({ e: 'downed', by: id, point, left: DRONE.perPoint - (p.downed % DRONE.perPoint) });
+    return true;
+  }
+  // Πόσα drones του αναλογούν: ένα, κι άλλο ένα αν προηγείται μόνος του.
+  static swarm(players, id) {
+    const p = players.find((q) => q.id === id);
+    return p && p.score > 0 && players.every((q) => q === p || q.score < p.score) ? 2 : 1;
+  }
+
   // ---------- Μονομαχία ----------
   // lower: περιμένει να κατεβούν τα κινητά. wait: σιωπή πριν από το σήμα. draw: ρίξε. done: αποτέλεσμα γύρου.
   #duelRound(now) {
@@ -357,7 +394,7 @@ export class Game {
   snapshot(now) {
     const rest = (t) => Math.max(0, t - now);
     return {
-      phase: this.phase, mode: this.mode, stations: this.stations,
+      phase: this.phase, mode: this.mode, stations: this.stations, drones: this.drones,
       startsIn: rest(this.startsAt),
       left: this.mode === 'duel' ? 0 : rest(this.endsAt),
       canStart: this.canStart(), missing: this.phase === 'lobby' ? this.missing() : null, winner: this.winner,
