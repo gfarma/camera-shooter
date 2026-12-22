@@ -1,6 +1,10 @@
 import '../vendor/jsQR.js';
 import { Detector } from './detector.js';
 
+// Το MediaPipe σβήνει το ModuleFactory μετά από κάθε μοντέλο, και το import δεν ξανατρέχει αρχείο που έχει ήδη φορτώσει.
+// Χωρίς αυτό το δεύτερο μοντέλο αποτυγχάνει και η αναγνώριση καταλήγει στην κύρια σελίδα, όπου παγώνει την εικόνα.
+self.import = async (url) => { self.ModuleFactory = (await import(url)).default; };
+
 const detector = new Detector();
 self.onmessage = async ({ data: m }) => {
   try {

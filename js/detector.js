@@ -32,9 +32,11 @@ export class Detector {
     ]);
     const fileset = { wasmLoaderPath: at(`vendor/wasm/vision_wasm_${kind}.js`), wasmBinaryPath: URL.createObjectURL(wasm) };
     const bytes = async (blob) => new Uint8Array(await blob.arrayBuffer());
+    // Στην κάρτα γραφικών ο εντοπισμός ανθρώπων κόβει καρέ από την εικόνα. Στον worker η CPU δεν ενοχλεί κανέναν, στην κύρια σελίδα θα την πάγωνε.
+    const finderOn = kind === 'module_internal' ? 'CPU' : null;
     const make = async (delegate) => {
       this.#finder = await ObjectDetector.createFromOptions(fileset, {
-        baseOptions: { modelAssetBuffer: await bytes(people), delegate },
+        baseOptions: { modelAssetBuffer: await bytes(people), delegate: finderOn ?? delegate },
         runningMode: 'IMAGE', scoreThreshold: 0.3, maxResults: 6, categoryAllowlist: ['person'],
       });
       this.#pose = await PoseLandmarker.createFromOptions(fileset, {
