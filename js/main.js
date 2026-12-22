@@ -281,7 +281,7 @@ function setWeapon(w) {
   const other = w === 'pistol' ? 'rifle' : 'pistol';
   $('gunimg').src = `img/${w}.webp`;
   $('gun').className = w;
-  $('swap').firstElementChild.src = `img/${other}.webp`;
+  $('swap').firstElementChild.src = `img/${other}-side.webp`;
   $('swapName').textContent = WEAPONS[other].name;
   renderAmmo();
 }
@@ -423,6 +423,8 @@ function onEvent(ev) {
   }
 }
 function clearWarning(id) { warnings.delete(id); if (!warnings.size) $('warn').classList.remove('on'); }
+
+for (const n of ['pistol', 'rifle', 'pistol-side', 'rifle-side']) new Image().src = `img/${n}.webp`; // έτοιμα πριν από την πρώτη αλλαγή όπλου
 
 let killer = '';
 function renderHud() {

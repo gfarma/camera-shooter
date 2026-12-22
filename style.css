@@ -22,8 +22,9 @@ h2 { font-weight: 800; font-size: 28px; }
 [data-screen=scan] #deck { display: none; }
 
 .page { flex-direction: column; gap: 14px; max-width: 480px; min-height: 100%; margin: 0 auto; padding: calc(20px + var(--safe-t)) 20px calc(24px + var(--safe-b)); }
-#home header { position: relative; margin: 0 -20px; padding: 120px 20px 0; overflow: hidden; }
-#home header img { position: absolute; right: -10px; top: 0; width: 78%; }
+#home header { position: relative; margin: 0 -20px; padding: min(43vw, 200px) 20px 0; overflow: hidden; }
+#home header img { position: absolute; left: 3%; top: 0; width: 112%; }
+.credits { color: var(--dim); font-size: 16px; } .credits a { color: inherit; }
 #home h1 { position: relative; text-shadow: 0 2px 18px var(--ink); }
 .lead { font-size: 23px; }
 label { color: var(--dim); margin-bottom: -10px; }
@@ -63,8 +64,8 @@ body:not(.host) #start, body:not(.host) #again { display: none; }
 #cross { left: 50%; top: 50%; width: 92px; height: 92px; transform: translate(-50%, -50%); fill: #fff; stroke: #fff; stroke-width: 2.6; filter: drop-shadow(0 0 2px #000); }
 #cross circle { stroke: none; } #cross.enemy { fill: var(--blood); stroke: #ff3b2e; } #mark { stroke: #fff; stroke-width: 4.5; opacity: 0; } #mark.head { stroke: var(--tracer); }
 #target { left: 0; right: 0; top: calc(50% + 50px); text-align: center; font-weight: 700; color: #fff; text-shadow: 0 1px 4px #000, 0 0 2px #000; }
-#gun { right: 0; bottom: 0; width: min(38%, 34vh); transform-origin: 90% 100%; } #gun.pistol { width: min(29%, 26vh); right: 9%; } #gunimg { display: block; width: 100%; }
-#flash { position: absolute; left: 5%; top: 8%; width: 110px; height: 110px; margin: -55px; opacity: 0; background: radial-gradient(circle, #fff 0 9%, #ffd98a 18%, #ff8a2288 36%, #0000 66%); clip-path: polygon(50% 0, 59% 34%, 90% 14%, 68% 44%, 100% 55%, 66% 60%, 78% 94%, 51% 68%, 24% 96%, 34% 60%, 0 52%, 33% 43%, 14% 12%, 42% 34%); }
+#gun { right: 0; bottom: 0; width: min(54%, 38vh); transform-origin: 90% 100%; filter: drop-shadow(0 6px 14px #0007); } #gun.pistol { width: min(41%, 29vh); right: 4%; } #gunimg { display: block; width: 100%; }
+#gun.rifle #flash { left: 1%; top: 20%; } #flash { position: absolute; left: 3%; top: 6%; width: 110px; height: 110px; margin: -55px; opacity: 0; background: radial-gradient(circle, #fff 0 9%, #ffd98a 18%, #ff8a2288 36%, #0000 66%); clip-path: polygon(50% 0, 59% 34%, 90% 14%, 68% 44%, 100% 55%, 66% 60%, 78% 94%, 51% 68%, 24% 96%, 34% 60%, 0 52%, 33% 43%, 14% 12%, 42% 34%); }
 #nade { left: 50%; bottom: 0; width: 110px; margin-left: -55px; opacity: 0; }
 #warn { display: none; left: 50%; top: 26%; transform: translateX(-50%); background: var(--tracer); color: #1a0d03; font-weight: 800; font-size: 27px; padding: 4px 14px; border-radius: 3px; white-space: nowrap; } #warn.on { display: block; }
 #hurt, #blast { inset: 0; opacity: 0; } #hurt { background: radial-gradient(ellipse at center, #d3261b40 30%, #b01208e6 100%); } #blast { background: radial-gradient(circle at 50% 55%, #fff, #ffc55a 25%, #ff6a10cc 55%, #3a1205aa 100%); }

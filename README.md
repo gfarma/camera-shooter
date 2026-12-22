@@ -33,4 +33,4 @@ Laser tag με την κάμερα του κινητού, για 2 έως 4 πα
 node --test test/*.test.mjs
 ```
 
-Βιβλιοθήκες στον φάκελο `vendor/`: MediaPipe Tasks Vision (Apache 2.0), PeerJS (MIT), qrcode-generator (MIT), Sofia Sans Extra Condensed (OFL). Τα όπλα είναι δικά μας μοντέλα, από το `tools/render_weapons.py` σε Blender.
+Βιβλιοθήκες στον φάκελο `vendor/`: MediaPipe Tasks Vision (Apache 2.0), PeerJS (MIT), qrcode-generator (MIT), Sofia Sans Extra Condensed (OFL). Οι δημιουργοί των όπλων είναι στο [CREDITS.md](CREDITS.md).
