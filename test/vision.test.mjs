@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { anchor, follow, platesLeft } from '../js/bodyfx.js';
 import { rgbToHsv, learnLook, lookName, compare, identify, bodyFrom, hitZone, aimAt, targetsFrom, Memory } from '../js/vision-math.js';
 
 const cloth = (r, g, b, n = 100) => Array.from({ length: n }, (_, i) => { const k = 0.6 + (i % 5) * 0.1; return rgbToHsv(r * k, g * k, b * k); });
@@ -80,4 +81,16 @@ test('θυμάται ποιος είναι για λίγο, όχι για πάν
   const [a, b] = m.apply([at(null, 145), at(null, 402)], 400);
   assert.deepEqual([a.id, b.id], ['blue', 'red']);
   assert.equal(m.apply([at(null, 145)], 1500)[0].id, null);
+});
+
+test('σημάδι πάνω στο σώμα: ακολουθεί κίνηση, μέγεθος και το χέρι που σηκώνεται', () => {
+  const p = person(500, 400, 100), on = anchor(p, { x: 520, y: 440 }), near = (a, x, y) => assert.ok(Math.hypot(a.x - x, a.y - y) < 1.5, `${a.x},${a.y} αντί ${x},${y}`);
+  near(follow(p, on), 520, 440);
+  near(follow(person(700, 300, 200), on), 740, 380);
+  const wrist = anchor(p, { x: 550, y: 480 }), up = person(500, 400, 100); up[15] = { ...up[15], x: 550, y: 380 };
+  assert.ok(follow(up, wrist).y < 440);
+});
+test('η πανοπλία χάνει πλάκες όσο πέφτει η ζωή', () => {
+  const n = [100, 60, 20, 0].map((hp) => platesLeft(hp, 100));
+  assert.ok(n[0] > n[1] && n[1] > n[2] && n[2] > 0 && n[3] === 0, n.join());
 });

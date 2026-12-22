@@ -1,5 +1,5 @@
 // Κρατά μόνο τα βαριά αρχεία (αναγνώριση, 27 MB), ώστε να μην κατεβαίνουν ξανά. Όλα τα άλλα έρχονται πάντα φρέσκα.
-const CACHE = 'heavy-1'; // άλλαξε αριθμό όταν αλλάξει αρχείο στα vendor/ ή models/
+const CACHE = 'heavy-2'; // άλλαξε αριθμό όταν αλλάξει αρχείο στα vendor/ ή models/
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {

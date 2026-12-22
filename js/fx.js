@@ -31,12 +31,17 @@ export class Effects {
     this.#s = Object.fromEntries(['z', 'pitch', 'roll', 'x', 'y', 'camY', 'camX', 'camR', 'bloom'].map((k) => [k, new Spring()]));
   }
 
+  // Τι νιώθει το όπλο αυτή τη στιγμή, για τα ζωντανά 3D όπλα.
+  get pose() { const s = this.#s; return { x: s.x.x, y: s.y.x, z: s.z.x, pitch: s.pitch.x, roll: s.roll.x }; }
+  get #live() { return this.arsenal?.ready ? this.arsenal : null; }
+
   #size() {
     const { clientWidth: w, clientHeight: h } = this.els.stage, dpr = Math.min(2, devicePixelRatio || 1), c = this.els.canvas;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
     this.#c.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.#g = { w, h, cx: w / 2, cy: h / 2, u: h * SIZE };
   }
+  #at(which) { const p = this.#live?.spot(which); return p ? { x: this.#g.cx + p.x, y: this.#g.cy + p.y } : this.#spot(this.#gun[which]); }
   #spot([x, y]) { return { x: this.#g.cx + x * this.#g.u, y: this.#g.cy + y * this.#g.u }; }
   #after(ms, fn) { const t = setTimeout(() => { this.#timers.delete(t); fn(); this.#wake(); }, ms); this.#timers.add(t); }
   #wake() { if (!this.#raf) { this.#last = performance.now(); this.#raf = requestAnimationFrame((t) => this.#tick(t)); } }
@@ -55,27 +60,31 @@ export class Effects {
   equip(name) {
     this.reset();
     this.#gun = GUNS[name];
+    if (this.arsenal && name !== 'claw') this.arsenal.equip(name);
+    if (this.#live) return;
     Object.assign(this.#s.y, { x: 0.55, v: 0 }); // το όπλο ανεβαίνει από κάτω
     Object.assign(this.#s.roll, { x: 14, v: 0 });
     this.#wake();
   }
 
-  shot(scoped) {
-    const p = this.#gun, f = Math.sqrt(p.stiff);
+  shot(scoped, cooldown) {
+    const p = this.#gun, live = this.#live, f = Math.sqrt(p.stiff) * (live ? 0.62 : 1);
     if (p === GUNS.claw) return this.#slash();
     if (p === GUNS.knife) return this.#stab(); // αρχική ταχύτητα ώστε η κορυφή να είναι περίπου η τιμή του πίνακα
     this.#size();
+    live?.fire(cooldown);
     this.#punch({
       z: p.kick * f * 1.9, pitch: p.rise * f * 1.9, roll: rand(-1, 1) * p.side * f, x: rand(-0.4, 1) * p.kick * 0.12 * f,
       camY: p.cam * 26, camX: rand(-1, 1) * p.cam * 11, camR: rand(-1, 1) * p.cam * 3.2, bloom: 2.2 + p.cam * 2.4,
     });
     if (!scoped) {
-      const m = this.#spot(p.muzzle);
+      const m = this.#at('muzzle');
       this.#parts.push({ t: 'flash', ...m, size: p.flash * rand(0.85, 1.2), turn: rand(0, 6.3), life: 0.11, age: 0 });
       this.#parts.push({ t: 'tracer', ...m, life: 0.09, age: 0 });
       for (let i = 0; i < p.smoke; i++) this.#parts.push({ t: 'smoke', x: m.x + rand(-6, 6), y: m.y + rand(-6, 6), vx: rand(-24, 10), vy: rand(-46, -14), size: rand(9, 18) * (0.7 + p.cam * 0.3), life: rand(0.6, 1.3), age: -rand(0, 0.08) });
       this.els.gun.animate([{ filter: 'brightness(2.1) saturate(1.2)' }, { filter: 'none' }], 90);
     }
+    if (live) { this.#after(p.action ? p.action[0] + 90 : 25, () => this.#eject()); return; }
     if (p.back) { this.#after(p.back[0], () => this.#slide(true)); this.#after(p.back[1], () => this.#slide(false)); }
     if (p.action) { // τρόμπα ή κλείστρο: το όπλο γέρνει, πετάει τον κάλυκα και επιστρέφει
       const [from, to] = p.action;
@@ -88,6 +97,11 @@ export class Effects {
   // Τραβιέται λίγο πίσω, εκτινάσσεται προς το στόχαστρο (μικραίνει γύρω του) και γυρίζει στο χέρι.
   #stab() {
     this.#size();
+    if (this.#live) {
+      this.#live.fire();
+      this.#after(90, () => { this.#punch({ camY: -26, camX: rand(-10, 10), camR: rand(-2.5, 2.5) }); this.#parts.push({ t: 'swipe', life: 0.2, age: 0 }); });
+      return;
+    }
     this.#aim({ z: 0.1, roll: 8 });
     this.#after(55, () => {
       this.#slide(true);
@@ -107,20 +121,29 @@ export class Effects {
 
   #eject() {
     if (this.els.stage.closest('.scoped')) return;
-    const [w, h, color] = this.#gun.shell, p = this.#spot(this.#gun.port);
+    const [w, h, color] = this.#gun.shell, p = this.#at('port');
     this.#parts.push({ t: 'shell', ...p, w, h, color, vx: rand(120, 250), vy: rand(-330, -220), a: rand(0, 6), va: rand(9, 24), life: 1.1, age: 0 });
   }
 
   reload(ms, clicks) {
+    if (this.#live) { this.#live.reload(ms); return; }
     this.#aim({ y: 0.3, roll: 16, pitch: -5 });
     for (const c of clicks) this.#after(c, () => this.#punch({ y: rand(-1.7, -1.1), roll: rand(-40, 40) }));
     this.#after(ms - 260, () => this.#aim({ y: 0, roll: 0, pitch: 0 }));
   }
 
   // Κατεβάζει το όπλο, τραβάει την περόνη, πετάει. Το σώμα γέρνει μπροστά με τη ρίψη.
-  throwGrenade() {
+  throwGrenade(back) {
     this.reset();
     this.#size();
+    if (this.#live) {
+      this.#live.throwGrenade(back);
+      Object.assign(this.#s.y, { x: 1.1, v: 0 }); Object.assign(this.#s.roll, { x: -22, v: 0 }); // σηκώνεται από κάτω
+      this.#after(180, () => this.#punch({ camX: 7, camR: 1.4 }));
+      this.#after(400, () => this.#punch({ camY: 14, camX: -9, camR: -2.4 }));
+      this.#after(540, () => this.#punch({ camY: -62, camX: 14, camR: 5 }));
+      return;
+    }
     const { h } = this.#g, img = this.els.grenade;
     this.#aim({ y: 0.9, roll: 20 });
     img.animate([
@@ -186,7 +209,7 @@ export class Effects {
     const cx = s.camX.x * 3 + jx, cy = s.camY.x * 3 + jy, cr = s.camR.x + rand(-1.6, 1.6) * q;
     const busy = Math.abs(cx) + Math.abs(cy) + Math.abs(cr) > 0.05;
     this.els.cam.style.transform = busy ? `translate(${cx.toFixed(2)}px, ${cy.toFixed(2)}px) rotate(${cr.toFixed(3)}deg) scale(${(1 + Math.min(0.09, (Math.abs(cx) + Math.abs(cy)) / 320 + Math.abs(cr) / 60)).toFixed(4)})` : '';
-    if (this.els.air) this.els.air.style.transform = this.els.cam.style.transform;
+    for (const el of this.els.world ?? []) el.style.transform = this.els.cam.style.transform; // ό,τι είναι καρφωμένο στον χώρο κουνιέται μαζί με την εικόνα
     this.els.scope.style.translate = busy ? `${(-cx * 0.9).toFixed(2)}px ${(-cy * 1.5).toFixed(2)}px` : '';
     this.els.cross.style.scale = Math.abs(s.bloom.x) > 0.004 ? (1 + Math.max(0, s.bloom.x) * 2.2).toFixed(3) : '';
     this.#draw(dt);

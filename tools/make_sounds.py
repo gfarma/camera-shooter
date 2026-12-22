@@ -70,15 +70,15 @@ for i, at in enumerate((.55, 3.92)):
 for i, (f, at) in enumerate((("O_17P", .69), ("O_17P", 3.71))):
     b = gun("Nova", f, at); body = low(gun("Mossberg", "N_30P", 1.70), 300)
     shot = room(mix(1.3, (0, 1, b), (0, 1, body), (0, .95, thump(120, 38, .5, 8))), 1.1, .24)
-    save(f"shotgun{i + 1}", finish(mix(1.75, (0, 1, np.tanh(norm(shot) * 2.8)), (.365, .5, pump[:half]), (.565, .5, pump[half:])), 1.15, .3))
+    save(f"shotgun{i + 1}", finish(mix(1.75, (0, 1, np.tanh(norm(shot) * 2.8)), (.43, .5, pump[:half]), (.62, .5, pump[half:])), 1.15, .3))
 for i, at in enumerate((.76, 5.38)):
     b = gun("Tikka", "W_24P", at); body = low(gun("Tikka", "W_29P", (.57, 5.67)[i]), 220)
     shot = room(mix(2.0, (0, 1, b), (0, 1, body), (0, 1, thump(135, 32, .7, 6)), (.07, .3, low(b, 900))), 2.2, .34, 2600)
     save(f"sniper{i + 1}", finish(mix(2.5, (0, 1, np.tanh(norm(shot) * 3)), (.56, .42, bolt)), 1.15, .6))
 
-save("rifle-reload", finish(mix(2.0, (.33, .8, mag_out), (.12, .75, foley("assaultriflereload1_0")), (1.08, 1, mag_in), (1.6, 1, foley("gunreload1", 1, 1.2))), 1.5))
-save("shotgun-reload", finish(mix(2.6, *[(.36 + .38 * k, .8, shell_in(.86 + .05 * k)) for k in range(4)], (2.12, 1, pump)), 1.5))
-save("sniper-reload", finish(mix(3.2, (.42, .9, bolt[: int(.33 * SR)]), (1.26, 1, mag_out), (1.5, .8, shell_in(.9)), (2.26, 1, mag_in), (2.66, 1, bolt[int(.3 * SR):])), 1.5))
+save("rifle-reload", finish(mix(2.0, (.5, .9, mag_out), (.3, .6, foley("assaultriflereload1_0")), (1.36, 1, mag_in), (1.62, .8, foley("clipload1", 1.15))), 1.5))
+save("shotgun-reload", finish(mix(2.6, *[(.56 + .655 * k, 1, shell_in(.86 + .05 * k)) for k in range(3)], (.12, .3, foley('clipload2', 1.2)), (2.3, .35, foley('clipload1', 1.2))), 1.5))
+save("sniper-reload", finish(mix(2.2, (.55, 1, mag_out), (.78, .5, shell_in(.9)), (1.42, 1, mag_in), (1.62, .5, foley("clipload2", 1.1))), 1.5))
 save("empty", finish(foley("clipload2", 1.7)[: int(.12 * SR)], 1, .05) * .6)
 save("swap", finish(mix(.35, (0, .6, foley("clipload2", 1.3)), (.13, .8, foley("clipload1", 1.25))), 1.2) * .6)
 ring = sum(np.sin(2 * np.pi * f * t(.5)) * np.exp(-t(.5) * k) for f, k in ((3150, 16), (4720, 22), (6900, 30)))

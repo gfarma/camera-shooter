@@ -13,7 +13,9 @@ export function unlock() {
   if (!ctx) {
     // Στο iPhone αλλιώς ο ήχος κόβεται όταν ο διακόπτης είναι στο αθόρυβο.
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* παλιό Safari */ }
-    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return; // χωρίς ήχο, το παιχνίδι συνεχίζει
+    ctx = new Audio({ latencyHint: 'interactive' });
     const limit = ctx.createDynamicsCompressor(), gain = ctx.createGain();
     Object.assign(limit.threshold, { value: -7 }); Object.assign(limit.ratio, { value: 9 }); Object.assign(limit.attack, { value: 0.001 }); Object.assign(limit.release, { value: 0.12 });
     gain.gain.value = 1.35; // δυνατά, ο περιοριστής κρατά τις κορυφές

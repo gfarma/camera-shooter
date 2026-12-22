@@ -20,6 +20,7 @@
 <div id="play">
   <div id="stage">
     <video id="cam" playsinline muted></video>
+    <canvas id="body"></canvas>
     <canvas id="air"></canvas>
     <div id="hud">
       <div id="scope"><svg viewBox="-100 -100 200 200" aria-hidden="true">
@@ -38,6 +39,7 @@
         <path id="mark" d="M-24-24-11-11M24-24 11-11M-24 24-11 11M24 24 11 11"/>
       </svg>
       <div id="gun"><div id="gunbody"><img id="gunimg" src="img/pistol.webp" alt=""><img id="gunback" alt=""></div></div>
+      <canvas id="gl"></canvas>
       <canvas id="fx"></canvas>
       <img id="nade" src="img/grenade.webp" alt="">
       <p id="warn">Χειροβομβίδα! Κρύψου!</p>
@@ -93,6 +95,7 @@
     <button id="openStats">Στατιστικά</button>
     <button id="install" hidden>Βάλ' το στην οθόνη</button>
     <label class="switch"><input type="checkbox" id="voice"> Εκφωνητής</label>
+    <label class="switch"><input type="checkbox" id="testmode"> Λειτουργία δοκιμής</label>
   </div>
   <p id="installHelp" hidden>Στο Safari πάτα το κουμπί κοινοποίησης και μετά «Προσθήκη στην οθόνη Αφετηρίας». Θα ανοίγει σαν εφαρμογή, σε όλη την οθόνη.</p>
   <ul class="notes">
@@ -101,6 +104,7 @@
     <li>Η εικόνα της κάμερας δεν φεύγει από το κινητό σου.</li>
   </ul>
   <p class="credits">Μοντέλα όπλων με άδεια <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>:
+    <a href="https://sketchfab.com/bumstrum">όπλα και χέρια σε 3D</a> του DJMaesen,
     <a href="https://sketchfab.com/3d-models/slr-ar-15-429b6ef8516b46dca8992e78c4bf7a55">SLR AR-15</a> του AlexFinsher,
     <a href="https://sketchfab.com/3d-models/beretta-m9a1-94b88255551048d7990252946b5195be">Beretta M9A1</a> του Hung Do,
     <a href="https://sketchfab.com/3d-models/remington-870-pbrgr-26e37df4c38c4e8a9da8adeb4b66bff6">Remington 870</a> του tris.blend,
@@ -130,6 +134,7 @@
   <table><thead><tr><th>Παίκτης</th><th>Πόντοι</th><th>Kills</th><th>Θάνατοι</th></tr></thead><tbody id="results"></tbody></table>
   <p id="mine"></p>
   <section id="gallery" hidden><h2>Τα kills σου</h2><div id="photos"></div><p>Μένουν μόνο στο κινητό σου και σβήνουν στον επόμενο αγώνα. Πάτα μία για να τη στείλεις ή να την κρατήσεις.</p></section>
+  <section id="missed" hidden><h2>Λειτουργία δοκιμής</h2><p id="missInfo"></p><div id="missPhotos"></div><button id="missShare">Στείλε τις τελευταίες 10</button><p>Δείχνουν όποιον ήταν μπροστά στην κάμερα. Στείλε τες μόνο αν συμφωνεί.</p></section>
   <button id="again" class="main">Ξανά</button>
   <p id="endHint"></p>
 </main>

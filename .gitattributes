@@ -4,3 +4,4 @@ vendor/** -text
 *.task binary
 *.wasm binary
 *.mp3 binary
+*.glb binary

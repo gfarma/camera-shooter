@@ -59,10 +59,10 @@ function inWorker(onProgress) {
       if (m.t === 'progress') onProgress(m.p);
       else if (m.t === 'loaded') {
         w.onerror = (e) => reply?.no(new Error(e.message));
-        const detect = (img, all, codes) => new Promise((yes, not) => {
+        const detect = (img, all, codes, cut) => new Promise((yes, not) => {
           const t = setTimeout(() => not(new Error('recognition stuck')), stuckAfter(frames++));
           reply = { yes: (p) => { clearTimeout(t); yes(p); }, no: (e) => { clearTimeout(t); not(e); } };
-          w.postMessage({ t: 'frame', img, all, codes }, [img.data.buffer]);
+          w.postMessage({ t: 'frame', img, all, codes, cut }, [img.data.buffer]);
         });
         detect.close = () => w.terminate();
         ok(detect);
@@ -79,13 +79,14 @@ async function onPage(onProgress) {
   const { Detector } = await import('./detector.js');
   const d = new Detector();
   await d.load('internal', onProgress);
-  return async (img, all, codes) => ({ people: d.detect(img, all), code: codes ? globalThis.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' })?.data : undefined });
+  setTimeout(() => d.warmCutter(), 600);
+  return async (img, all, codes, cut) => (cut ? { people: [], mask: d.silhouette(img) } : { people: d.detect(img, all), code: codes ? globalThis.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' })?.data : undefined });
 }
 
 const SLACK = 0.01; // μικρή βοήθεια στο σημάδι, ως μέρος της μεγάλης πλευράς
 
 export class Vision {
-  #video; #ctx; #detect = null; #running = false; #far = 0; #turn = 0; #jobs = []; #memory = new Memory(); #last = null;
+  #video; #ctx; #detect = null; #running = false; #far = 0; #turn = 0; #cost = 30; #wake = null; #jobs = []; #memory = new Memory(); #last = null;
 
   constructor(video) {
     this.#video = video;
@@ -157,8 +158,15 @@ export class Vision {
     const job = { all, at, shots: (all ? [this.#whole(), this.#square(0.4)] : this.#near()).map((c) => this.#grab(c)) };
     const prev = this.#last && at - this.#last.at < 300 ? this.#last : null;
     job.promise = new Promise((ok, no) => { job.ok = (now) => ok({ now, prev }); job.no = no; });
-    this.#jobs.push(job);
+    this.#jobs.push(job); this.#wake?.();
     return job.promise;
+  }
+
+  // Κόβει τη σιλουέτα του παίκτη που είναι στο κέντρο: { still, mask, crop } ή null.
+  cutout() {
+    const c = this.#near()[0], shot = this.#grab(c), still = document.createElement('canvas');
+    still.width = c.cw; still.height = c.ch; still.getContext('2d').putImageData(shot.img, 0, 0);
+    return new Promise((ok) => this.#jobs.push({ all: true, cut: shot.img, ok: (mask) => ok(mask && { still, mask, crop: c }), no: () => ok(null) }));
   }
 
   async #idle() {
@@ -167,6 +175,7 @@ export class Vision {
     const pass = await this.#examine([this.#grab(c)], this.scan, at, this.codes && ++this.#turn % 3 === 0);
     if (!pass.aimed?.id) this.#far = 1 - this.#far; // δεν βρήκε παίκτη, δοκιμάζει την άλλη απόσταση
     this.#last = pass;
+    this.#cost += (pass.ms - this.#cost) * 0.2;
     this.onPass(pass);
   }
 
@@ -178,7 +187,8 @@ export class Vision {
       const v = this.#video, job = this.#jobs.shift(), fresh = v.readyState >= 2 && v.videoWidth && v.currentTime !== last;
       if (job || (this.wanted() && fresh)) {
         try {
-          if (job) job.ok(await this.#examine(job.shots, job.all, job.at));
+          if (job?.cut) job.ok((await this.#detect(job.cut, false, false, true)).mask);
+          else if (job) job.ok(await this.#examine(job.shots, job.all, job.at));
           else { last = v.currentTime; await this.#idle(); }
           fails = 0;
         } catch (e) {
@@ -192,9 +202,12 @@ export class Vision {
           }
         }
       }
-      await new Promise((r) => setTimeout(r, this.#jobs.length ? 0 : this.wanted() ? 6 : 50));
+      // Ανάσα ανάλογη με το πόσο κράτησε: η αναγνώριση μοιράζεται την κάρτα γραφικών με την εικόνα. Οι βολές δεν περιμένουν.
+      await this.#rest(this.wanted() ? Math.max(8, Math.min(70, this.#cost * 0.55)) : 60);
     }
   }
+
+  #rest(ms) { return new Promise((r) => { if (this.#jobs.length) { r(); return; } const t = setTimeout(r, ms); this.#wake = () => { clearTimeout(t); r(); }; }); }
 
   stop() { this.#running = false; }
 }

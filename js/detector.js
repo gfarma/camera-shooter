@@ -17,7 +17,7 @@ async function fetchWithProgress(url, type, onBytes) {
 const at = (p) => new URL(`../${p}`, import.meta.url).href;
 
 export class Detector {
-  #pose; #finder;
+  #pose; #finder; #cutter = null; #makeCutter;
 
   // kind: 'module_internal' για module worker, 'internal' για την κύρια σελίδα.
   async load(kind, onProgress) {
@@ -45,7 +45,22 @@ export class Detector {
       const blank = new ImageData(new Uint8ClampedArray(384 * 384 * 4).fill(255), 384, 384);
       this.#finder.detect(blank); this.#pose.detect(blank);
     };
+    // Δεύτερο, πιο ακριβό αντίγραφο που δίνει και σιλουέτα. Φτιάχνεται μετά, και τρέχει μόνο τη στιγμή του kill.
+    this.#makeCutter = async () => PoseLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetBuffer: await bytes(model), delegate: 'GPU' }, runningMode: 'IMAGE', numPoses: 1, outputSegmentationMasks: true,
+    });
     try { await make('GPU'); } catch (e) { console.warn('GPU delegate failed, using CPU', e); await make('CPU'); }
+  }
+
+  async warmCutter() {
+    try { this.#cutter = await this.#makeCutter(); this.#cutter.detect(new ImageData(new Uint8ClampedArray(384 * 384 * 4).fill(255), 384, 384)).close?.(); } catch (e) { console.warn('no silhouettes', e); this.#cutter = null; }
+  }
+  silhouette(img) {
+    if (!this.#cutter) return null;
+    const res = this.#cutter.detect(img), m = res.segmentationMasks?.[0];
+    const out = m ? { width: m.width, height: m.height, data: new Uint8Array(m.getAsUint8Array()) } : null;
+    res.close?.();
+    return out;
   }
 
   #poses(img) {

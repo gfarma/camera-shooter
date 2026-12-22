@@ -13,18 +13,21 @@ export function capture(video, stage, zoom = 1) {
   last = { c, at: performance.now(), zoom };
 }
 
+export const lastStill = () => last?.c ?? null;
 export const clearPhotos = () => { for (const p of list) URL.revokeObjectURL(p.url); list = []; last = null; };
 export const photos = () => list;
 
-export async function keep({ title, line, gun, weapon, head }) {
+export async function keep({ title, line, gun, layer, weapon, head }) {
   if (!last || performance.now() - last.at > 4000) return;
   const { c, zoom } = last, x = c.getContext('2d'), W = c.width, H = c.height, cx = W / 2, cy = H / 2, u = H / 100;
   last = null;
+  if (layer?.width) x.drawImage(layer, 0, 0, W, H); // πανοπλία και σπίθες
   if (zoom > 1) { // διόπτρα
     const r = Math.min(W, H) * 0.47;
     x.fillStyle = '#000'; x.beginPath(); x.rect(0, 0, W, H); x.arc(cx, cy, r, 0, 7, true); x.fill('evenodd');
     x.strokeStyle = '#000'; x.lineWidth = u * 0.3; x.beginPath(); x.moveTo(cx - r, cy); x.lineTo(cx + r, cy); x.moveTo(cx, cy - r); x.lineTo(cx, cy + r); x.stroke();
-  } else if (gun?.complete && gun.naturalWidth) x.drawImage(gun, cx, cy, H * 0.62, H * 0.62);
+  } else if (gun instanceof HTMLCanvasElement) x.drawImage(gun, 0, 0, W, H);
+  else if (gun?.complete && gun.naturalWidth) x.drawImage(gun, cx, cy, H * 0.62, H * 0.62);
   if (weapon !== 'grenade') {
     x.strokeStyle = head ? '#ff7a1f' : '#ff3b2e'; x.lineWidth = u * 0.55; x.lineCap = 'round';
     x.shadowColor = '#000'; x.shadowBlur = u;

@@ -154,7 +154,7 @@ export function bodyFrom(pts, longSide) {
   limb(23, 25, 0.16); limb(24, 26, 0.16); limb(25, 27, 0.12); limb(26, 28, 0.12);
   limb(11, 13, 0.11); limb(12, 14, 0.11); limb(13, 15, 0.09); limb(14, 16, 0.09);
   return {
-    torso,
+    pts, torso,
     head: { x: (ears.x * 2 + pts[0].x) / 3, y: (ears.y * 2 + pts[0].y) / 3, r: torso * 0.27 },
     parts, quad: [pts[11], pts[12], pts[24], pts[23]],
     dist: (TORSO_M * FOCAL * longSide) / torso,

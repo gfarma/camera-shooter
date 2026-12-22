@@ -14,6 +14,11 @@
 | Χειροβομβίδα | [M67 Fragmentation Grenade](https://sketchfab.com/3d-models/m67-fragmentation-grenade-26eda181849f4d188f69105302fd7b65) | FJH | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Drone | [Quadrocopter 2](https://sketchfab.com/3d-models/quadrocopter-2-6885c5f1a68148e1b2b3a4f69b8b3d70) | yanix | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
+### Ζωντανά 3D όπλα με χέρια
+
+Από τον [DJMaesen](https://sketchfab.com/bumstrum), με άδεια [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [fps pistol Animated](https://sketchfab.com/3d-models/fps-pistol-animated-a8cdd6c2e936484aaf67e1786c8320d9), [fps animated carbine](https://sketchfab.com/3d-models/fps-animated-carbine-62977bb4c53047a185b9f3a0cdf56b87), [shotgun animated](https://sketchfab.com/3d-models/shotgun-animated-226237e0f49c4f69a9fc5a78df6a236c), [sniper animated](https://sketchfab.com/3d-models/sniper-animated-b48999a250b2433da59f705c371a49b2).
+Αλλαγές: μικρότερες υφές, κοινά χέρια, νέος φωτισμός (`tools/build_models.mjs`). Τα υπόλοιπα όπλα του πίνακα χρησιμοποιούνται ως εικόνες όπου δεν υποστηρίζονται 3D γραφικά.
+
 Το drone βγήκε με το `tools/render_drone.py`, βαμμένο σε σκούρο χρώμα και με έλικες σε κίνηση.
 
 Φωτισμός: [Kloofendal 43d Clear (Pure Sky)](https://polyhaven.com/a/kloofendal_43d_clear_puresky) από το Poly Haven, CC0.

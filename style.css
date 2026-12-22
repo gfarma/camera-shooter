@@ -51,7 +51,7 @@ body:not(.host) #start, body:not(.host) #again { display: none; }
 #play { position: fixed; inset: 0; flex-direction: column; }
 #stage { position: relative; flex: 1; min-height: 0; min-width: 0; overflow: hidden; background: #000; }
 #cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-#air { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#air, #body { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #hud, #scan { position: absolute; inset: 0; }
 #hud > * { position: absolute; pointer-events: none; }
 #top { top: 0; left: 0; right: 0; padding: calc(8px + var(--safe-t)) 12px 18px; display: flex; justify-content: space-between; align-items: flex-start; background: linear-gradient(#000b, #0000); }
@@ -70,7 +70,7 @@ body:not(.host) #start, body:not(.host) #again { display: none; }
 #hud > #gun { left: 50%; top: 50%; height: 62%; aspect-ratio: 1; transform-origin: 0 0; will-change: transform; } #gunbody { position: absolute; inset: 0; transform-origin: 88% 104%; will-change: transform; animation: breathe 4.2s ease-in-out infinite; }
 #gunbody img { position: absolute; inset: 0; width: 100%; height: 100%; } #gunback, .open #gunimg.moves { visibility: hidden; } .open #gunback.moves { visibility: visible; }
 @keyframes breathe { 50% { translate: 0 .7%; } }
-#fx { inset: 0; width: 100%; height: 100%; }
+#fx, #gl { inset: 0; width: 100%; height: 100%; } .live #hud > #gun, .live #nade, #play:not(.live) #gl { display: none; }
 #cam { transition: scale .12s; } .scoped #cam { scale: 3; } .scoped #gun, .scoped #cross > path:first-child, .scoped #cross > circle { visibility: hidden; }
 #hud > #scope { display: none; left: 50%; top: 50%; width: min(96vw, 100%); max-height: 96%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 5px solid #000; box-shadow: 0 0 0 200vmax #000, inset 0 0 50px 14px #000c; } .scoped #hud > #scope { display: block; }
 #scope svg { width: 100%; height: 100%; fill: #000; stroke: #000; stroke-width: .7; } #scope .thick { stroke-width: 3; }
@@ -107,7 +107,8 @@ body:not(.host) #start, body:not(.host) #again { display: none; }
 .switch { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; color: var(--sand); } .switch input { width: 26px; min-height: 26px; height: 26px; accent-color: var(--tracer); } #stationsRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; } a { color: var(--tracer); }
 .extras { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; } #installHelp { background: var(--panel); padding: 10px 12px; border-radius: 4px; }
 #players li:has(.team) { grid-template-columns: 40px 1fr auto auto; } #players .team { min-width: 52px; font-size: 26px; font-weight: 900; padding: 0; opacity: 1; }
-#gallery p, #stats p { color: var(--dim); font-size: 18px; } #photos { display: grid; grid-auto-flow: column; grid-auto-columns: 42%; gap: 8px; overflow-x: auto; margin: 8px 0; } #photos button { padding: 0; overflow: hidden; } #photos img { display: block; width: 100%; } #mine { font-weight: 700; }
+#missPhotos { display: grid; grid-auto-flow: column; grid-auto-columns: 34%; gap: 8px; overflow-x: auto; margin: 8px 0; } #missPhotos img { width: 100%; } #missed button { width: 100%; }
+#missed p, #gallery p, #stats p { color: var(--dim); font-size: 18px; } #photos { display: grid; grid-auto-flow: column; grid-auto-columns: 42%; gap: 8px; overflow-x: auto; margin: 8px 0; } #photos button { padding: 0; overflow: hidden; } #photos img { display: block; width: 100%; } #mine { font-weight: 700; }
 #big { margin: auto; padding: 0; border: 0; background: var(--ink); color: var(--sand); max-width: min(94vw, 480px); border-radius: 6px; } #big::backdrop { background: #000d; } #big img { display: block; width: 100%; max-height: 74vh; object-fit: contain; } #big div { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; padding: 12px; }
 #toast { position: fixed; left: 50%; top: calc(110px + var(--safe-t)); transform: translateX(-50%); background: var(--sand); color: var(--ink); font-weight: 700; padding: 8px 16px; border-radius: 4px; max-width: 90vw; text-align: center; } #toast:empty { display: none; } #toast { pointer-events: none; } [data-screen=lobby] #toast { top: auto; bottom: calc(100px + var(--safe-b)); }
 

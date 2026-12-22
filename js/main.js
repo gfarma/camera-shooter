@@ -5,9 +5,12 @@ import { learnLook, lookName, compare, aimAt, boxQuad } from './vision-math.js';
 import { unlock, play, hush, hum } from './sound.js';
 import { Effects } from './fx.js';
 import { say, warmVoice, voiceOn, setVoice } from './voice.js';
-import { Drones } from './drones.js';
+import { Drones, viewFrom } from './drones.js';
+import { Arsenal } from './arsenal.js';
+import { BodyFx } from './bodyfx.js';
 import { Tally, readStats, saveDrones } from './stats.js';
-import { capture, keep, photos, clearPhotos, sharePhoto } from './shots.js';
+import { capture, keep, photos, clearPhotos, sharePhoto, lastStill } from './shots.js';
+import { testing, setTesting, misses, tallyMisses, clearMisses, reason, keepMiss, shareMisses, speed, WHY } from './blackbox.js';
 
 const $ = (id) => document.getElementById(id);
 const show = (screen) => { document.body.dataset.screen = screen; };
@@ -25,7 +28,29 @@ let game = null, host = null, client = null;   // game και host υπάρχο�
 let code = '', state = null, stateAt = 0, visionState = 0, busy = false;
 const myLooks = new Map();                      // μπλούζες όπως τις είδε η δική μου κάμερα
 const vision = new Vision($('cam'));
-const fx = new Effects({ stage: $('stage'), cam: $('cam'), gun: $('gun'), body: $('gunbody'), scope: $('scope'), cross: $('cross'), grenade: $('nade'), canvas: $('fx'), air: $('air') });
+const fx = new Effects({ stage: $('stage'), cam: $('cam'), gun: $('gun'), body: $('gunbody'), scope: $('scope'), cross: $('cross'), grenade: $('nade'), canvas: $('fx'), world: [$('air'), $('body')] });
+
+const arsenal = new Arsenal({ canvas: $('gl'), stage: $('stage'), video: $('cam'), pose: () => fx.pose });
+fx.arsenal = arsenal;
+arsenal.onlost = () => $('play').classList.remove('live'); // χάθηκε η κάρτα γραφικών: πίσω στις εικόνες
+let arming = null;
+function loadArsenal() {
+  arming ??= arsenal.load().then(() => { $('play').classList.add('live'); if (document.body.dataset.screen === 'game') { arsenal.equip(weapon); arsenal.start(); } }).catch((e) => { console.warn('3D weapons unavailable, using images', e); });
+}
+
+// Το όπλο ακολουθεί τη στροφή του κινητού με λίγη καθυστέρηση, σαν να έχει βάρος.
+let facing = null, facedAt = 0;
+addEventListener('deviceorientation', (e) => {
+  if (e.alpha === null || e.beta === null) return;
+  const v = viewFrom(e.alpha, e.beta, e.gamma, screen.orientation?.angle ?? window.orientation ?? 0), now = performance.now(), dt = (now - facedAt) / 1000;
+  if (facing && dt > 0.004 && dt < 0.2) { const d = v.ahead.map((x, i) => x - facing[i]), on = (a) => (d[0] * a[0] + d[1] * a[1] + d[2] * a[2]) / dt * 57; arsenal.turn(on(v.right), on(v.up)); }
+  facing = v.ahead; facedAt = now;
+});
+
+const body = new BodyFx({
+  canvas: $('body'), stage: $('stage'), video: $('cam'), zoom: () => (scoped ? WEAPONS[weapon].zoom : 1),
+  info: (id) => { const p = id !== me && player(id); return p ? { ...p, friend: allies(state.mode, self(), p), wait: Math.ceil((p.respawnIn - (Date.now() - stateAt)) / 1000) } : null; },
+});
 
 const player = (id) => state?.players.find((p) => p.id === id);
 const self = () => player(me);
@@ -66,6 +91,8 @@ async function enter(connect, button) {
   busy = true;
   state = null;
   unlock(); warmVoice();
+  Drones.askSensors(); // για την κίνηση του όπλου, το iPhone το θέλει μέσα στο πάτημα
+  loadArsenal();
   $('homeError').textContent = '';
   const label = button.textContent;
   button.textContent = 'Σύνδεση…';
@@ -125,6 +152,8 @@ $('joinForm').onsubmit = (e) => { e.preventDefault(); enter(joinRoom, $('join'))
 // ---------- Στατιστικά, εκφωνητής, εγκατάσταση ----------
 $('voice').checked = voiceOn();
 $('voice').onchange = (e) => { setVoice(e.target.checked); if (e.target.checked) { warmVoice(); setTimeout(() => say('Έτοιμος!'), 200); } };
+$('testmode').checked = testing();
+$('testmode').onchange = (e) => setTesting(e.target.checked);
 $('openStats').onclick = () => {
   const s = readStats(), top = Object.entries(s.guns).sort((x, y) => y[1] - x[1])[0]?.[0], pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '–');
   const rows = [['Αγώνες', s.games], ['Νίκες', `${s.wins} (${pct(s.wins, s.games)})`], ['Kills', s.kills], ['Θάνατοι', s.deaths], ['Headshot', s.heads], ['Ευστοχία', pct(Math.min(s.hits, s.shots), s.shots)], ['Kills στη σειρά', s.streak],
@@ -375,11 +404,12 @@ addEventListener('beforeunload', (e) => { if (state && !solo && state.phase !== 
 function beginMatch() {
   scanning = null; vision.scan = false; blast = false; lastBeep = null;
   tally = new Tally(); firstBlood = false; chain = 0; said = new Set(); killer = ''; drawAt = null; raised = false; station = null;
-  clearPhotos();
+  clearPhotos(); clearMisses();
   $('feed').replaceChildren(); $('warn').classList.remove('on'); $('take').hidden = true;
   side = self()?.side ?? null;
   resetArms();
   show('game');
+  arsenal.start(); if (!solo) body.start();
   stayAwake();
   if (side === 'zombie') say('Είσαι το ζόμπι. Κυνήγησέ τους!', true);
   else if (side === 'human') say('Ένα ζόμπι είναι ανάμεσά σας. Τρέξε!', true);
@@ -423,6 +453,7 @@ function setWeapon(w) {
   $('deck').classList.toggle('canzoom', !!WEAPONS[w].zoom);
   $('fire').textContent = melee(w) ? 'Χτύπα' : 'Πυρ';
   for (const b of $('arms').children) b.setAttribute('aria-pressed', b.dataset.w === w);
+  arsenal.hidden = w === 'claw';
   renderAmmo();
 }
 
@@ -430,6 +461,7 @@ function setScope(on) {
   scoped = on;
   vision.zoom = on ? WEAPONS[weapon].zoom : 1;
   $('play').classList.toggle('scoped', on);
+  arsenal.hidden = on || weapon === 'claw';
   $('zoom').setAttribute('aria-pressed', on);
 }
 
@@ -466,7 +498,7 @@ function shoot() {
   nextShot = now + w.cooldownMs;
   play(weapon);
   if (!solo) capture($('cam'), $('stage'), scoped ? w.zoom : 1);
-  fx.shot(scoped);
+  fx.shot(scoped, w.cooldownMs);
   tally.shots++;
   if (duel && drawAt === null) { send({ t: 'early' }); return; }
   if (solo) solo.shoot(weapon); else judge(weapon, duel ? now - drawAt : undefined);
@@ -499,7 +531,7 @@ $('throw').addEventListener('pointerdown', () => {
   blast = true;
   send({ t: 'throw' });
   setTimeout(explode, GRENADE.fuseMs);
-  fx.throwGrenade();
+  fx.throwGrenade(() => weapon);
 });
 
 const isEnemy = (h) => !!h?.id && h.id !== me && !allies(state?.mode, self(), player(h.id));
@@ -508,9 +540,12 @@ const under = (pass, w) => (WEAPONS[w].spread ? pellets(pass, WEAPONS[w].spread)
 // Η σφαίρα κρίνεται στην εικόνα τη στιγμή που πάτησες. Αν το πάτημα κούνησε το κινητό, μετρά και η αμέσως προηγούμενη.
 async function judge(w, rt) {
   let look;
+  const still = testing() ? lastStill() : null, zoom = scoped ? WEAPONS[w].zoom : 1;
   try { look = await vision.look(); } catch { return; }
   const h = [look.now, look.prev].map((p) => p && under(p, w)).find(isEnemy);
   if (h) send({ t: 'shot', to: h.id, w, zone: h.zone, dist: h.dist, rt });
+  const short = !!h && !shotDamage(WEAPONS[w], h.dist);
+  if (still && (!h || short)) keepMiss({ still, pass: look.now, why: reason(look.now, short), weapon: WEAPONS[w].name, zoom, video: $('cam'), stage: $('stage'), roster: vision.roster(), names: nameOf }).catch((e) => console.warn('miss', e));
 }
 
 // Χειροβομβίδα: όποιος φαίνεται τη στιγμή που σκάει, με την απόστασή του.
@@ -530,6 +565,7 @@ async function explode() {
 vision.onPass = (pass) => {
   if (scanning) { scanPass(pass); return; }
   if (state?.phase !== 'playing') return;
+  body.update(pass); speed(pass.ms);
   aimHint(under(pass, weapon));
   if (state.mode === 'duel') watchArm(!!pass.aimed);
   if (vision.codes) seeStation(pass.code);
@@ -547,7 +583,7 @@ function aimHint(a) {
   if (p) {
     hintAt = performance.now();
     const friend = !isEnemy(a);
-    $('target').textContent = friend ? `${p.name}, δικός σου` : `${p.name}, ${a.dist.toFixed(0)} μ.`;
+    $('target').textContent = friend ? `${p.name}, δικός σου` : `${a.dist.toFixed(0)} μ.`;
     $('cross').classList.toggle('enemy', !friend && p.alive && shotDamage(WEAPONS[weapon], a.dist) > 0); // κόκκινο μόνο αν φτάνει το όπλο
     aimedDist = a.dist;
   } else if (performance.now() - hintAt > 350) {
@@ -622,10 +658,11 @@ function onKill(ev, mine, onMe) {
     tally.kill(ev.weapon, ev.head, ev.rt);
     if (ev.weapon === 'pistol' && state.mode === 'duel') tally.hits++;
     play('kill');
+    vision.cutout().then((c) => c && body.dissolve(ev.to, c.still, c.mask, c.crop, ev.head)).catch((e) => console.warn('dissolve', e));
     if (ev.points > 1) toast(`+${ev.points} πόντοι`, 1800);
     say(ev.weapon === 'knife' ? 'Μαχαιριά! Τρεις πόντοι!' : chain >= 4 ? 'Ασταμάτητος!' : chain === 3 ? 'Τριπλό!' : chain === 2 ? 'Διπλό!' : ev.head ? 'Χέντσοτ!' : first ? 'Πρώτο αίμα!' : 'Τον έφαγες!', true);
     const me_ = self()?.name ?? '', dist = aimedDist ? `, ${aimedDist.toFixed(0)} μ.` : '';
-    keep({ title: `${me_} → ${player(ev.to)?.name ?? ''}`, line: `${ev.head ? 'Headshot, ' : ''}${ev.weapon === 'grenade' ? 'Χειροβομβίδα' : WEAPONS[ev.weapon].name}${ev.rt ? `, ${(ev.rt / 1000).toFixed(2).replace('.', ',')}″` : dist}`, gun: ev.weapon !== weapon || weapon === 'claw' ? null : weapon === 'knife' ? $('gunback') : $('gunimg'), weapon: ev.weapon, head: ev.head }).catch((e) => console.warn('photo', e));
+    keep({ title: `${me_} → ${player(ev.to)?.name ?? ''}`, line: `${ev.head ? 'Headshot, ' : ''}${ev.weapon === 'grenade' ? 'Χειροβομβίδα' : WEAPONS[ev.weapon].name}${ev.rt ? `, ${(ev.rt / 1000).toFixed(2).replace('.', ',')}″` : dist}`, gun: ev.weapon !== weapon || weapon === 'claw' ? null : arsenal.ready ? arsenal.picture() : weapon === 'knife' ? $('gunback') : $('gunimg'), layer: $('body'), weapon: ev.weapon, head: ev.head }).catch((e) => console.warn('photo', e));
   }
   if (onMe) {
     tally.death();
@@ -641,6 +678,7 @@ function onEvent(ev) {
   else if (ev.e === 'hit') {
     if (mine) {
       if (ev.weapon !== 'grenade') tally.hits++;
+      body.hit(ev.to, { head: ev.head, big: ev.dmg >= 50 });
       play(ev.weapon === 'knife' ? 'stab' : ev.head ? 'head' : 'hit');
       $('mark').classList.toggle('head', ev.head);
       $('mark').animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], 320);
@@ -738,6 +776,7 @@ async function startDrones() {
   busy = true;
   unlock(); warmVoice();
   const sensors = Drones.askSensors(); // πρώτα αυτό, το iPhone το θέλει μέσα στο πάτημα
+  loadArsenal();
   $('homeError').textContent = '';
   try {
     if (!$('cam').srcObject) { await openCamera($('cam')); keepCamera($('cam')); }
@@ -787,7 +826,7 @@ function droneHud(p) {
 
 function endDrones() {
   const { score, wave, kills } = solo, points = Math.round(score);
-  release(); setScope(false); hum(0);
+  release(); setScope(false); hum(0); arsenal.stop();
   play('die');
   solo.stop(); solo = null; state = null;
   $('danger').classList.remove('on');
@@ -806,7 +845,7 @@ $('quit').addEventListener('pointerdown', () => { if (solo) endDrones(); });
 function cell(text, tag = 'td') { const el = document.createElement(tag); el.textContent = text; return el; }
 
 function showResults() {
-  release(); setScope(false);
+  release(); setScope(false); arsenal.stop(); body.stop();
   const w = state.winner, p = self();
   const won = !!w && (w.id === me || (w.side && w.side === p?.side));
   $('winner').textContent = !w ? 'Ισοπαλία' : won ? 'Νίκησες!' : w.id ? `Νικητής: ${player(w.id)?.name ?? ''}` : { a: 'Νίκησε η ομάδα Α', b: 'Νίκησε η ομάδα Β', zombie: 'Νίκησαν τα ζόμπι', human: 'Οι άνθρωποι άντεξαν' }[w.side];
@@ -827,7 +866,17 @@ function showResults() {
   setTimeout(renderGallery, 350); // η τελευταία φωτογραφία ετοιμάζεται ακόμα
 }
 
+function renderMisses() {
+  const n = tallyMisses(), total = Object.values(n).reduce((a, b) => a + b, 0);
+  $('missed').hidden = !testing();
+  $('missInfo').textContent = total ? `${total} χαμένες βολές: ${Object.entries(n).filter(([, v]) => v).map(([k, v]) => `${WHY[k]} ${v}`).join(', ')}.` : 'Καμία χαμένη βολή σε αυτόν τον αγώνα.';
+  $('missShare').hidden = !misses().length;
+  $('missPhotos').replaceChildren(...misses().map((m) => Object.assign(document.createElement('img'), { src: m.url, alt: WHY[m.why] })));
+}
+$('missShare').onclick = shareMisses;
+
 function renderGallery() {
+  renderMisses();
   const list = photos();
   $('gallery').hidden = !list.length;
   $('photos').replaceChildren(...list.map((p) => {
