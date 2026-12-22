@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, RULES, GRENADE, grenadeDamage } from '../js/logic.js';
+import { Game, RULES, WEAPONS, GRENADE, grenadeDamage, shotDamage } from '../js/logic.js';
 
 function match(n = 3) {
   const events = [], g = new Game((e) => events.push(e));
@@ -101,4 +101,21 @@ test('σκουπίδια από το δίκτυο δεν ρίχνουν το π�
   assert.ok(g.explode('a', [null, 5, { id: 'b', dist: 'x' }], t + 3000));
   assert.equal(g.players.get('b').hp, 100);
   assert.equal(g.setHue('a', '<b>'), false);
+});
+
+test('καραμπίνα: 70 από κοντά, λιγότερο πιο μακριά, τίποτα μετά τα 9 μέτρα', () => {
+  assert.deepEqual([0.5, 2, 5.5, 9, 9.1, undefined].map((d) => shotDamage(WEAPONS.shotgun, d)), [70, 70, 40, 10, 0, 0]);
+  const { g, t } = match();
+  g.shot('a', 'b', 'shotgun', 'body', t, 5.5);
+  assert.equal(g.players.get('b').hp, 60);
+  assert.equal(g.shot('a', 'b', 'shotgun', 'head', t + 2000, 15), false);
+});
+
+test('sniper: 80 στο σώμα από όσο μακριά κι αν είναι, headshot σκοτώνει, αργή βολή', () => {
+  const { g, t } = match();
+  g.shot('a', 'b', 'sniper', 'body', t, 25);
+  assert.equal(g.players.get('b').hp, 20);
+  assert.equal(g.shot('a', 'c', 'sniper', 'head', t + 400, 25), false);
+  assert.ok(g.shot('a', 'c', 'sniper', 'head', t + 1500, 25));
+  assert.equal(g.players.get('c').alive, false);
 });

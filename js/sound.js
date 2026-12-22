@@ -41,6 +41,9 @@ function tone(delay, dur, gain, from, to = from, type = 'sine') {
 const SOUNDS = {
   pistol() { burst(0, 0.22, 0.9, 6500, 350); tone(0, 0.12, 0.8, 190, 55); burst(0.02, 0.5, 0.12, 1200, 200); },
   rifle() { burst(0, 0.16, 0.8, 8000, 500); tone(0, 0.09, 0.9, 150, 50); burst(0.02, 0.35, 0.1, 1500, 250); },
+  shotgun() { burst(0, 0.4, 1.3, 4200, 160); tone(0, 0.22, 1.2, 120, 38); burst(0.03, 0.8, 0.2, 900, 120); burst(0.42, 0.06, 0.6, 1700, 900, 'bandpass'); burst(0.58, 0.07, 0.7, 2400, 1100, 'bandpass'); },
+  sniper() { burst(0, 0.3, 1.4, 9000, 220); tone(0, 0.2, 1.1, 170, 36); burst(0.05, 1.5, 0.28, 1400, 90); burst(0.62, 0.05, 0.5, 3400, 1800, 'bandpass'); burst(0.8, 0.05, 0.5, 2600, 1300, 'bandpass'); burst(1.02, 0.06, 0.6, 3000, 1500, 'bandpass'); },
+  zoom() { burst(0, 0.03, 0.25, 4200, 3000, 'bandpass'); },
   empty() { burst(0, 0.03, 0.4, 3500, 2500, 'highpass'); },
   reload() { burst(0, 0.05, 0.5, 2500, 1200, 'bandpass'); burst(0.9, 0.06, 0.6, 1800, 900, 'bandpass'); burst(1.6, 0.05, 0.6, 3200, 1500, 'bandpass'); burst(1.72, 0.05, 0.6, 2600, 1300, 'bandpass'); },
   hit() { tone(0, 0.06, 0.35, 1500, 1200, 'square'); },

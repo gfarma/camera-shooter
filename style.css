@@ -62,21 +62,28 @@ body:not(.host) #start, body:not(.host) #again { display: none; }
 #feed { left: 12px; top: calc(66px + var(--safe-t)); list-style: none; padding: 0; display: grid; gap: 3px; justify-items: start; }
 #feed li { background: #000a; color: #fff; padding: 2px 8px; border-radius: 3px; font-size: 19px; animation: fade 4s forwards; } @keyframes fade { 85% { opacity: 1 } to { opacity: 0 } }
 #cross { left: 50%; top: 50%; width: 92px; height: 92px; transform: translate(-50%, -50%); fill: #fff; stroke: #fff; stroke-width: 2.6; filter: drop-shadow(0 0 2px #000); }
-#cross circle { stroke: none; } #cross.enemy { fill: var(--blood); stroke: #ff3b2e; } #mark { stroke: #fff; stroke-width: 4.5; opacity: 0; } #mark.head { stroke: var(--tracer); }
-#target { left: 0; right: 0; top: calc(50% + 50px); text-align: center; font-weight: 700; color: #fff; text-shadow: 0 1px 4px #000, 0 0 2px #000; }
+#cross circle { stroke: none; } #cross #ring { display: none; fill: none; stroke: inherit; stroke-width: 2; } #cross.spread #ring { display: inline; } #cross.spread path:first-child { opacity: 0; } #cross.enemy { fill: var(--blood); stroke: #ff3b2e; } #mark { stroke: #fff; stroke-width: 4.5; opacity: 0; } #mark.head { stroke: var(--tracer); }
+#target { left: 0; right: 0; top: calc(50% - 82px); text-align: center; font-weight: 700; color: #fff; text-shadow: 0 1px 4px #000, 0 0 2px #000; }
 #gun { right: 0; bottom: 0; width: min(54%, 38vh); transform-origin: 90% 100%; filter: drop-shadow(0 6px 14px #0007); } #gun.pistol { width: min(41%, 29vh); right: 4%; } #gunimg { display: block; width: 100%; }
+#gun.shotgun { width: min(52%, 37vh); } #gun.sniper { width: min(56%, 40vh); } #gun.shotgun #flash, #gun.sniper #flash { scale: 1.5; }
 #gun.rifle #flash { left: 1%; top: 20%; } #flash { position: absolute; left: 3%; top: 6%; width: 110px; height: 110px; margin: -55px; opacity: 0; background: radial-gradient(circle, #fff 0 9%, #ffd98a 18%, #ff8a2288 36%, #0000 66%); clip-path: polygon(50% 0, 59% 34%, 90% 14%, 68% 44%, 100% 55%, 66% 60%, 78% 94%, 51% 68%, 24% 96%, 34% 60%, 0 52%, 33% 43%, 14% 12%, 42% 34%); }
+#cam { transition: scale .12s; } .scoped #cam { scale: 3; } .scoped #gun, .scoped #cross > path:first-child, .scoped #cross > circle { visibility: hidden; }
+#hud > #scope { display: none; left: 50%; top: 50%; width: min(96vw, 100%); max-height: 96%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 5px solid #000; box-shadow: 0 0 0 200vmax #000, inset 0 0 50px 14px #000c; } .scoped #hud > #scope { display: block; }
+#scope svg { width: 100%; height: 100%; fill: #000; stroke: #000; stroke-width: .7; } #scope .thick { stroke-width: 3; }
+.scoped #cross.enemy ~ #target { color: #ff5a4d; }
 #nade { left: 50%; bottom: 0; width: 110px; margin-left: -55px; opacity: 0; }
 #warn { display: none; left: 50%; top: 26%; transform: translateX(-50%); background: var(--tracer); color: #1a0d03; font-weight: 800; font-size: 27px; padding: 4px 14px; border-radius: 3px; white-space: nowrap; } #warn.on { display: block; }
 #hurt, #blast { inset: 0; opacity: 0; } #hurt { background: radial-gradient(ellipse at center, #d3261b40 30%, #b01208e6 100%); } #blast { background: radial-gradient(circle at 50% 55%, #fff, #ffc55a 25%, #ff6a10cc 55%, #3a1205aa 100%); }
 #cover { inset: 0; display: none; place-content: center; text-align: center; background: #14060490; color: #fff; padding: 20px; font-size: 28px; font-weight: 700; } #cover.on { display: grid; } #cover b { font-size: 130px; font-weight: 900; line-height: 1; } #cover.calm { background: #0c0e0999; }
 
-#deck { display: grid; grid-template-columns: 1fr 1fr 1fr 124px; grid-template-rows: auto 74px; gap: 10px; padding: 12px 12px calc(14px + var(--safe-b)); background: var(--ink); border-top: 2px solid var(--line); touch-action: none; }
+#deck { display: grid; grid-template-columns: 1fr 1fr 1fr 124px; grid-template-rows: 58px auto 70px; gap: 10px; padding: 12px 12px calc(14px + var(--safe-b)); background: var(--ink); border-top: 2px solid var(--line); touch-action: none; }
+#arms { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } #deck #arms button { min-height: 0; padding: 2px; } #deck #arms img { height: 30px; filter: brightness(1.45); } #deck #arms small { font-size: 16px; } #deck button[aria-pressed=true] { border-color: var(--tracer); background: #33291a; } #deck #arms button[aria-pressed=true] small { color: var(--sand); }
+#zoom b { font-size: 30px; font-weight: 900; } #deck:not(.canzoom) #zoom { display: none; } #deck:not(.canzoom) #reload { grid-column: span 2; }
 #life { grid-column: 1 / 4; display: flex; align-items: center; gap: 10px; } #hp { font-size: 34px; font-weight: 900; line-height: 1; min-width: 48px; font-variant-numeric: tabular-nums; }
 #life span { flex: 1; height: 14px; background: #0c0e09; border-radius: 2px; overflow: hidden; } #hpbar { display: block; height: 100%; background: var(--sand); transform-origin: left; transition: transform .15s; } #life.low #hpbar { background: var(--blood); }
 #deck button { padding: 4px; min-width: 0; display: grid; place-items: center; align-content: center; line-height: 1; touch-action: none; } #deck button:active { border-color: var(--sand); }
 #deck button img { height: 38px; max-width: 100%; object-fit: contain; pointer-events: none; } #deck small { font-size: 17px; color: var(--dim); } #deck #nades { color: var(--sand); font-weight: 800; font-size: 20px; } #ammo { font-size: 34px; font-weight: 900; font-variant-numeric: tabular-nums; }
-#deck #fire { grid-column: 4; grid-row: 1 / 3; border-radius: 50%; width: 124px; height: 124px; align-self: center; background: var(--blood); border: 5px solid #7d130c; color: #fff; font-size: 34px; font-weight: 900; } #deck #fire:active { background: #8f170f; }
+#deck #fire { grid-column: 4; grid-row: 2 / 4; border-radius: 50%; width: 124px; height: 124px; align-self: center; background: var(--blood); border: 5px solid #7d130c; color: #fff; font-size: 34px; font-weight: 900; } #deck #fire:active { background: #8f170f; }
 
 #scan .ghost { position: absolute; z-index: 1; left: 12px; top: calc(12px + var(--safe-t)); background: #000a; }
 #frame { position: absolute; left: 50%; top: 42%; width: 46%; max-width: 260px; aspect-ratio: 3/4; transform: translate(-50%, -50%); border: 4px solid #fff; border-radius: 6px; box-shadow: 0 0 0 200vmax #0006; }
@@ -87,8 +94,8 @@ body:not(.host) #start, body:not(.host) #again { display: none; }
 
 @media (orientation: landscape) and (max-height: 560px) {
   #play { flex-direction: row; }
-  #deck { width: 236px; grid-template-columns: 1fr 1fr; grid-template-rows: auto 62px 62px 1fr; border-top: 0; border-left: 2px solid var(--line); padding-right: calc(12px + env(safe-area-inset-right, 0px)); }
-  #life { grid-column: 1 / 3; } #reload { grid-column: 1 / 3; } #deck #fire { grid-column: 1 / 3; grid-row: 4; justify-self: center; align-self: end; }
+  #deck { width: 236px; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: auto 44px 58px 1fr; gap: 8px; border-top: 0; border-left: 2px solid var(--line); padding-right: calc(12px + env(safe-area-inset-right, 0px)); }
+  #life { grid-column: 1 / -1; grid-row: 1; } #arms { grid-row: 2; gap: 5px; } #deck #arms small { display: none; } #hud > #scope { width: auto; height: 96%; } #deck #fire { grid-column: 1 / -1; grid-row: 4; justify-self: center; align-self: end; }
   .sheet { left: auto; top: 0; width: 280px; align-content: end; } [data-screen=scan] #cam { width: calc(100% - 280px); } #frame { left: calc(50% - 140px); top: 50%; width: 24%; max-height: 80%; }
 }
 @media (prefers-reduced-motion: reduce) { #blast { filter: brightness(.6); } }

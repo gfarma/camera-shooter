@@ -6,7 +6,7 @@ export async function openCamera(video) {
   if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('no camera api'), { name: 'NoCameraApi' });
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
-    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
   });
   video.srcObject = stream;
   await video.play();
@@ -55,6 +55,7 @@ export class Vision {
     this.#ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     this.roster = () => [];
     this.onPass = () => {};
+    this.zoom = 1;
     this.wanted = () => true; // ψευδές όταν δεν χρειάζεται, για να μη ζεσταίνεται το κινητό
   }
 
@@ -68,15 +69,16 @@ export class Vision {
   // Εναλλάξ όλη η εικόνα και μεγεθυμένο κέντρο. Έτσι πιάνει και μακρινούς στόχους εκεί που σημαδεύεις.
   #crop() {
     const { videoWidth: W, videoHeight: H, clientWidth: cw, clientHeight: ch } = this.#video;
-    const wide = this.#turn++ % 2 === 0;
+    const z = this.zoom, cycle = z > 1 ? 3 : 2, step = this.#turn++ % cycle, wide = step === 0;
     if (wide) {
       const k = Math.min(W / (cw || W), H / (ch || H)); // ό,τι φαίνεται στην οθόνη (object-fit: cover)
-      const w = Math.min(W, (cw || W) * k), h = Math.min(H, (ch || H) * k);
+      const w = Math.min(W, (cw || W) * k) / z, h = Math.min(H, (ch || H) * k) / z;
       const f = 512 / Math.max(w, h);
-      return { wide, x: (W - w) / 2, y: (H - h) / 2, w, h, cw: Math.round(w * f), ch: Math.round(h * f) };
+      return { wide, cycle, x: (W - w) / 2, y: (H - h) / 2, w, h, cw: Math.round(w * f), ch: Math.round(h * f) };
     }
-    const s = Math.min(Math.max(W, H) * 0.4, W, H);
-    return { wide, x: (W - s) / 2, y: (H - s) / 2, w: s, h: s, cw: 384, ch: 384 };
+    // Με διόπτρα υπάρχει και πιο στενή εικόνα για τους πολύ μακρινούς, και η κανονική για τους κοντινούς.
+    const s = Math.min(Math.max(W, H) * (z > 1 && step === 1 ? 0.15 : 0.4), W, H);
+    return { wide, cycle, x: (W - s) / 2, y: (H - s) / 2, w: s, h: s, cw: 384, ch: 384 };
   }
 
   // Απλά pixel και όχι ImageBitmap: το δεύτερο σταματά να δουλεύει όταν τελειώσει η μνήμη γραφικών.
@@ -97,7 +99,8 @@ export class Vision {
       if (!body || colors.length < 50) continue; // ο κορμός είναι σχεδόν όλος εκτός εικόνας
       targets.push({ body, colors, id: identify(colors, this.roster()) });
     }
-    this.onPass({ at, wide: c.wide, targets, aimed: aimAt(targets, { x: W / 2, y: H / 2 }, longSide * 0.006), ms: performance.now() - at });
+    const aim = { x: W / 2, y: H / 2 };
+    this.onPass({ at, wide: c.wide, cycle: c.cycle, targets, aim, longSide, aimed: aimAt(targets, aim, longSide * 0.006), ms: performance.now() - at });
   }
 
   async start() {

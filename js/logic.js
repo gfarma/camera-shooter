@@ -14,16 +14,22 @@ export const RULES = {
 export const WEAPONS = {
   pistol: { name: 'Πιστόλι', damage: 20, cooldownMs: 280, mag: Infinity, auto: false },
   rifle: { name: 'Τουφέκι', damage: 12, cooldownMs: 120, mag: 30, reloadMs: 2000, auto: true },
+  // Τα σκάγια ανοίγουν: πετυχαίνει πιο εύκολα (spread), αλλά μόνο από κοντά (μέτρα).
+  shotgun: { name: 'Καραμπίνα', damage: 70, minDamage: 10, fullRange: 2, zeroRange: 9, spread: 0.035, cooldownMs: 900, mag: 6, reloadMs: 2600, auto: false },
+  sniper: { name: 'Sniper', damage: 80, cooldownMs: 1500, mag: 5, reloadMs: 3200, auto: false, zoom: 3 },
 };
 
 export const GRENADE = { perLife: 2, fuseMs: 2500, maxDamage: 90, minDamage: 20, fullRange: 2, zeroRange: 12 };
 
-export function grenadeDamage(dist) {
-  if (!Number.isFinite(dist) || dist < 0 || dist > GRENADE.zeroRange) return 0;
-  if (dist <= GRENADE.fullRange) return GRENADE.maxDamage;
-  const k = (dist - GRENADE.fullRange) / (GRENADE.zeroRange - GRENADE.fullRange);
-  return Math.round(GRENADE.maxDamage - k * (GRENADE.maxDamage - GRENADE.minDamage));
+// Γεμάτο έως fullRange, πέφτει σταδιακά, μηδέν μετά το zeroRange.
+function falloff(dist, max, min, fullRange, zeroRange) {
+  if (!Number.isFinite(dist) || dist < 0 || dist > zeroRange) return 0;
+  if (dist <= fullRange) return max;
+  return Math.round(max - ((dist - fullRange) / (zeroRange - fullRange)) * (max - min));
 }
+
+export const grenadeDamage = (dist) => falloff(dist, GRENADE.maxDamage, GRENADE.minDamage, GRENADE.fullRange, GRENADE.zeroRange);
+export const shotDamage = (w, dist) => (w.zeroRange ? falloff(dist, w.damage, w.minDamage, w.fullRange, w.zeroRange) : w.damage);
 
 const cleanName = (n) => String(n ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14) || 'Παίκτης';
 const validHue = (h) => typeof h === 'number' && h >= 0 && h < 360;
@@ -99,7 +105,7 @@ export class Game {
   }
 
   // Μια σφαίρα που βρήκε στόχο. Τις άστοχες δεν τις στέλνει κανείς.
-  shot(from, to, weapon, zone, now) {
+  shot(from, to, weapon, zone, now, dist) {
     const a = this.players.get(from);
     const w = Object.hasOwn(WEAPONS, weapon) ? WEAPONS[weapon] : null;
     if (this.phase !== 'playing' || !a || !w || !a.alive) return false;
@@ -107,8 +113,9 @@ export class Game {
     const from0 = Math.max(a.lastShot, now - 600);
     if (from0 > now) return false;
     a.lastShot = from0 + w.cooldownMs * 0.9;
-    const head = zone === 'head';
-    return this.#damage(a, to, w.damage * (head ? RULES.headshot : 1), weapon, head, now);
+    const head = zone === 'head', dmg = shotDamage(w, dist);
+    if (!dmg) return false;
+    return this.#damage(a, to, dmg * (head ? RULES.headshot : 1), weapon, head, now);
   }
 
   throwGrenade(from, now) {

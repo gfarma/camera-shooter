@@ -1,7 +1,7 @@
-import { Game, WEAPONS, GRENADE, RULES } from './logic.js';
+import { Game, WEAPONS, GRENADE, RULES, shotDamage } from './logic.js';
 import { Host, Client, cleanCode } from './net.js';
 import { Vision, openCamera } from './vision.js';
-import { dominantHue, hueGap, hueName } from './vision-math.js';
+import { dominantHue, hueGap, hueName, aimAt } from './vision-math.js';
 import { unlock, play } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -132,7 +132,7 @@ function handle(pid, m) { // τρέχει μόνο στο κινητό που έ
   const now = Date.now();
   if (m.t === 'ready') game.setReady(pid);
   else if (m.t === 'hue') game.setHue(m.id, m.hue);
-  else if (m.t === 'shot') game.shot(pid, m.to, m.w, m.zone, now);
+  else if (m.t === 'shot') game.shot(pid, m.to, m.w, m.zone, now, m.dist);
   else if (m.t === 'throw') game.throwGrenade(pid, now);
   else if (m.t === 'boom') game.explode(pid, m.hits, now);
   else return;
@@ -254,7 +254,8 @@ $('scanSave').onclick = () => {
 };
 
 // ---------- Αγώνας ----------
-let weapon = 'pistol', ammo = WEAPONS.rifle.mag, reloading = 0, nextShot = 0, held = null;
+const fullAmmo = () => Object.fromEntries(Object.entries(WEAPONS).map(([k, w]) => [k, w.mag]));
+let weapon = 'pistol', ammo = fullAmmo(), scoped = false, reloading = 0, nextShot = 0, held = null;
 let pending = [], blast = null, wakeLock = null, lastBeep = null;
 
 async function stayAwake() {
@@ -272,32 +273,46 @@ function beginMatch() {
 }
 
 function resetArms() {
-  clearTimeout(reloading); reloading = 0; ammo = WEAPONS.rifle.mag;
-  release(); setWeapon('pistol');
+  ammo = fullAmmo();
+  setWeapon('pistol');
 }
 
 function setWeapon(w) {
+  release(); setScope(false);
+  clearTimeout(reloading); reloading = 0; // αλλαγή όπλου ακυρώνει το γέμισμα
+  reloadAnim?.cancel();
   weapon = w;
-  const other = w === 'pistol' ? 'rifle' : 'pistol';
   $('gunimg').src = `img/${w}.webp`;
   $('gun').className = w;
-  $('swap').firstElementChild.src = `img/${other}-side.webp`;
-  $('swapName').textContent = WEAPONS[other].name;
+  $('cross').classList.toggle('spread', !!WEAPONS[w].spread);
+  $('deck').classList.toggle('canzoom', !!WEAPONS[w].zoom);
+  for (const b of $('arms').children) b.setAttribute('aria-pressed', b.dataset.w === w);
   renderAmmo();
 }
 
+function setScope(on) {
+  scoped = on;
+  vision.zoom = on ? WEAPONS[weapon].zoom : 1;
+  $('play').classList.toggle('scoped', on);
+  $('zoom').setAttribute('aria-pressed', on);
+}
+
 function renderAmmo() {
-  $('ammo').textContent = weapon === 'pistol' ? '∞' : ammo;
-  $('ammoText').textContent = weapon === 'pistol' ? 'σφαίρες' : reloading ? 'γεμίζει…' : 'γέμισμα';
+  const endless = WEAPONS[weapon].mag === Infinity;
+  $('ammo').textContent = endless ? '∞' : ammo[weapon];
+  $('ammoText').textContent = endless ? 'σφαίρες' : reloading ? 'γεμίζει…' : 'γέμισμα';
 }
 
 const canAct = () => state?.phase === 'playing' && self()?.alive;
 
+let reloadAnim = null;
 function reload() {
-  if (weapon !== 'rifle' || reloading || ammo === WEAPONS.rifle.mag || !canAct()) return;
+  const w = weapon, { mag, reloadMs } = WEAPONS[w];
+  if (reloading || ammo[w] === mag || !canAct()) return;
+  setScope(false);
   play('reload');
-  $('gun').animate([{ transform: 'none' }, { transform: 'translateY(34%) rotate(9deg)', offset: 0.2 }, { transform: 'translateY(34%) rotate(9deg)', offset: 0.8 }, { transform: 'none' }], WEAPONS.rifle.reloadMs);
-  reloading = setTimeout(() => { reloading = 0; ammo = WEAPONS.rifle.mag; renderAmmo(); }, WEAPONS.rifle.reloadMs);
+  reloadAnim = $('gun').animate([{ transform: 'none' }, { transform: 'translateY(34%) rotate(9deg)', offset: 0.2 }, { transform: 'translateY(34%) rotate(9deg)', offset: 0.8 }, { transform: 'none' }], reloadMs);
+  reloading = setTimeout(() => { reloading = 0; ammo[w] = mag; renderAmmo(); }, reloadMs);
   renderAmmo();
 }
 
@@ -305,19 +320,17 @@ function shoot() {
   const w = WEAPONS[weapon], now = performance.now();
   if (!canAct() || now < nextShot - 8) return;
   if (visionState !== 1) { toast('Φορτώνει η αναγνώριση…', 1200); return; }
-  if (weapon === 'rifle') {
-    if (reloading) return;
-    if (ammo <= 0) { play('empty'); reload(); return; }
-    ammo--; renderAmmo();
-  }
+  if (reloading) return;
+  if (ammo[weapon] <= 0) { play('empty'); reload(); return; }
+  ammo[weapon]--; renderAmmo();
   nextShot = now + w.cooldownMs;
   play(weapon);
-  const kick = weapon === 'pistol' ? 9 : 4;
-  $('gun').animate([{ transform: 'none' }, { transform: `translate(${kick}%, ${kick * 0.7}%) rotate(${kick * 0.6}deg)`, offset: 0.2 }, { transform: 'none' }], { duration: Math.min(w.cooldownMs, 200), easing: 'ease-out' });
+  const kick = { pistol: 9, rifle: 4, shotgun: 15, sniper: 13 }[weapon];
+  $('gun').animate([{ transform: 'none' }, { transform: `translate(${kick}%, ${kick * 0.7}%) rotate(${kick * 0.6}deg)`, offset: 0.2 }, { transform: 'none' }], { duration: Math.min(w.cooldownMs, 160 + kick * 14), easing: 'ease-out' });
   $('flash').animate([{ opacity: 1, transform: `rotate(${Math.random() * 90}deg) scale(${0.8 + Math.random() * 0.5})` }, { opacity: 0 }], 80);
   $('cam').animate([{ transform: 'none' }, { transform: `translateY(${kick * 0.6}px) scale(1.02)` }, { transform: 'none' }], 90);
   pending.push({ w: weapon, t: now, passes: 0 });
-  if (weapon === 'rifle' && ammo === 0) reload();
+  if (ammo[weapon] === 0) setTimeout(() => { if (ammo[weapon] === 0) reload(); }, Math.min(500, w.cooldownMs)); // να ακουστεί πρώτα η βολή
 }
 
 function press(e) {
@@ -333,7 +346,8 @@ $('fire').addEventListener('pointerdown', press);
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, release);
 addEventListener('blur', release);
 addEventListener('contextmenu', (e) => e.preventDefault());
-$('swap').addEventListener('pointerdown', () => { if (canAct() && !reloading) { release(); play('empty'); setWeapon(weapon === 'pistol' ? 'rifle' : 'pistol'); } });
+for (const b of $('arms').children) b.addEventListener('pointerdown', () => { if (canAct() && b.dataset.w !== weapon) { play('empty'); setWeapon(b.dataset.w); } });
+$('zoom').addEventListener('pointerdown', () => { if (canAct() && WEAPONS[weapon].zoom && !reloading) { play('zoom'); setScope(!scoped); } });
 $('reload').addEventListener('pointerdown', reload);
 $('throw').addEventListener('pointerdown', () => {
   if (!canAct() || blast || self().grenades <= 0) return;
@@ -350,24 +364,31 @@ vision.onPass = (pass) => {
   if (scanning) return scanPass(pass);
   if (state?.phase !== 'playing') return;
 
-  // Σφαίρες: κάθε μία κρίνεται στις δύο πρώτες εικόνες μετά το πάτημα (όλη η εικόνα και ζουμ).
+  // Σφαίρες: κάθε μία κρίνεται σε έναν κύκλο εικόνων μετά το πάτημα (όλη η εικόνα και τα ζουμ).
   const a = pass.aimed;
   pending = pending.filter((s) => {
     if (pass.at < s.t) return true;
-    if (a?.id && a.id !== me) { send({ t: 'shot', to: a.id, w: s.w, zone: a.zone }); return false; }
-    return ++s.passes < 2;
+    const h = WEAPONS[s.w].spread ? pellets(pass, WEAPONS[s.w].spread) : a;
+    if (h?.id && h.id !== me) { send({ t: 'shot', to: h.id, w: s.w, zone: h.zone, dist: h.dist }); return false; }
+    return ++s.passes < pass.cycle;
   });
 
   // Χειροβομβίδα: όποιος φαίνεται τη στιγμή που σκάει, με την πραγματική του απόσταση.
   if (blast && pass.at >= blast.at) {
     for (const t of pass.targets) if (t.id && t.id !== me && !blast.hits.has(t.id)) blast.hits.set(t.id, t.body.dist);
-    if (++blast.passes >= 2) {
+    if (++blast.passes >= pass.cycle) {
       send({ t: 'boom', hits: [...blast.hits].map(([id, dist]) => ({ id, dist })) });
       blast = null;
     }
   }
-  aimHint(a);
+  aimHint(WEAPONS[weapon].spread ? pellets(pass, WEAPONS[weapon].spread) : a);
 };
+
+// Τα σκάγια πετυχαίνουν και λίγο δίπλα από το στόχαστρο. Headshot μόνο αν σημαδεύεις ακριβώς το κεφάλι.
+function pellets(pass, spread) {
+  const h = aimAt(pass.targets, pass.aim, pass.longSide * spread);
+  return h && { ...h, zone: pass.aimed?.id === h.id ? pass.aimed.zone : 'body' };
+}
 
 let hintAt = 0;
 function aimHint(a) {
@@ -375,7 +396,7 @@ function aimHint(a) {
   if (enemy) {
     hintAt = performance.now();
     $('target').textContent = `${enemy.name}, ${a.dist.toFixed(0)} μ.`;
-    $('cross').classList.toggle('enemy', enemy.alive);
+    $('cross').classList.toggle('enemy', enemy.alive && shotDamage(WEAPONS[weapon], a.dist) > 0); // κόκκινο μόνο αν φτάνει το όπλο
   } else if (performance.now() - hintAt > 250) {
     $('target').textContent = a && !a.id ? 'Άγνωστο χρώμα' : '';
     $('cross').classList.remove('enemy');
@@ -424,7 +445,7 @@ function onEvent(ev) {
 }
 function clearWarning(id) { warnings.delete(id); if (!warnings.size) $('warn').classList.remove('on'); }
 
-for (const n of ['pistol', 'rifle', 'pistol-side', 'rifle-side']) new Image().src = `img/${n}.webp`; // έτοιμα πριν από την πρώτη αλλαγή όπλου
+for (const n of Object.keys(WEAPONS)) new Image().src = `img/${n}.webp`; // έτοιμα πριν από την πρώτη αλλαγή όπλου
 
 let killer = '';
 function renderHud() {

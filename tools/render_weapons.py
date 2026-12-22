@@ -1,5 +1,5 @@
 # Βγάζει τις εικόνες των όπλων από μοντέλα CC BY (βλ. CREDITS.md για τα links).
-# blender -b --factory-startup --python-exit-code 1 --python tools/render_weapons.py -- <pistol|rifle|grenade> <model.glb> <sky.hdr> <φάκελος> [samples]
+# blender -b --factory-startup --python-exit-code 1 --python tools/render_weapons.py -- <pistol|rifle|shotgun|sniper|grenade> <model.glb> <sky.hdr> <φάκελος> [samples]
 import sys, math
 import bpy
 from mathutils import Matrix, Vector
@@ -17,7 +17,7 @@ if which == "grenade":  # το αρχείο έχει δύο, κρατάμε αυ
 bpy.context.view_layer.update()
 
 # Κέντρο στο μηδέν, κάννη στο +y, πραγματικό μέγεθος σε μέτρα.
-turn, length, axis = {"rifle": (180, .762, 1), "pistol": (-90, .217, 0), "grenade": (0, .092, 2)}[which]
+turn, length, axis = {"rifle": (180, .762, 1), "pistol": (-90, .217, 0), "shotgun": (90, 1.02, 0), "sniper": (180, 1.2, 1), "grenade": (0, .092, 2)}[which]
 pts = [o.matrix_world @ Vector(c) for o in meshes for c in o.bound_box]
 lo, hi = Vector(map(min, *pts)), Vector(map(max, *pts))
 fix = Matrix.Rotation(math.radians(turn), 4, "Z") @ Matrix.Scale(length / (hi - lo)[axis], 4) @ Matrix.Translation(-(lo + hi) / 2)
@@ -61,7 +61,8 @@ if which == "grenade":
     root.rotation_euler = (0, 0, math.radians(-78)); look((0, -.36, .07), (0, 0, 0), 18); shot("grenade", 420, 420)
 else:
     # Πρώτο πρόσωπο: κάτω δεξιά, στραμμένο προς το κέντρο της οθόνης.
-    pos, yaw, pitch = {"pistol": ((.082, .37, -.105), 9, 6), "rifle": ((.115, .33, -.135), 9, 7)}[which]
+    pos, yaw, pitch = {"pistol": ((.082, .37, -.105), 9, 6), "rifle": ((.115, .33, -.135), 9, 7),
+                       "shotgun": ((.115, .47, -.175), 10, 7), "sniper": ((.125, .58, -.165), 10, 7)}[which]
     root.location = pos; root.rotation_euler = (math.radians(pitch), math.radians(-3), math.radians(yaw))
     light((-.45, .1, .55), 7, .25, (1, .95, .87), pos); light((.6, .7, .35), 9, .25, (.78, .88, 1), pos)
     look((0, 0, 0), (0, 1, 0), 46); shot(which, 1300, 1300)
