@@ -6,7 +6,13 @@
 <title>Camera Shooter</title>
 <meta name="description" content="Laser tag με την κάμερα του κινητού, για 2 έως 4 παίκτες στον ίδιο χώρο.">
 <meta name="theme-color" content="#14170f">
-<link rel="icon" href="img/grenade.webp">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Shooter">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="icon" href="img/icon-192.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-screen="home">
@@ -20,7 +26,7 @@
         <path d="M-36-2.5V2.5M-24-2.5V2.5M-12-2.5V2.5M12-2.5V2.5M24-2.5V2.5M36-2.5V2.5M-2.5 12H2.5M-2.5 24H2.5M-2.5 36H2.5"/><circle r="1.3"/>
       </svg></div>
       <div id="top">
-        <output id="clock">5:00</output>
+        <div><output id="clock">5:00</output><p id="role"></p></div>
         <ol id="ranks"></ol>
       </div>
       <ul id="feed" aria-live="polite"></ul>
@@ -33,7 +39,8 @@
       <canvas id="fx"></canvas>
       <img id="nade" src="img/grenade.webp" alt="">
       <p id="warn">Χειροβομβίδα! Κρύψου!</p>
-      <div id="hurt"></div><div id="blast"></div>
+      <div id="danger"></div><div id="hurt"></div><div id="blast"></div>
+      <button id="take" hidden></button>
       <div id="cover"><p id="cover1"></p><b id="cover2"></b><p id="cover3"></p></div>
     </div>
     <div id="scan">
@@ -55,6 +62,7 @@
       <button data-w="rifle"><img src="img/rifle-side.webp" alt=""><small>Τουφέκι</small></button>
       <button data-w="shotgun"><img src="img/shotgun-side.webp" alt=""><small>Καραμπίνα</small></button>
       <button data-w="sniper"><img src="img/sniper-side.webp" alt=""><small>Sniper</small></button>
+      <button data-w="claw" hidden><small>Νύχια: πλησίασε στα 2 μέτρα και χτύπα</small></button>
     </div>
     <div id="life"><b id="hp">100</b><span><i id="hpbar"></i></span></div>
     <button id="throw" aria-label="Χειροβομβίδα"><img src="img/grenade.webp" alt=""><small id="nades">2</small></button>
@@ -77,6 +85,12 @@
     </form>
   </div>
   <p id="homeError" class="error" role="alert"></p>
+  <div class="extras">
+    <button id="openStats">Στατιστικά</button>
+    <button id="install" hidden>Βάλ' το στην οθόνη</button>
+    <label class="switch"><input type="checkbox" id="voice"> Εκφωνητής</label>
+  </div>
+  <p id="installHelp" hidden>Στο Safari πάτα το κουμπί κοινοποίησης και μετά «Προσθήκη στην οθόνη Αφετηρίας». Θα ανοίγει σαν εφαρμογή, σε όλη την οθόνη.</p>
   <ul class="notes">
     <li>Φορέστε μπλούζες που ξεχωρίζουν μεταξύ τους. Πιάνει και μαύρες, άσπρες ή με στάμπα, αλλά όχι δύο ίδιες.</li>
     <li>Παίξτε σε ασφαλή χώρο, μακριά από δρόμους και σκάλες. Κοιτάτε και γύρω σας, όχι μόνο την οθόνη.</li>
@@ -95,6 +109,10 @@
     <div id="qr"></div>
     <div><p>Κωδικός δωματίου</p><b id="roomCode"></b><button id="share" class="ghost">Στείλε το link</button></div>
   </section>
+  <h2>Παιχνίδι</h2>
+  <div id="modes" role="group" aria-label="Τρόπος παιχνιδιού"></div>
+  <p id="modeInfo"></p>
+  <div id="stationsRow"><label class="switch"><input type="checkbox" id="stations"> Σταθμοί QR στους τοίχους</label><a href="stations.html" target="_blank">Τύπωσέ τους</a></div>
   <h2>Παίκτες</h2>
   <ul id="players"></ul>
   <p id="lobbyHint"></p>
@@ -103,10 +121,21 @@
 
 <main id="end" class="page">
   <h1 id="winner"></h1>
-  <table><thead><tr><th>Παίκτης</th><th>Kills</th><th>Θάνατοι</th></tr></thead><tbody id="results"></tbody></table>
+  <table><thead><tr><th>Παίκτης</th><th>Πόντοι</th><th>Kills</th><th>Θάνατοι</th></tr></thead><tbody id="results"></tbody></table>
+  <p id="mine"></p>
+  <section id="gallery" hidden><h2>Τα kills σου</h2><div id="photos"></div><p>Μένουν μόνο στο κινητό σου και σβήνουν στον επόμενο αγώνα. Πάτα μία για να τη στείλεις ή να την κρατήσεις.</p></section>
   <button id="again" class="main">Ξανά</button>
   <p id="endHint"></p>
 </main>
+
+<main id="stats" class="page">
+  <h1>Στατιστικά</h1>
+  <table><tbody id="statRows"></tbody></table>
+  <p>Κρατιούνται μόνο σε αυτό το κινητό.</p>
+  <button id="closeStats" class="main">Πίσω</button>
+</main>
+
+<dialog id="big"><img id="bigimg" alt=""><div><button id="bigclose">Κλείσιμο</button><button id="bigshare" class="main">Στείλε ή κράτα</button></div></dialog>
 
 <div id="toast" role="status"></div>
 

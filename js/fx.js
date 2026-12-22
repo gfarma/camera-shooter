@@ -7,6 +7,7 @@ const GUNS = {
   pistol: { muzzle: [0.262, 0.352], port: [0.42, 0.5], kick: 0.13, rise: 9, side: 1.6, cam: 0.9, stiff: 210, damp: 17, flash: 62, smoke: 2, shell: [15, 6, '#d9a441'], back: [0, 75] },
   rifle: { muzzle: [0.18, 0.262], port: [0.47, 0.42], kick: 0.055, rise: 1.7, side: 0.9, cam: 0.5, stiff: 380, damp: 22, flash: 70, smoke: 1, shell: [17, 5, '#cf9a3a'] },
   shotgun: { muzzle: [0.15, 0.211], port: [0.46, 0.44], kick: 0.24, rise: 13, side: 2.4, cam: 2.6, stiff: 95, damp: 12.5, flash: 120, smoke: 6, shell: [24, 10, '#b3261e'], action: [360, 600], back: [380, 570] },
+  claw: { muzzle: [0, 0], port: [0, 0], kick: 0, rise: 0, side: 0, cam: 1.9, stiff: 120, damp: 14, flash: 0, smoke: 0 },
   sniper: { muzzle: [0.142, 0.211], port: [0.62, 0.42], kick: 0.3, rise: 10, side: 1.4, cam: 3.4, stiff: 75, damp: 11.5, flash: 105, smoke: 5, shell: [30, 7, '#d9a441'], action: [560, 1080] },
 };
 const SIZE = 0.62; // πλευρά του τετραγώνου προς το ύψος της οθόνης παιχνιδιού
@@ -59,7 +60,8 @@ export class Effects {
   }
 
   shot(scoped) {
-    const p = this.#gun, f = Math.sqrt(p.stiff); // αρχική ταχύτητα ώστε η κορυφή να είναι περίπου η τιμή του πίνακα
+    const p = this.#gun, f = Math.sqrt(p.stiff);
+    if (p === GUNS.claw) return this.#slash(); // αρχική ταχύτητα ώστε η κορυφή να είναι περίπου η τιμή του πίνακα
     this.#size();
     this.#punch({
       z: p.kick * f * 1.9, pitch: p.rise * f * 1.9, roll: rand(-1, 1) * p.side * f, x: rand(-0.4, 1) * p.kick * 0.12 * f,
@@ -79,6 +81,13 @@ export class Effects {
       this.#after((from + to) / 2, () => this.#eject());
       this.#after(to, () => { this.#aim({ y: 0, roll: 0, x: 0 }); this.#punch({ z: -1.3, pitch: -16 }); });
     } else this.#after(25, () => this.#eject());
+  }
+
+  #slash() {
+    this.#size();
+    const flip = Math.random() < 0.5 ? -1 : 1;
+    this.#punch({ camX: 40 * flip, camY: 24, camR: 5 * flip });
+    for (let i = 0; i < 4; i++) this.#parts.push({ t: 'slash', flip, off: (i - 1.5) * 0.085, life: 0.34, age: -i * 0.012 });
   }
 
   #eject() {
@@ -180,6 +189,19 @@ export class Effects {
         for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, d = i % 2 ? r * 0.2 : r * (0.55 + 0.45 * Math.abs(Math.sin(i * 2.3))); c.lineTo(Math.cos(a) * d, Math.sin(a) * d); }
         c.fill();
         blob(c, 0, 0, r * 0.55, `rgba(255,255,240,${1 - k * 0.6})`);
+      } else if (o.t === 'slash') {
+        // Σκίσιμο που στενεύει στις άκρες: σκούρο βάθος, κόκκινο χείλος, φωτεινή ακμή.
+        const s = Math.min(w, h), p = Math.min(1, k * 3), n = 16, from = Math.max(0, k * 1.5 - 0.7);
+        const at = (q, side) => {
+          const x = 0.34 - q * 0.62 + o.off * 1.5 - Math.sin(q * Math.PI) * 0.07, y = -0.36 + q * 0.74 + o.off * 0.35, t = Math.sin(Math.PI * Math.min(1, Math.max(0, (q - from) / (p - from || 1)))) ** 0.7 * side;
+          return [cx + o.flip * (x + t * 0.75) * s, cy + (y + t * 0.6) * s];
+        };
+        for (const [half, color] of [[0.019, `rgba(40,0,0,${0.85 * (1 - k)})`], [0.011, `rgba(205,22,14,${1 - k})`], [0.0035, `rgba(255,214,190,${1 - k * 0.8})`]]) {
+          c.fillStyle = color; c.beginPath();
+          for (let i = 0; i <= n; i++) c.lineTo(...at(from + ((p - from) * i) / n, half));
+          for (let i = n; i >= 0; i--) c.lineTo(...at(from + ((p - from) * i) / n, -half));
+          c.fill();
+        }
       } else if (o.t === 'tracer') {
         c.globalCompositeOperation = 'lighter';
         const g = c.createLinearGradient(o.x, o.y, cx, cy);

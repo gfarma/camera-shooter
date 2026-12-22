@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Game, RULES, WEAPONS, STATION_WAIT, weaponsFor } from '../js/logic.js';
+
+function match(mode, n = 3, { random = () => 0, stations = false } = {}) {
+  const events = [], g = new Game((e) => events.push(e), random), ids = ['a', 'b', 'c', 'd'].slice(0, n);
+  ids.forEach((id, i) => { g.join(id, id); g.setLook(id, [[i / 4, 0.5, 0.5, 1]]); g.setReady(id); });
+  g.setStations(stations);
+  assert.ok(g.setMode(mode));
+  assert.ok(g.start(0), g.missing());
+  g.tick(RULES.countdownMs);
+  return { g, events, p: (id) => g.players.get(id), t: RULES.countdownMs + 3000 };
+}
+const slay = (g, from, to, t, w = 'sniper') => { for (let i = 0; i < 12 && g.players.get(to).alive && g.phase === 'playing'; i++) g.shot(from, to, w, 'body', t + i * 1600, 1); return t + 12 * 1600; };
+
+test('ομάδες: χωρίς φίλια πυρά, κοινό σκορ, δεν ξεκινά με άδεια ομάδα', () => {
+  const { g, p, t } = match('teams', 4);
+  const [a, mate, foe] = ['a', [...'bcd'].find((i) => p(i).side === p('a').side), [...'bcd'].find((i) => p(i).side !== p('a').side)];
+  assert.equal(g.shot(a, mate, 'pistol', 'body', t), false);
+  slay(g, a, foe, t); slay(g, mate, foe, t + 60000);
+  assert.ok(g.teamScore(p('a').side) >= 1);
+  g.tick(RULES.countdownMs + RULES.matchMs);
+  assert.deepEqual(g.winner, { side: p('a').side });
+  const h = new Game(); for (const id of 'ab') { h.join(id, id); h.setLook(id, [[0, 0, 0, 1]]); h.setReady(id); }
+  h.setMode('teams'); h.switchTeam('b');
+  assert.equal(h.missing(), 'teams');
+});
+
+test('ζόμπι: μόνο νύχια από κοντά, μολύνουν, νικούν όταν δεν μείνει άνθρωπος', () => {
+  const { g, p, t } = match('zombies');
+  assert.equal(p('a').side, 'zombie');
+  assert.deepEqual(weaponsFor('zombies', 'zombie'), ['claw']);
+  assert.equal(g.shot('a', 'b', 'sniper', 'head', t, 1), false);
+  assert.equal(g.throwGrenade('a', t), false);
+  assert.equal(g.shot('a', 'b', 'claw', 'head', t, 5), false);
+  g.shot('a', 'b', 'claw', 'head', t + 1000, 2); assert.equal(p('b').hp, 50);
+  g.shot('a', 'b', 'claw', 'body', t + 2000, 2);
+  assert.equal(p('b').side, 'zombie');
+  g.tick(t + 2000 + RULES.respawnMs); assert.equal(p('b').hp, RULES.zombieHp);
+  assert.equal(g.shot('b', 'a', 'claw', 'body', t + 20000, 1), false);
+  slay(g, 'b', 'c', t + 30000, 'claw');
+  assert.equal(g.phase, 'ended'); assert.deepEqual(g.winner, { side: 'zombie' });
+  const s = match('zombies'); s.g.tick(RULES.countdownMs + RULES.matchMs);
+  assert.deepEqual(s.g.winner, { side: 'human' });
+});
+
+test('καταζητούμενος: 300 ζωή, οι κυνηγοί δεν χτυπιούνται, αλλάζει χέρια με 2 πόντους', () => {
+  const { g, p, t } = match('wanted');
+  assert.deepEqual([p('a').side, p('a').hp], ['wanted', 300]);
+  assert.equal(g.shot('b', 'c', 'pistol', 'body', t), false);
+  slay(g, 'b', 'a', t);
+  assert.deepEqual([p('b').side, p('b').hp, p('b').score, p('a').side, p('a').maxHp], ['wanted', 300, 2, 'hunter', 100]);
+  g.leave('b');
+  assert.equal([...g.players.values()].filter((q) => q.side === 'wanted' && q.online).length, 1);
+});
+
+test('μονομαχία: σήμα μόνο με τα κινητά κάτω, νικά ο πιο γρήγορος και όχι όποιος έχει καλύτερη σύνδεση', () => {
+  const { g, p, events } = match('duel', 2, { random: () => 0.5 });
+  let t = RULES.countdownMs;
+  g.setRaised('b', true); for (let i = 0; i < 60; i++) g.tick((t += 100));
+  assert.equal(g.duel.state, 'lower');
+  g.setRaised('b', false); for (let i = 0; i < 100 && g.duel.state !== 'draw'; i++) g.tick((t += 100));
+  assert.equal(g.duel.state, 'draw'); assert.equal(events.at(-1).e, 'draw');
+  g.shot('a', 'b', 'pistol', 'body', t + 700, 3, 690);
+  g.shot('b', 'a', 'pistol', 'body', t + 900, 3, 610); // έφτασε μετά, αλλά πάτησε πρώτος
+  g.tick(t + 1100);
+  assert.deepEqual([p('a').score, p('b').score, g.duel.state], [0, 1, 'done']);
+});
+
+test('μονομαχία: όποιος βιαστεί χάνει τον γύρο, τέλος στις 5 νίκες', () => {
+  const { g, p } = match('duel', 2, { random: () => 0 });
+  let t = RULES.countdownMs;
+  for (let r = 0; r < 5; r++) { for (let i = 0; i < 80 && g.duel.state !== 'wait'; i++) g.tick((t += 100)); assert.ok(g.early('a', t)); assert.equal(g.early('a', t), false); for (let i = 0; i < 40 && g.phase === 'playing' && g.duel.state === 'done'; i++) g.tick((t += 100)); }
+  assert.equal(p('b').score, 5); assert.equal(g.phase, 'ended'); assert.deepEqual(g.winner, { id: 'b' });
+});
+
+test('σταθμοί: δίνουν μία φορά και ξαναγεμίζουν, όχι όταν είσαι γεμάτος ή αν είναι κλειστοί', () => {
+  const { g, p, events, t } = match('ffa', 2, { stations: true });
+  assert.equal(g.take('a', 'health', t), false); assert.equal(events.at(-1).why, 'full');
+  g.shot('b', 'a', 'sniper', 'body', t, 5); assert.ok(g.take('a', 'health', t + 100)); assert.equal(p('a').hp, 70);
+  assert.equal(g.take('a', 'health', t + 200), false); assert.equal(events.at(-1).why, 'wait');
+  assert.ok(g.take('a', 'health', t + 100 + STATION_WAIT)); assert.equal(p('a').hp, 100);
+  assert.ok(g.take('a', 'double', t + 41000)); g.shot('a', 'b', 'pistol', 'body', t + 42000, 3); assert.equal(p('b').hp, 60);
+  assert.equal(g.take('a', 'constructor', t), false);
+  const off = match('ffa', 2); assert.equal(off.g.take('a', 'double', off.t), false);
+  assert.equal(WEAPONS.pistol.damage, 20);
+});

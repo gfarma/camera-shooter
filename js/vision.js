@@ -59,14 +59,14 @@ function inWorker(onProgress) {
       if (m.t === 'progress') onProgress(m.p);
       else if (m.t === 'loaded') {
         w.onerror = (e) => reply?.no(new Error(e.message));
-        const detect = (img, all) => new Promise((yes, not) => {
+        const detect = (img, all, codes) => new Promise((yes, not) => {
           const t = setTimeout(() => not(new Error('recognition stuck')), stuckAfter(frames++));
           reply = { yes: (p) => { clearTimeout(t); yes(p); }, no: (e) => { clearTimeout(t); not(e); } };
-          w.postMessage({ t: 'frame', img, all }, [img.data.buffer]);
+          w.postMessage({ t: 'frame', img, all, codes }, [img.data.buffer]);
         });
         detect.close = () => w.terminate();
         ok(detect);
-      } else if (m.t === 'people') reply?.yes(m.people);
+      } else if (m.t === 'people') reply?.yes(m);
       else if (reply) reply.no(new Error(m.message));
       else fail(m.message);
     };
@@ -75,16 +75,17 @@ function inWorker(onProgress) {
 }
 
 async function onPage(onProgress) {
+  await import('../vendor/jsQR.js');
   const { Detector } = await import('./detector.js');
   const d = new Detector();
   await d.load('internal', onProgress);
-  return async (img, all) => d.detect(img, all);
+  return async (img, all, codes) => ({ people: d.detect(img, all), code: codes ? globalThis.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' })?.data : undefined });
 }
 
 const SLACK = 0.01; // μικρή βοήθεια στο σημάδι, ως μέρος της μεγάλης πλευράς
 
 export class Vision {
-  #video; #ctx; #detect = null; #running = false; #far = 0; #jobs = []; #memory = new Memory(); #last = null;
+  #video; #ctx; #detect = null; #running = false; #far = 0; #turn = 0; #jobs = []; #memory = new Memory(); #last = null;
 
   constructor(video) {
     this.#video = video;
@@ -92,6 +93,7 @@ export class Vision {
     this.roster = () => [];
     this.onPass = () => {};
     this.zoom = 1;
+    this.codes = false;       // ψάχνει και για σταθμούς QR
     this.scan = false;        // στο σκανάρισμα κοιτά όλη την εικόνα
     this.wanted = () => true; // ψευδές όταν δεν χρειάζεται, για να μη ζεσταίνεται το κινητό
   }
@@ -130,18 +132,20 @@ export class Vision {
   }
 
   // ---------- Αναγνώριση ----------
-  async #examine(shots, all, at) {
+  async #examine(shots, all, at, codes = false) {
     const { videoWidth: W, videoHeight: H } = this.#video, longSide = Math.max(W, H), aim = { x: W / 2, y: H / 2 };
     const targets = [];
-    let aimed = null;
+    let aimed = null, code;
     for (const { c, img } of shots) {
-      const found = this.#memory.apply(targetsFrom(await this.#detect(img, all), c, longSide, this.roster()), at);
+      const seen = await this.#detect(img, all, codes);
+      code ??= seen.code;
+      const found = this.#memory.apply(targetsFrom(seen.people, c, longSide, this.roster()), at);
       targets.push(...found);
       const a = aimAt(found, aim, longSide * SLACK);
       if (a && (!aimed || (!aimed.id && a.id))) aimed = a;
       if (aimed?.id && !all) break;
     }
-    return { at, targets, aimed, aim, longSide, ms: performance.now() - at };
+    return { at, targets, aimed, code, aim, longSide, ms: performance.now() - at };
   }
 
   // Κρατά την εικόνα τώρα και απαντά μόλις την εξετάσει. all: όλοι όσοι φαίνονται, αλλιώς όποιος είναι στο στόχαστρο.
@@ -160,7 +164,7 @@ export class Vision {
   async #idle() {
     const at = performance.now();
     const c = this.scan ? this.#whole() : this.#near()[this.#far];
-    const pass = await this.#examine([this.#grab(c)], this.scan, at);
+    const pass = await this.#examine([this.#grab(c)], this.scan, at, this.codes && ++this.#turn % 3 === 0);
     if (!pass.aimed?.id) this.#far = 1 - this.#far; // δεν βρήκε παίκτη, δοκιμάζει την άλλη απόσταση
     this.#last = pass;
     this.onPass(pass);

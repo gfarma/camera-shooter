@@ -1,6 +1,6 @@
 // Ήχοι από αληθινές εγγραφές (βλ. CREDITS.md), έτοιμοι στη μνήμη ώστε να παίζουν τη στιγμή που πατάς.
 const VARIANTS = { pistol: 2, rifle: 2, shotgun: 2, sniper: 2 };
-const NAMES = ['rifle-reload', 'shotgun-reload', 'sniper-reload', 'empty', 'swap', 'pin', 'throw', 'boom', 'boom-far', 'hurt', 'hit', 'head', 'kill', 'die', 'spawn', 'beep', 'go', 'shutter', 'zoom',
+const NAMES = ['rifle-reload', 'shotgun-reload', 'sniper-reload', 'empty', 'swap', 'pin', 'throw', 'boom', 'boom-far', 'hurt', 'hit', 'head', 'kill', 'die', 'spawn', 'beep', 'go', 'shutter', 'zoom', 'heart', 'claw', 'infected', 'took', 'denied', 'draw',
   ...Object.entries(VARIANTS).flatMap(([n, k]) => Array.from({ length: k }, (_, i) => n + (i + 1)))];
 const LEVEL = { hit: 0.8, head: 0.9, beep: 0.6, zoom: 0.6, swap: 0.7, 'boom-far': 0.9, spawn: 0.7 };
 const NATURAL = new Set([...Object.keys(VARIANTS), 'boom', 'boom-far', 'hurt', 'throw', 'empty']); // λίγο διαφορετικός τόνος κάθε φορά

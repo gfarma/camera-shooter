@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Σταθμοί, Camera Shooter</title>
+<link rel="icon" href="img/icon-192.png">
+<style>
+@font-face { font-family: Sofia; src: url(vendor/sofia-sans-extra-condensed-greek-wght-normal.woff2) format("woff2"); font-weight: 1 1000; unicode-range: U+0370-03FF; }
+@font-face { font-family: Sofia; src: url(vendor/sofia-sans-extra-condensed-latin-wght-normal.woff2) format("woff2"); font-weight: 1 1000; unicode-range: U+0000-00FF, U+2000-206F; }
+* { box-sizing: border-box; margin: 0; }
+body { font: 500 22px/1.3 Sofia, "Arial Narrow", sans-serif; background: #14170f; color: #dccfa8; padding: 20px; }
+header { max-width: 640px; margin: 0 auto 24px; display: grid; gap: 12px; }
+h1 { font-size: 54px; font-weight: 900; line-height: .9; }
+button { font: inherit; font-weight: 800; font-size: 26px; min-height: 60px; border: 0; border-radius: 4px; background: #ff7a1f; color: #1a0d03; }
+article { background: #fff; color: #111; max-width: 640px; margin: 0 auto 24px; padding: 28px; text-align: center; border-radius: 4px; }
+article h2 { font-size: 92px; font-weight: 900; line-height: .95; }
+article svg { width: 100%; max-width: 480px; height: auto; display: block; margin: 14px auto; }
+article p { font-size: 32px; font-weight: 700; }
+@page { size: A4; margin: 14mm; }
+@media print { body { background: none; padding: 0; } header { display: none; } article { margin: 0 auto; padding: 0; max-width: none; height: 255mm; display: flex; flex-direction: column; justify-content: center; break-after: page; break-inside: avoid; } article:last-of-type { break-after: auto; } article svg { max-width: 165mm; } article h2 { font-size: 84pt; } article p { font-size: 26pt; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Σταθμοί για τους τοίχους</h1>
+  <p>Τύπωσε τις τέσσερις σελίδες και κόλλησέ τις στο ύψος του στήθους, μακριά τη μία από την άλλη. Στο παιχνίδι στάσου έως 1,5 μέτρο, σημάδεψε το σχέδιο και πάτα «Πάρε». Κάθε σταθμός ξαναγεμίζει σε 40 δευτερόλεπτα, για όλους μαζί.</p>
+  <button onclick="print()">Τύπωσε</button>
+</header>
+<main></main>
+<script src="vendor/qrcode.js"></script>
+<script type="module">
+import { STATIONS } from './js/logic.js';
+document.querySelector('main').append(...Object.entries(STATIONS).map(([kind, s]) => {
+  const q = qrcode(1, 'M');
+  q.addData(`CS-${kind.toUpperCase()}`, 'Alphanumeric'); q.make();
+  const a = document.createElement('article');
+  a.innerHTML = `<h2></h2>${q.createSvgTag({ cellSize: 8, margin: 16, scalable: true })}<p></p>`;
+  a.querySelector('h2').textContent = s.name;
+  a.querySelector('p').textContent = s.gives;
+  return a;
+}));
+</script>
+</body>
+</html>
