@@ -6,6 +6,7 @@ import { unlock, play, hush, hum } from './sound.js';
 import { Effects } from './fx.js';
 import { say, warmVoice, voiceOn, setVoice } from './voice.js';
 import { Drones, viewFrom } from './drones.js';
+import { Marks } from './marks.js';
 import { Arsenal } from './arsenal.js';
 import { BodyFx } from './bodyfx.js';
 import { Tally, readStats, saveCup, saveDrones } from './stats.js';
@@ -28,7 +29,8 @@ let game = null, host = null, client = null;   // game και host υπάρχο�
 let code = '', state = null, stateAt = 0, visionState = 0, busy = false;
 const myLooks = new Map();                      // μπλούζες όπως τις είδε η δική μου κάμερα
 const vision = new Vision($('cam'));
-const fx = new Effects({ stage: $('stage'), cam: $('cam'), gun: $('gun'), body: $('gunbody'), scope: $('scope'), cross: $('cross'), grenade: $('nade'), canvas: $('fx'), world: [$('air'), $('body')] });
+const fx = new Effects({ stage: $('stage'), cam: $('cam'), gun: $('gun'), body: $('gunbody'), scope: $('scope'), cross: $('cross'), grenade: $('nade'), canvas: $('fx'), world: [$('holes'), $('air'), $('body')] });
+const marks = new Marks({ canvas: $('holes'), stage: $('stage'), video: $('cam'), zoom: () => (scoped ? WEAPONS[weapon].zoom : 1) });
 
 const arsenal = new Arsenal({ canvas: $('gl'), stage: $('stage'), video: $('cam'), pose: () => fx.pose });
 fx.arsenal = arsenal;
@@ -45,6 +47,7 @@ addEventListener('deviceorientation', (e) => {
   const v = viewFrom(e.alpha, e.beta, e.gamma, screen.orientation?.angle ?? window.orientation ?? 0), now = performance.now(), dt = (now - facedAt) / 1000;
   if (facing && dt > 0.004 && dt < 0.2) { const d = v.ahead.map((x, i) => x - facing[i]), on = (a) => (d[0] * a[0] + d[1] * a[1] + d[2] * a[2]) / dt * 57; arsenal.turn(on(v.right), on(v.up)); }
   facing = v.ahead; facedAt = now;
+  marks.turn(v);
 });
 
 const body = new BodyFx({
@@ -418,12 +421,21 @@ function beginMatch() {
   $('feed').replaceChildren(); $('warn').classList.remove('on'); $('take').hidden = true;
   side = self()?.side ?? null;
   resetArms();
+  marks.clear(); askTilt();
   show('game');
   arsenal.start(); if (!solo) { body.start(); startSwarm(); }
   stayAwake();
   if (side === 'zombie') say('Είσαι το ζόμπι. Κυνήγησέ τους!', true);
   else if (side === 'human') say('Ένα ζόμπι είναι ανάμεσά σας. Τρέξε!', true);
   else if (side === 'wanted') say('Είσαι ο καταζητούμενος!', true);
+}
+
+// Όρθιο κινητό: θυμίζει για λίγο ότι στο πλάι φαίνεται πιο πολύς χώρος δεξιά και αριστερά. Μόλις γυρίσει, το κρύβει το style.css.
+let tiltTimer;
+function askTilt() {
+  $('tilt').hidden = false;
+  clearTimeout(tiltTimer);
+  tiltTimer = setTimeout(() => { $('tilt').hidden = true; }, 9000);
 }
 
 // Ο ρόλος αλλάζει μέσα στον αγώνα (ζόμπι, καταζητούμενος), και μαζί του τα όπλα.
@@ -511,7 +523,8 @@ function shoot() {
   fx.shot(scoped, w.cooldownMs);
   tally.shots++;
   if (duel && drawAt === null) { send({ t: 'early' }); return; }
-  if (solo || swarm?.aimed(weapon)) { (solo ?? swarm).shoot(weapon); } else judge(weapon, duel ? now - drawAt : undefined);
+  const drone = !!(solo ?? swarm)?.aimed(weapon), holes = drone || $('cross').classList.contains('enemy') ? [] : marks.add(weapon, w.spread);
+  if (solo || drone) { (solo ?? swarm).shoot(weapon); } else judge(weapon, duel ? now - drawAt : undefined, holes);
   if (ammo[weapon] === 0) setTimeout(() => { if (ammo[weapon] === 0) reload(); }, Math.min(1150, w.cooldownMs)); // πρώτα η βολή και η όπλιση
 }
 
@@ -548,11 +561,12 @@ const isEnemy = (h) => !!h?.id && h.id !== me && !allies(state?.mode, self(), pl
 const under = (pass, w) => (WEAPONS[w].spread ? pellets(pass, WEAPONS[w].spread) : pass.aimed);
 
 // Η σφαίρα κρίνεται στην εικόνα τη στιγμή που πάτησες. Αν το πάτημα κούνησε το κινητό, μετρά και η αμέσως προηγούμενη.
-async function judge(w, rt) {
+async function judge(w, rt, holes) {
   let look;
   const still = testing() ? lastStill() : null, zoom = scoped ? WEAPONS[w].zoom : 1;
   try { look = await vision.look(); } catch { return; }
   const h = [look.now, look.prev].map((p) => p && under(p, w)).find(isEnemy);
+  if (h || under(look.now, w)) marks.remove(holes); // βρήκε άνθρωπο και όχι τοίχο
   if (h) send({ t: 'shot', to: h.id, w, zone: h.zone, dist: h.dist, rt });
   const short = !!h && !shotDamage(WEAPONS[w], h.dist);
   if (still && (!h || short)) keepMiss({ still, pass: look.now, why: reason(look.now, short), weapon: WEAPONS[w].name, zoom, video: $('cam'), stage: $('stage'), roster: vision.roster(), names: nameOf }).catch((e) => console.warn('miss', e));
@@ -576,7 +590,7 @@ async function explode() {
 vision.onPass = (pass) => {
   if (scanning) { scanPass(pass); return; }
   if (state?.phase !== 'playing') return;
-  body.update(pass); speed(pass.ms);
+  body.update(pass); marks.people(pass.targets); speed(pass.ms);
   aimHint(under(pass, weapon));
   if (state.mode === 'duel') watchArm(!!pass.aimed);
   if (vision.codes) seeStation(pass.code);
@@ -879,7 +893,7 @@ function droneHud(p) {
 
 function endDrones() {
   const { score, wave, kills } = solo, points = Math.round(score);
-  release(); setScope(false); hum(0); arsenal.stop();
+  release(); setScope(false); hum(0); arsenal.stop(); marks.clear();
   play('die');
   solo.stop(); solo = null; state = null;
   $('danger').classList.remove('on');
@@ -898,7 +912,7 @@ $('quit').addEventListener('pointerdown', () => { if (solo) endDrones(); });
 function cell(text, tag = 'td') { const el = document.createElement(tag); el.textContent = text; return el; }
 
 function showResults() {
-  release(); setScope(false); arsenal.stop(); body.stop(); stopSwarm();
+  release(); setScope(false); arsenal.stop(); body.stop(); stopSwarm(); marks.clear();
   const w = state.winner, p = self();
   const won = !!w && (w.id === me || (w.side && w.side === p?.side));
   $('winner').textContent = !w ? 'Ισοπαλία' : won ? 'Νίκησες!' : w.id ? `Νικητής: ${player(w.id)?.name ?? ''}` : { a: 'Νίκησε η ομάδα Α', b: 'Νίκησε η ομάδα Β', zombie: 'Νίκησαν τα ζόμπι', human: 'Οι άνθρωποι άντεξαν' }[w.side];

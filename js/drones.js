@@ -21,6 +21,17 @@ export function project(dir, view, focal) {
   return { x: (focal * dot(dir, view.right)) / Math.max(0.05, depth), y: (-focal * dot(dir, view.up)) / Math.max(0.05, depth), depth };
 }
 
+// Λίγο φιλτράρισμα στον αισθητήρα, για να μην τρέμει ό,τι είναι καρφωμένο στον χώρο.
+export function smooth(from, to, k = 0.45) {
+  const mix = (p, q) => { const v = p.map((x, i) => x + (q[i] - x) * k), n = Math.hypot(...v) || 1; return v.map((x) => x / n); };
+  return Object.fromEntries(Object.entries(to).map(([n, v]) => [n, mix(from[n], v)]));
+}
+
+// Εστίαση της κάμερας σε pixel της οθόνης.
+export function focalOf({ videoWidth: W, videoHeight: H }, { clientWidth: w, clientHeight: h }, zoom) {
+  return 0.77 * Math.max(W || 1280, H || 720) * Math.max(w / (W || 720), h / (H || 1280)) * zoom;
+}
+
 export class Drones {
   #list = []; #raf = 0; #last = 0; #view = viewFrom(0, 90, 0); #sensor = false; #sprites; #ctx; #next = 0; #bolts = []; #listen;
 
@@ -56,15 +67,9 @@ export class Drones {
   }
   send(count) { this.#next = 0; this.#spawn(count); }
   clear() { this.#list = []; this.#bolts = []; this.#ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); }
-  turn(view) { // λίγο φιλτράρισμα για να μην τρέμουν
-    const k = 0.45, mix = (p, q) => { const v = p.map((x, i) => x + (q[i] - x) * k), n = Math.hypot(...v) || 1; return v.map((x) => x / n); };
-    this.#view = Object.fromEntries(Object.entries(view).map(([n, v]) => [n, mix(this.#view[n], v)]));
-  }
+  turn(view) { this.#view = smooth(this.#view, view); }
 
-  get focal() {
-    const { videoWidth: W, videoHeight: H } = this.video, { clientWidth: w, clientHeight: h } = this.stage;
-    return 0.77 * Math.max(W || 1280, H || 720) * Math.max(w / (W || 720), h / (H || 1280)) * this.zoom();
-  }
+  get focal() { return focalOf(this.video, this.stage, this.zoom()); }
   get threat() { return this.#list.filter((d) => !d.dying).reduce((m, d) => Math.max(m, 1 - d.dist / 14), 0); }
   get alive() { return this.#list.filter((d) => !d.dying).length; }
 

@@ -20,6 +20,7 @@
 <div id="play">
   <div id="stage">
     <video id="cam" playsinline muted></video>
+    <canvas id="holes"></canvas>
     <canvas id="body"></canvas>
     <canvas id="air"></canvas>
     <div id="hud">
@@ -46,6 +47,7 @@
       <div id="danger"></div><div id="hurt"></div><div id="blast"></div>
       <button id="take" hidden></button>
       <div id="cover"><p id="cover1"></p><b id="cover2"></b><p id="cover3"></p></div>
+      <p id="tilt" hidden><i aria-hidden="true"></i><span><b>Γύρνα το κινητό στο πλάι</b>Βλέπεις πιο πολύ δεξιά και αριστερά. Αν δεν γυρίζει, ξεκλείδωσε την περιστροφή.</span></p>
     </div>
     <div id="scan">
       <button id="scanBack" class="ghost">Πίσω</button>
@@ -99,6 +101,7 @@
   </div>
   <p id="installHelp" hidden>Στο Safari πάτα το κουμπί κοινοποίησης και μετά «Προσθήκη στην οθόνη Αφετηρίας». Θα ανοίγει σαν εφαρμογή, σε όλη την οθόνη.</p>
   <ul class="notes">
+    <li>Κράτα το κινητό στο πλάι. Η κάμερα πιάνει όλη την οθόνη και βλέπεις πιο πολύ δεξιά και αριστερά.</li>
     <li>Φορέστε μπλούζες που ξεχωρίζουν μεταξύ τους. Πιάνει και μαύρες, άσπρες ή με στάμπα, αλλά όχι δύο ίδιες.</li>
     <li>Παίξτε σε ασφαλή χώρο, μακριά από δρόμους και σκάλες. Κοιτάτε και γύρω σας, όχι μόνο την οθόνη.</li>
     <li>Η εικόνα της κάμερας δεν φεύγει από το κινητό σου.</li>
