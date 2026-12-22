@@ -25,6 +25,17 @@ test('μαύρη, άσπρη, γκρι και ριγέ μπλούζα ξεχωρ
   }
   assert.equal(lookName(casual[0].looks[0]), 'μαύρο');
 });
+test('σκούρο μπλε και μαύρο ξεχωρίζουν με θόρυβο κάμερας, σε λίγο φως και με ξεθωριασμένα χρώματα', () => {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+  const shot = ([r, g, b], light, noise) => Array.from({ length: 140 }, () => rgbToHsv(...[r, g, b].map((c) => Math.max(0, c * light * (0.85 + (rnd() + 0.5) * 0.3) + rnd() * noise))));
+  const navy = [40, 48, 72], black = [36, 37, 40], team = [{ id: 'navy', looks: [learnLook(shot(navy, 1, 8))] }, { id: 'black', looks: [learnLook(shot(black, 1, 8))] }];
+  assert.deepEqual(team.map((p) => lookName(p.looks[0])), ['σκούρο μπλε', 'μαύρο']);
+  for (const [light, noise] of [[1, 8], [0.8, 12], [0.6, 14]]) {
+    assert.equal(identify(shot(navy, light, noise), team), 'navy', `μπλε, φως ${light}`);
+    assert.equal(identify(shot(black, light, noise), team), 'black', `μαύρο, φως ${light}`);
+  }
+});
 test('δύο ίδιες μπλούζες: καλύτερα κανένας παρά ο λάθος', () => {
   const twins = [wears('a', 25, 70, 200), wears('b', 27, 72, 198)], s = compare(cloth(25, 70, 200), twins);
   assert.ok(s[0].score - s[1].score < 0.12);
