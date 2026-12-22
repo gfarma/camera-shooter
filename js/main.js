@@ -18,7 +18,7 @@ const player = (id) => state?.players.find((p) => p.id === id);
 const self = () => player(me);
 const nameOf = (id) => (id === me ? 'εσύ' : player(id)?.name ?? '?');
 const hueOf = (p) => { const h = myHues.get(p.id); return h !== undefined && p.hue !== null && hueGap(h, p.hue) < 40 ? h : p.hue; };
-vision.roster = () => (state?.players ?? []).map((p) => ({ id: p.id, hue: hueOf(p) }));
+vision.roster = () => (state?.players ?? []).map((p) => ({ id: p.id, hue: hueOf(p), sat: p.sat }));
 
 let toastTimer;
 function toast(text, ms = 3000) {
@@ -131,7 +131,7 @@ function send(m) { if (game) handle(me, m); else client?.send(m); }
 function handle(pid, m) { // τρέχει μόνο στο κινητό που έφτιαξε το δωμάτιο
   const now = Date.now();
   if (m.t === 'ready') game.setReady(pid);
-  else if (m.t === 'hue') game.setHue(m.id, m.hue);
+  else if (m.t === 'hue') game.setHue(m.id, m.hue, m.sat);
   else if (m.t === 'shot') game.shot(pid, m.to, m.w, m.zone, now, m.dist);
   else if (m.t === 'throw') game.throwGrenade(pid, now);
   else if (m.t === 'boom') game.explode(pid, m.hits, now);
@@ -214,7 +214,7 @@ let scanning = null, samples = [], found = null;
 vision.wanted = () => scanning !== null || state?.phase === 'playing';
 
 function openScan(id) {
-  scanning = id; samples = []; found = null;
+  scanning = id; samples = []; found = null; vision.scan = true;
   $('scanTitle').textContent = `Μπλούζα: ${player(id)?.name ?? ''}`;
   scanSay('Βάλε τον παίκτη στο πλαίσιο, από 1 έως 3 μέτρα.');
   show('scan');
@@ -227,9 +227,8 @@ function scanSay(text, hue = null) {
 }
 
 function scanPass(pass) {
-  if (!pass.wide) return;
   const v = $('cam'), center = { x: v.videoWidth / 2, y: v.videoHeight / 2 };
-  const t = pass.targets.map((x) => ({ x, d: Math.hypot((x.body.quad[0].x + x.body.quad[2].x) / 2 - center.x, (x.body.quad[0].y + x.body.quad[2].y) / 2 - center.y) }))
+  const t = pass.targets.map((x) => ({ x, d: Math.hypot(x.center.x - center.x, x.center.y - center.y) }))
     .sort((a, b) => a.d - b.d)[0]?.x;
   found = null;
   if (!t) { samples = []; return scanSay('Δεν βλέπω άνθρωπο. Βάλε τον παίκτη στο πλαίσιο, από 1 έως 3 μέτρα.'); }
@@ -240,23 +239,23 @@ function scanPass(pass) {
   if (samples.length < 4 || samples.some((h) => hueGap(h, c.hue) > 14)) return scanSay('Κράτα σταθερά…', c.hue);
   const clash = state.players.find((p) => p.id !== scanning && p.hue !== null && hueGap(p.hue, c.hue) < 35);
   if (clash) return scanSay(`Μοιάζει πολύ με τη μπλούζα: ${clash.name}. Χρειάζεται άλλο χρώμα.`, c.hue);
-  found = c.hue;
-  scanSay(`Βρέθηκε ${hueName(c.hue)}, στα ${t.body.dist.toFixed(1)} μέτρα.`, c.hue);
+  found = c;
+  scanSay(`Βρέθηκε ${hueName(c.hue)}, στα ${t.dist.toFixed(1)} μέτρα.`, c.hue);
 }
 
-const closeScan = () => { scanning = null; show('lobby'); renderLobby(); };
+const closeScan = () => { scanning = null; vision.scan = false; show('lobby'); renderLobby(); };
 $('scanBack').onclick = closeScan;
 $('scanSave').onclick = () => {
   if (found === null) return;
-  myHues.set(scanning, found);
-  send({ t: 'hue', id: scanning, hue: found });
+  myHues.set(scanning, found.hue);
+  send({ t: 'hue', id: scanning, hue: found.hue, sat: found.sat });
   closeScan();
 };
 
 // ---------- Αγώνας ----------
 const fullAmmo = () => Object.fromEntries(Object.entries(WEAPONS).map(([k, w]) => [k, w.mag]));
 let weapon = 'pistol', ammo = fullAmmo(), scoped = false, reloading = 0, nextShot = 0, held = null;
-let pending = [], blast = null, wakeLock = null, lastBeep = null;
+let blast = false, wakeLock = null, lastBeep = null;
 
 async function stayAwake() {
   try { if (document.visibilityState === 'visible') wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* δεν υποστηρίζεται */ }
@@ -265,7 +264,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 addEventListener('beforeunload', (e) => { if (state && state.phase !== 'ended' && (host?.conns.size || client)) e.preventDefault(); });
 
 function beginMatch() {
-  scanning = null; pending = []; blast = null; lastBeep = null;
+  scanning = null; vision.scan = false; blast = false; lastBeep = null;
   $('feed').replaceChildren(); $('warn').classList.remove('on');
   resetArms();
   show('game');
@@ -329,7 +328,7 @@ function shoot() {
   $('gun').animate([{ transform: 'none' }, { transform: `translate(${kick}%, ${kick * 0.7}%) rotate(${kick * 0.6}deg)`, offset: 0.2 }, { transform: 'none' }], { duration: Math.min(w.cooldownMs, 160 + kick * 14), easing: 'ease-out' });
   $('flash').animate([{ opacity: 1, transform: `rotate(${Math.random() * 90}deg) scale(${0.8 + Math.random() * 0.5})` }, { opacity: 0 }], 80);
   $('cam').animate([{ transform: 'none' }, { transform: `translateY(${kick * 0.6}px) scale(1.02)` }, { transform: 'none' }], 90);
-  pending.push({ w: weapon, t: now, passes: 0 });
+  judge(weapon);
   if (ammo[weapon] === 0) setTimeout(() => { if (ammo[weapon] === 0) reload(); }, Math.min(500, w.cooldownMs)); // να ακουστεί πρώτα η βολή
 }
 
@@ -352,36 +351,40 @@ $('reload').addEventListener('pointerdown', reload);
 $('throw').addEventListener('pointerdown', () => {
   if (!canAct() || blast || self().grenades <= 0) return;
   play('pin');
-  blast = { at: performance.now() + GRENADE.fuseMs, passes: 0, hits: new Map() };
+  blast = true;
   send({ t: 'throw' });
+  setTimeout(explode, GRENADE.fuseMs);
   $('nade').animate([
     { opacity: 1, transform: 'translateY(20%) scale(1)' },
     { opacity: 1, transform: 'translateY(-34vh) scale(.5) rotate(260deg)', offset: 0.7 },
     { opacity: 0, transform: 'translateY(-30vh) scale(.16) rotate(480deg)' }], { duration: 750, easing: 'ease-out' });
 });
 
+const isEnemy = (h) => !!h?.id && h.id !== me;
+const under = (pass, w) => (WEAPONS[w].spread ? pellets(pass, WEAPONS[w].spread) : pass.aimed);
+
+// Η σφαίρα κρίνεται στην εικόνα τη στιγμή που πάτησες. Αν το πάτημα κούνησε το κινητό, μετρά και η αμέσως προηγούμενη.
+async function judge(w) {
+  let look;
+  try { look = await vision.look(); } catch { return; }
+  const h = [look.now, look.prev].map((p) => p && under(p, w)).find(isEnemy);
+  if (h) send({ t: 'shot', to: h.id, w, zone: h.zone, dist: h.dist });
+}
+
+// Χειροβομβίδα: όποιος φαίνεται τη στιγμή που σκάει, με την απόστασή του.
+async function explode() {
+  const hits = new Map();
+  try {
+    const { now } = await Promise.race([vision.look(true), new Promise((_, no) => setTimeout(no, 1500))]);
+    for (const t of now.targets) if (isEnemy(t) && !(hits.get(t.id) < t.dist)) hits.set(t.id, t.dist);
+  } catch { /* χωρίς εικόνα σκάει χωρίς να πετύχει κανέναν */ }
+  blast = false;
+  send({ t: 'boom', hits: [...hits].map(([id, dist]) => ({ id, dist })) });
+}
+
 vision.onPass = (pass) => {
-  if (scanning) return scanPass(pass);
-  if (state?.phase !== 'playing') return;
-
-  // Σφαίρες: κάθε μία κρίνεται σε έναν κύκλο εικόνων μετά το πάτημα (όλη η εικόνα και τα ζουμ).
-  const a = pass.aimed;
-  pending = pending.filter((s) => {
-    if (pass.at < s.t) return true;
-    const h = WEAPONS[s.w].spread ? pellets(pass, WEAPONS[s.w].spread) : a;
-    if (h?.id && h.id !== me) { send({ t: 'shot', to: h.id, w: s.w, zone: h.zone, dist: h.dist }); return false; }
-    return ++s.passes < pass.cycle;
-  });
-
-  // Χειροβομβίδα: όποιος φαίνεται τη στιγμή που σκάει, με την πραγματική του απόσταση.
-  if (blast && pass.at >= blast.at) {
-    for (const t of pass.targets) if (t.id && t.id !== me && !blast.hits.has(t.id)) blast.hits.set(t.id, t.body.dist);
-    if (++blast.passes >= pass.cycle) {
-      send({ t: 'boom', hits: [...blast.hits].map(([id, dist]) => ({ id, dist })) });
-      blast = null;
-    }
-  }
-  aimHint(WEAPONS[weapon].spread ? pellets(pass, WEAPONS[weapon].spread) : a);
+  if (scanning) scanPass(pass);
+  else if (state?.phase === 'playing') aimHint(under(pass, weapon));
 };
 
 // Τα σκάγια πετυχαίνουν και λίγο δίπλα από το στόχαστρο. Headshot μόνο αν σημαδεύεις ακριβώς το κεφάλι.
@@ -392,12 +395,12 @@ function pellets(pass, spread) {
 
 let hintAt = 0;
 function aimHint(a) {
-  const enemy = a?.id && a.id !== me ? player(a.id) : null;
+  const enemy = isEnemy(a) ? player(a.id) : null;
   if (enemy) {
     hintAt = performance.now();
     $('target').textContent = `${enemy.name}, ${a.dist.toFixed(0)} μ.`;
     $('cross').classList.toggle('enemy', enemy.alive && shotDamage(WEAPONS[weapon], a.dist) > 0); // κόκκινο μόνο αν φτάνει το όπλο
-  } else if (performance.now() - hintAt > 250) {
+  } else if (performance.now() - hintAt > 350) {
     $('target').textContent = a && !a.id ? 'Άγνωστο χρώμα' : '';
     $('cross').classList.remove('enemy');
   }
@@ -427,7 +430,7 @@ function onEvent(ev) {
     li.addEventListener('animationend', () => li.remove());
     $('feed').append(li);
     if (mine) play('kill');
-    if (onMe) { play('die'); navigator.vibrate?.([200, 80, 300]); killer = nameOf(ev.by); pending = []; resetArms(); }
+    if (onMe) { play('die'); navigator.vibrate?.([200, 80, 300]); killer = nameOf(ev.by); resetArms(); }
   } else if (ev.e === 'respawn' && onMe) play('spawn');
   else if (ev.e === 'grenade' && !mine) {
     warnings.add(ev.by);

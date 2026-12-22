@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rgbToHsv, hueGap, dominantHue, identify, bodyFrom, hitZone, aimAt } from '../js/vision-math.js';
+import { rgbToHsv, hueGap, dominantHue, identify, bodyFrom, hitZone, aimAt, targetsFrom, Memory } from '../js/vision-math.js';
 
 const cloth = (r, g, b, n = 100) => Array.from({ length: n }, (_, i) => { const k = 0.6 + (i % 5) * 0.1; return rgbToHsv(r * k, g * k, b * k); });
 const team = [{ id: 'red', hue: 2 }, { id: 'yellow', hue: 52 }, { id: 'green', hue: 130 }, { id: 'blue', hue: 220 }];
@@ -41,5 +41,25 @@ test('κεφάλι, σώμα, πόδι, αέρας', () => {
 test('απόσταση και ποιος είναι μπροστά', () => {
   const near = bodyFrom(person(500, 400, 240), 1280), far = bodyFrom(person(500, 400, 60), 1280);
   assert.ok(Math.abs(near.dist - 2.05) < 0.1 && Math.abs(far.dist - 8.2) < 0.2);
-  assert.equal(aimAt([{ id: 'far', body: far }, { id: 'near', body: near }], { x: 500, y: 430 }, 0).id, 'near');
+  assert.equal(aimAt([{ id: 'far', body: far, dist: far.dist }, { id: 'near', body: near, dist: near.dist }], { x: 500, y: 430 }, 0).id, 'near');
+});
+
+test('άνθρωπος χωρίς αρθρώσεις (πλάτη, σκοτάδι) μετρά ως σώμα, με λογική απόσταση', () => {
+  const colors = cloth(25, 70, 200), c = { x: 100, y: 200, w: 400, h: 400 };
+  const [t] = targetsFrom([{ box: { x: 0.4, y: 0.1, w: 0.2, h: 0.6 }, pts: null, colors }], c, 1280, team);
+  assert.equal(t.id, 'blue');
+  assert.ok(t.dist > 6 && t.dist < 8, `${t.dist}`);
+  assert.equal(aimAt([t], { x: 300, y: 330 }, 0).zone, 'body');
+  assert.equal(aimAt([t], { x: 420, y: 330 }, 0), null);
+});
+test('ξεθωριασμένη μπλούζα αναγνωρίζεται αν σκαναρίστηκε έτσι, το δέρμα δεν γίνεται κόκκινος παίκτης', () => {
+  assert.equal(identify(cloth(110, 140, 185), [{ id: 'blue', hue: 216, sat: 0.4 }, { id: 'red', hue: 2, sat: 0.9 }]), 'blue');
+  assert.equal(identify(cloth(205, 150, 125), team), null);
+});
+test('θυμάται ποιος είναι για λίγο, όχι για πάντα, και δεν μπερδεύει δύο διπλανούς', () => {
+  const m = new Memory(), at = (id, x) => ({ id, center: { x, y: 300 }, size: 60 });
+  for (let i = 0; i < 4; i++) m.apply([at('blue', 100 + i * 10), at('red', 400)], i * 100);
+  const [a, b] = m.apply([at(null, 145), at(null, 402)], 400);
+  assert.deepEqual([a.id, b.id], ['blue', 'red']);
+  assert.equal(m.apply([at(null, 145)], 1500)[0].id, null);
 });

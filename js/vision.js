@@ -1,6 +1,6 @@
 // Παίρνει εικόνες από την κάμερα, τις δίνει στην αναγνώριση και λέει τι βρίσκεται στο στόχαστρο.
 // Όλα τρέχουν μέσα στο κινητό. Καμία εικόνα δεν φεύγει από εδώ.
-import { bodyFrom, identify, aimAt } from './vision-math.js';
+import { targetsFrom, aimAt, Memory } from './vision-math.js';
 
 export async function openCamera(video) {
   if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('no camera api'), { name: 'NoCameraApi' });
@@ -25,10 +25,10 @@ function inWorker(onProgress) {
       if (m.t === 'progress') onProgress(m.p);
       else if (m.t === 'loaded') {
         w.onerror = (e) => reply?.no(new Error(e.message));
-        const detect = (img) => new Promise((yes, not) => {
+        const detect = (img, all) => new Promise((yes, not) => {
           const t = setTimeout(() => not(new Error('recognition stuck')), stuckAfter(frames++));
           reply = { yes: (p) => { clearTimeout(t); yes(p); }, no: (e) => { clearTimeout(t); not(e); } };
-          w.postMessage({ t: 'frame', img }, [img.data.buffer]);
+          w.postMessage({ t: 'frame', img, all }, [img.data.buffer]);
         });
         detect.close = () => w.terminate();
         ok(detect);
@@ -44,11 +44,13 @@ async function onPage(onProgress) {
   const { Detector } = await import('./detector.js');
   const d = new Detector();
   await d.load('internal', onProgress);
-  return async (img) => d.detect(img);
+  return async (img, all) => d.detect(img, all);
 }
 
+const SLACK = 0.01; // μικρή βοήθεια στο σημάδι, ως μέρος της μεγάλης πλευράς
+
 export class Vision {
-  #video; #ctx; #detect = null; #turn = 0; #running = false;
+  #video; #ctx; #detect = null; #running = false; #far = 0; #jobs = []; #memory = new Memory(); #last = null;
 
   constructor(video) {
     this.#video = video;
@@ -56,6 +58,7 @@ export class Vision {
     this.roster = () => [];
     this.onPass = () => {};
     this.zoom = 1;
+    this.scan = false;        // στο σκανάρισμα κοιτά όλη την εικόνα
     this.wanted = () => true; // ψευδές όταν δεν χρειάζεται, για να μη ζεσταίνεται το κινητό
   }
 
@@ -66,20 +69,22 @@ export class Vision {
     }
   }
 
-  // Εναλλάξ όλη η εικόνα και μεγεθυμένο κέντρο. Έτσι πιάνει και μακρινούς στόχους εκεί που σημαδεύεις.
-  #crop() {
-    const { videoWidth: W, videoHeight: H, clientWidth: cw, clientHeight: ch } = this.#video;
-    const z = this.zoom, cycle = z > 1 ? 3 : 2, step = this.#turn++ % cycle, wide = step === 0;
-    if (wide) {
-      const k = Math.min(W / (cw || W), H / (ch || H)); // ό,τι φαίνεται στην οθόνη (object-fit: cover)
-      const w = Math.min(W, (cw || W) * k) / z, h = Math.min(H, (ch || H) * k) / z;
-      const f = 512 / Math.max(w, h);
-      return { wide, cycle, x: (W - w) / 2, y: (H - h) / 2, w, h, cw: Math.round(w * f), ch: Math.round(h * f) };
-    }
-    // Με διόπτρα υπάρχει και πιο στενή εικόνα για τους πολύ μακρινούς, και η κανονική για τους κοντινούς.
-    const s = Math.min(Math.max(W, H) * (z > 1 && step === 1 ? 0.15 : 0.4), W, H);
-    return { wide, cycle, x: (W - s) / 2, y: (H - s) / 2, w: s, h: s, cw: 384, ch: 384 };
+  // ---------- Καρέ ----------
+  #square(part) {
+    const { videoWidth: W, videoHeight: H } = this.#video;
+    const s = Math.min(Math.max(W, H) * part, W, H);
+    return { x: (W - s) / 2, y: (H - s) / 2, w: s, h: s, cw: 384, ch: 384 };
   }
+
+  #whole() {
+    const { videoWidth: W, videoHeight: H, clientWidth: cw, clientHeight: ch } = this.#video;
+    const k = Math.min(W / (cw || W), H / (ch || H)); // ό,τι φαίνεται στην οθόνη (object-fit: cover)
+    const w = Math.min(W, (cw || W) * k), h = Math.min(H, (ch || H) * k), f = 512 / Math.max(w, h);
+    return { x: (W - w) / 2, y: (H - h) / 2, w, h, cw: Math.round(w * f), ch: Math.round(h * f) };
+  }
+
+  // Πρώτα κοντινό καρέ γύρω από το στόχαστρο, μετά ένα πιο στενό για μακρινούς. Με διόπτρα αρχίζει από το στενό.
+  #near() { return (this.zoom > 1 ? [0.15, 0.4] : [0.4, 0.2]).map((p) => this.#square(p)); }
 
   // Απλά pixel και όχι ImageBitmap: το δεύτερο σταματά να δουλεύει όταν τελειώσει η μνήμη γραφικών.
   #grab(c) {
@@ -87,20 +92,44 @@ export class Vision {
     if (cv.width !== c.cw) cv.width = c.cw;
     if (cv.height !== c.ch) cv.height = c.ch;
     this.#ctx.drawImage(this.#video, c.x, c.y, c.w, c.h, 0, 0, c.cw, c.ch);
-    return this.#ctx.getImageData(0, 0, c.cw, c.ch);
+    return { c, img: this.#ctx.getImageData(0, 0, c.cw, c.ch) };
   }
 
-  async #pass() {
-    const v = this.#video, c = this.#crop(), at = performance.now();
-    const W = v.videoWidth, H = v.videoHeight, longSide = Math.max(W, H);
+  // ---------- Αναγνώριση ----------
+  async #examine(shots, all, at) {
+    const { videoWidth: W, videoHeight: H } = this.#video, longSide = Math.max(W, H), aim = { x: W / 2, y: H / 2 };
     const targets = [];
-    for (const { pts, colors } of await this.#detect(this.#grab(c))) {
-      const body = bodyFrom(pts.map((p) => ({ x: c.x + p.x * c.w, y: c.y + p.y * c.h, visibility: p.visibility })), longSide);
-      if (!body || colors.length < 50) continue; // ο κορμός είναι σχεδόν όλος εκτός εικόνας
-      targets.push({ body, colors, id: identify(colors, this.roster()) });
+    let aimed = null;
+    for (const { c, img } of shots) {
+      const found = this.#memory.apply(targetsFrom(await this.#detect(img, all), c, longSide, this.roster()), at);
+      targets.push(...found);
+      const a = aimAt(found, aim, longSide * SLACK);
+      if (a && (!aimed || (!aimed.id && a.id))) aimed = a;
+      if (aimed?.id && !all) break;
     }
-    const aim = { x: W / 2, y: H / 2 };
-    this.onPass({ at, wide: c.wide, cycle: c.cycle, targets, aim, longSide, aimed: aimAt(targets, aim, longSide * 0.006), ms: performance.now() - at });
+    return { at, targets, aimed, aim, longSide, ms: performance.now() - at };
+  }
+
+  // Κρατά την εικόνα τώρα και απαντά μόλις την εξετάσει. all: όλοι όσοι φαίνονται, αλλιώς όποιος είναι στο στόχαστρο.
+  // prev: η αμέσως προηγούμενη εικόνα, γιατί το πάτημα του κουμπιού κουνάει το κινητό.
+  look(all = false) {
+    const waiting = !all && this.#jobs.find((j) => !j.all);
+    if (waiting) return waiting.promise; // στη ριπή, όσες βολές προλάβουν μοιράζονται την ίδια εικόνα
+    const at = performance.now();
+    const job = { all, at, shots: (all ? [this.#whole(), this.#square(0.4)] : this.#near()).map((c) => this.#grab(c)) };
+    const prev = this.#last && at - this.#last.at < 300 ? this.#last : null;
+    job.promise = new Promise((ok, no) => { job.ok = (now) => ok({ now, prev }); job.no = no; });
+    this.#jobs.push(job);
+    return job.promise;
+  }
+
+  async #idle() {
+    const at = performance.now();
+    const c = this.scan ? this.#whole() : this.#near()[this.#far];
+    const pass = await this.#examine([this.#grab(c)], this.scan, at);
+    if (!pass.aimed?.id) this.#far = 1 - this.#far; // δεν βρήκε παίκτη, δοκιμάζει την άλλη απόσταση
+    this.#last = pass;
+    this.onPass(pass);
   }
 
   async start() {
@@ -108,10 +137,14 @@ export class Vision {
     this.#running = true;
     let last = -1, fails = 0;
     while (this.#running) {
-      const v = this.#video;
-      if (this.wanted() && v.readyState >= 2 && v.videoWidth && v.currentTime !== last) {
-        last = v.currentTime;
-        try { await this.#pass(); fails = 0; } catch (e) {
+      const v = this.#video, job = this.#jobs.shift(), fresh = v.readyState >= 2 && v.videoWidth && v.currentTime !== last;
+      if (job || (this.wanted() && fresh)) {
+        try {
+          if (job) job.ok(await this.#examine(job.shots, job.all, job.at));
+          else { last = v.currentTime; await this.#idle(); }
+          fails = 0;
+        } catch (e) {
+          job?.no(e);
           console.warn('vision pass', e);
           await new Promise((r) => setTimeout(r, 300));
           // Κόλλησε ή χάθηκε η κάρτα γραφικών (π.χ. μετά από κλήση): ξεκινά πάλι από την αρχή.
@@ -121,7 +154,7 @@ export class Vision {
           }
         }
       }
-      await new Promise((r) => setTimeout(r, this.wanted() ? 6 : 100));
+      await new Promise((r) => setTimeout(r, this.#jobs.length ? 0 : this.wanted() ? 6 : 50));
     }
   }
 

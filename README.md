@@ -35,4 +35,6 @@ Laser tag με την κάμερα του κινητού, για 2 έως 4 πα
 node --test test/*.test.mjs
 ```
 
+Η αναγνώριση βρίσκει πρώτα ολόκληρους ανθρώπους (EfficientDet-Lite0) και μετά τις αρθρώσεις τους (MediaPipe Pose Lite). Τα μοντέλα είναι στον φάκελο `models/`, της Google με άδεια Apache 2.0.
+
 Βιβλιοθήκες στον φάκελο `vendor/`: MediaPipe Tasks Vision (Apache 2.0), PeerJS (MIT), qrcode-generator (MIT), Sofia Sans Extra Condensed (OFL). Οι δημιουργοί των όπλων είναι στο [CREDITS.md](CREDITS.md).
