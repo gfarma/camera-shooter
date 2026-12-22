@@ -415,13 +415,13 @@ function setWeapon(w) {
   weapon = w;
   $('gun').hidden = w === 'claw';
   if (w !== 'claw') $('gunimg').src = `img/${w}.webp`;
-  const moves = w === 'pistol' || w === 'shotgun'; // κλείστρο, τρόμπα
+  const moves = w === 'pistol' || w === 'shotgun' || w === 'knife'; // κλείστρο, τρόμπα, κάρφωμα
   if (moves) $('gunback').src = `img/${w}-back.webp`;
   for (const el of [$('gunimg'), $('gunback')]) el.classList.toggle('moves', moves);
   fx.equip(w);
   $('cross').classList.toggle('spread', !!WEAPONS[w].spread);
   $('deck').classList.toggle('canzoom', !!WEAPONS[w].zoom);
-  $('fire').textContent = w === 'claw' ? 'Χτύπα' : 'Πυρ';
+  $('fire').textContent = melee(w) ? 'Χτύπα' : 'Πυρ';
   for (const b of $('arms').children) b.setAttribute('aria-pressed', b.dataset.w === w);
   renderAmmo();
 }
@@ -436,9 +436,10 @@ function setScope(on) {
 function renderAmmo() {
   const endless = WEAPONS[weapon].mag === Infinity || freeAmmo();
   $('ammo').textContent = endless ? '∞' : ammo[weapon];
-  $('ammoText').textContent = weapon === 'claw' ? 'από κοντά' : endless ? 'σφαίρες' : reloading ? 'γεμίζει…' : 'γέμισμα';
+  $('ammoText').textContent = melee(weapon) ? 'από κοντά' : endless ? 'σφαίρες' : reloading ? 'γεμίζει…' : 'γέμισμα';
 }
 
+const melee = (w) => w === 'claw' || w === 'knife';
 const canAct = () => state?.phase === 'playing' && self()?.alive;
 const freeAmmo = () => (self()?.ammoFor ?? 0) - (Date.now() - stateAt) > 0; // από τον σταθμό με τις σφαίρες
 
@@ -485,7 +486,7 @@ $('fire').addEventListener('pointerdown', press);
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, release);
 addEventListener('blur', release);
 addEventListener('contextmenu', (e) => e.preventDefault());
-for (const b of $('arms').children) b.addEventListener('pointerdown', () => { if (canAct() && b.dataset.w !== weapon) { play('swap'); setWeapon(b.dataset.w); } });
+for (const b of $('arms').children) b.addEventListener('pointerdown', () => { if (canAct() && b.dataset.w !== weapon) { play(b.dataset.w === 'knife' ? 'unsheathe' : 'swap'); setWeapon(b.dataset.w); } });
 $('zoom').addEventListener('pointerdown', () => { if (canAct() && WEAPONS[weapon].zoom && !reloading) { play('zoom'); setScope(!scoped); } });
 $('reload').addEventListener('pointerdown', reload);
 $('throw').addEventListener('pointerdown', () => {
@@ -601,7 +602,7 @@ $('take').addEventListener('pointerdown', (e) => {
 
 // ---------- Τι βλέπω και τι ακούω ----------
 const warnings = new Set();
-const HOW = { grenade: 'με χειροβομβίδα', claw: 'με τα νύχια' };
+const HOW = { grenade: 'με χειροβομβίδα', knife: 'με μαχαίρι', claw: 'με τα νύχια' };
 
 function feed(text) {
   const li = document.createElement('li');
@@ -621,9 +622,10 @@ function onKill(ev, mine, onMe) {
     tally.kill(ev.weapon, ev.head, ev.rt);
     if (ev.weapon === 'pistol' && state.mode === 'duel') tally.hits++;
     play('kill');
-    say(chain >= 4 ? 'Ασταμάτητος!' : chain === 3 ? 'Τριπλό!' : chain === 2 ? 'Διπλό!' : ev.head ? 'Χέντσοτ!' : first ? 'Πρώτο αίμα!' : 'Τον έφαγες!', true);
+    if (ev.points > 1) toast(`+${ev.points} πόντοι`, 1800);
+    say(ev.weapon === 'knife' ? 'Μαχαιριά! Τρεις πόντοι!' : chain >= 4 ? 'Ασταμάτητος!' : chain === 3 ? 'Τριπλό!' : chain === 2 ? 'Διπλό!' : ev.head ? 'Χέντσοτ!' : first ? 'Πρώτο αίμα!' : 'Τον έφαγες!', true);
     const me_ = self()?.name ?? '', dist = aimedDist ? `, ${aimedDist.toFixed(0)} μ.` : '';
-    keep({ title: `${me_} → ${player(ev.to)?.name ?? ''}`, line: `${ev.head ? 'Headshot, ' : ''}${ev.weapon === 'grenade' ? 'Χειροβομβίδα' : WEAPONS[ev.weapon].name}${ev.rt ? `, ${(ev.rt / 1000).toFixed(2).replace('.', ',')}″` : dist}`, gun: ev.weapon === weapon && weapon !== 'claw' ? $('gunimg') : null, weapon: ev.weapon, head: ev.head }).catch((e) => console.warn('photo', e));
+    keep({ title: `${me_} → ${player(ev.to)?.name ?? ''}`, line: `${ev.head ? 'Headshot, ' : ''}${ev.weapon === 'grenade' ? 'Χειροβομβίδα' : WEAPONS[ev.weapon].name}${ev.rt ? `, ${(ev.rt / 1000).toFixed(2).replace('.', ',')}″` : dist}`, gun: ev.weapon !== weapon || weapon === 'claw' ? null : weapon === 'knife' ? $('gunback') : $('gunimg'), weapon: ev.weapon, head: ev.head }).catch((e) => console.warn('photo', e));
   }
   if (onMe) {
     tally.death();
@@ -639,7 +641,7 @@ function onEvent(ev) {
   else if (ev.e === 'hit') {
     if (mine) {
       if (ev.weapon !== 'grenade') tally.hits++;
-      play(ev.head ? 'head' : 'hit');
+      play(ev.weapon === 'knife' ? 'stab' : ev.head ? 'head' : 'hit');
       $('mark').classList.toggle('head', ev.head);
       $('mark').animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], 320);
     }
@@ -677,7 +679,7 @@ function onEvent(ev) {
 }
 function clearWarning(id) { warnings.delete(id); if (!warnings.size) $('warn').classList.remove('on'); }
 
-for (const n of [...GUNS, 'pistol-back', 'shotgun-back']) new Image().src = `img/${n}.webp`; // έτοιμα πριν από την πρώτη αλλαγή όπλου
+for (const n of [...GUNS, 'pistol-back', 'shotgun-back', 'knife-back']) new Image().src = `img/${n}.webp`; // έτοιμα πριν από την πρώτη αλλαγή όπλου
 
 const ROLE = { zombie: 'Ζόμπι', human: 'Άνθρωπος', wanted: 'Καταζητείσαι', hunter: 'Κυνηγός', a: 'Ομάδα Α', b: 'Ομάδα Β' };
 let killer = '';

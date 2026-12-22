@@ -7,6 +7,7 @@ const GUNS = {
   pistol: { muzzle: [0.262, 0.352], port: [0.42, 0.5], kick: 0.13, rise: 9, side: 1.6, cam: 0.9, stiff: 210, damp: 17, flash: 62, smoke: 2, shell: [15, 6, '#d9a441'], back: [0, 75] },
   rifle: { muzzle: [0.18, 0.262], port: [0.47, 0.42], kick: 0.055, rise: 1.7, side: 0.9, cam: 0.5, stiff: 380, damp: 22, flash: 70, smoke: 1, shell: [17, 5, '#cf9a3a'] },
   shotgun: { muzzle: [0.15, 0.211], port: [0.46, 0.44], kick: 0.24, rise: 13, side: 2.4, cam: 2.6, stiff: 95, damp: 12.5, flash: 120, smoke: 6, shell: [24, 10, '#b3261e'], action: [360, 600], back: [380, 570] },
+  knife: { muzzle: [0, 0], port: [0, 0], kick: 0, rise: 0, side: 0, cam: 1.2, stiff: 190, damp: 15, flash: 0, smoke: 0 },
   claw: { muzzle: [0, 0], port: [0, 0], kick: 0, rise: 0, side: 0, cam: 1.9, stiff: 120, damp: 14, flash: 0, smoke: 0 },
   sniper: { muzzle: [0.142, 0.211], port: [0.62, 0.42], kick: 0.3, rise: 10, side: 1.4, cam: 3.4, stiff: 75, damp: 11.5, flash: 105, smoke: 5, shell: [30, 7, '#d9a441'], action: [560, 1080] },
 };
@@ -61,7 +62,8 @@ export class Effects {
 
   shot(scoped) {
     const p = this.#gun, f = Math.sqrt(p.stiff);
-    if (p === GUNS.claw) return this.#slash(); // αρχική ταχύτητα ώστε η κορυφή να είναι περίπου η τιμή του πίνακα
+    if (p === GUNS.claw) return this.#slash();
+    if (p === GUNS.knife) return this.#stab(); // αρχική ταχύτητα ώστε η κορυφή να είναι περίπου η τιμή του πίνακα
     this.#size();
     this.#punch({
       z: p.kick * f * 1.9, pitch: p.rise * f * 1.9, roll: rand(-1, 1) * p.side * f, x: rand(-0.4, 1) * p.kick * 0.12 * f,
@@ -81,6 +83,19 @@ export class Effects {
       this.#after((from + to) / 2, () => this.#eject());
       this.#after(to, () => { this.#aim({ y: 0, roll: 0, x: 0 }); this.#punch({ z: -1.3, pitch: -16 }); });
     } else this.#after(25, () => this.#eject());
+  }
+
+  // Τραβιέται λίγο πίσω, εκτινάσσεται προς το στόχαστρο (μικραίνει γύρω του) και γυρίζει στο χέρι.
+  #stab() {
+    this.#size();
+    this.#aim({ z: 0.1, roll: 8 });
+    this.#after(55, () => {
+      this.#slide(true);
+      this.#aim({ z: -0.14, x: -0.02, y: -0.02, roll: -6 });
+      this.#punch({ z: -1.1, camY: -26, camX: rand(-10, 10), camR: rand(-2.5, 2.5) });
+      this.#parts.push({ t: 'swipe', life: 0.2, age: 0 });
+    });
+    this.#after(215, () => { this.#slide(false); this.#aim({ z: 0, x: 0, y: 0, roll: 0 }); this.#punch({ z: 1.2, camY: 9 }); });
   }
 
   #slash() {
@@ -202,6 +217,15 @@ export class Effects {
         for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, d = i % 2 ? r * 0.2 : r * (0.55 + 0.45 * Math.abs(Math.sin(i * 2.3))); c.lineTo(Math.cos(a) * d, Math.sin(a) * d); }
         c.fill();
         blob(c, 0, 0, r * 0.55, `rgba(255,255,240,${1 - k * 0.6})`);
+      } else if (o.t === 'swipe') {
+        // Λευκό ίχνος λεπίδας από κάτω δεξιά προς το στόχαστρο.
+        const r = h * 0.42, a = 0.5 + k * 0.5;
+        c.globalCompositeOperation = 'lighter';
+        for (const [half, alpha] of [[0.05, 0.16], [0.018, 0.5]]) {
+          c.fillStyle = `rgba(225,238,255,${alpha * (1 - k)})`; c.beginPath();
+          for (const side of [1, -1]) for (let i = 0; i <= 12; i++) { const q = side > 0 ? i / 12 : 1 - i / 12, d = r * (1 - q * a) + 6, t = 0.86 + side * half * Math.sin(q * Math.PI) - q * 0.16; c.lineTo(cx + Math.cos(t) * d, cy + Math.sin(t) * d); }
+          c.fill();
+        }
       } else if (o.t === 'slash') {
         // Σκίσιμο που στενεύει στις άκρες: σκούρο βάθος, κόκκινο χείλος, φωτεινή ακμή.
         const s = Math.min(w, h), p = Math.min(1, k * 3), n = 16, from = Math.max(0, k * 1.5 - 0.7);

@@ -1,10 +1,10 @@
 # Φτιάχνει τους ήχους του παιχνιδιού από εγγραφές CC0 (βλ. CREDITS.md).
-# python tools/make_sounds.py <Prepared SFX Library> <φάκελος με τα reload wav> <ffmpeg> <έξοδος>
+# python tools/make_sounds.py <Prepared SFX Library> <φάκελος με τα reload wav> <ffmpeg> <έξοδος> <φάκελος με swishes και sword>
 import subprocess, sys
 import numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve
 
-LIB, FOLEY, FFMPEG, OUT = sys.argv[1:5]
+LIB, FOLEY, FFMPEG, OUT, BLADE = sys.argv[1:6]
 SR = 44100
 rng = np.random.default_rng(4)
 
@@ -119,5 +119,11 @@ save("took", finish(room(mix(.7, (0, .7, click(660, .3, 12)), (.09, .8, click(99
 save("denied", finish(mix(.32, (0, 1, np.sign(np.sin(2 * np.pi * 150 * t(.12)))), (.17, 1, np.sign(np.sin(2 * np.pi * 120 * t(.14))))), 1, .04) * .4)
 gong = sum(a * click(f, 1.6, k) for f, a, k in ((392, 1, 3), (784, .7, 4), (1183, .5, 5), (1570, .35, 7), (2360, .2, 9)))
 save("draw", finish(mix(1.6, (0, 1, norm(gong)), (0, 1, thump(170, 55, .3, 10)), (0, .6, band(rng.standard_normal(int(.02 * SR)), 2000) * np.exp(-t(.02) * 200))), 2.6, .4))
+blade = lambda f, speed=1.0: norm(onset(load(f"{BLADE}/{f}", 0, None, speed), .01))
+for i, (a, s) in enumerate((("swish-4.wav", .86), ("swish-6.wav", .92))):
+    save(f"knife{i + 1}", finish(mix(.5, (.03, 1, blade(a, s)), (.05, .35, band(blade(f"sword.{(4, 6)[i]}.ogg", 1.25), 1800))), 2.2) * .9)
+wet = band(rng.standard_normal(int(.16 * SR)), 250, 1900) * np.exp(-t(.16) * 26) * (1 + .8 * np.sin(2 * np.pi * 48 * t(.16)))
+save("stab", finish(mix(.55, (0, 1, hit), (0, .9, thump(140, 44, .28, 12)), (.012, .85, norm(wet)), (0, .3, band(blade("sword.6.ogg", 1.1), 1500))), 2.6))
+save("unsheathe", finish(room(mix(.9, (0, 1, band(blade("sword.9.ogg", 1.05), 900))), .6, .18, 6000), 1.8, .2) * .8)
 save("shutter", finish(mix(.2, (0, .9, foley("clipload2", 2.2)), (.07, .9, foley("clipload1", 2.4))), 1.3, .05) * .7)
 save("zoom", finish(foley("clipload2", 1.9)[: int(.09 * SR)], 1, .05) * .45)

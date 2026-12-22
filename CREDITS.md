@@ -10,6 +10,7 @@
 | Πιστόλι | [Beretta M9A1](https://sketchfab.com/3d-models/beretta-m9a1-94b88255551048d7990252946b5195be) | Hung Do | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Καραμπίνα | [Remington 870 (PBR\|GR)](https://sketchfab.com/3d-models/remington-870-pbrgr-26e37df4c38c4e8a9da8adeb4b66bff6) | tris.blend | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Sniper | [Sniper](https://sketchfab.com/3d-models/sniper-cdefd833b4b5407ba32c53c9e7f50cae) | DJMaesen | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Μαχαίρι | [M9 Bayonet knife](https://sketchfab.com/3d-models/m9-bayonet-knife-eb61a59f65e449d2a2eabbaef76a4a43) | Michael Karel | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Χειροβομβίδα | [M67 Fragmentation Grenade](https://sketchfab.com/3d-models/m67-fragmentation-grenade-26eda181849f4d188f69105302fd7b65) | FJH | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Drone | [Quadrocopter 2](https://sketchfab.com/3d-models/quadrocopter-2-6885c5f1a68148e1b2b3a4f69b8b3d70) | yanix | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
@@ -23,5 +24,6 @@
 
 - Βολές: [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) (AR-15, Walther PPQ, Bersa, Benelli Nova, Mossberg, Tikka)
 - Γέμισμα και όπλιση: [Gun Reload Sound Effects](https://opengameart.org/content/gun-reload-sound-effects) του BMacZero και [Gun reload sounds](https://opengameart.org/content/gun-reload-sounds) του SpringySpringo
+- Μαχαίρι: [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) του StarNinjas και [Swishes Sound Pack](https://opengameart.org/content/swishes-sound-pack)
 
 Η έκρηξη είναι οι ίδιες εγγραφές βολών, σε αργή ταχύτητα. Τα υπόλοιπα (χτυπήματα, ειδοποιήσεις) είναι δικά μας.

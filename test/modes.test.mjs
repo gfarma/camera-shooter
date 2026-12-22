@@ -85,3 +85,14 @@ test('σταθμοί: δίνουν μία φορά και ξαναγεμίζου
   const off = match('ffa', 2); assert.equal(off.g.take('a', 'double', off.t), false);
   assert.equal(WEAPONS.pistol.damage, 20);
 });
+
+test('μαχαίρι: μόνο από δίπλα, δύο χτυπήματα, 3 πόντοι το kill, και στις ομάδες', () => {
+  const { g, p, events, t } = match('ffa', 2);
+  assert.equal(g.shot('a', 'b', 'knife', 'body', t, 3), false);
+  assert.ok(g.shot('a', 'b', 'knife', 'head', t + 1000, 1.8)); assert.equal(p('b').hp, 40);
+  assert.ok(g.shot('a', 'b', 'knife', 'body', t + 2000, 1.8));
+  assert.deepEqual([p('b').alive, p('a').score, p('a').kills, events.at(-1).points], [false, 3, 1, 3]);
+  const m = match('teams', 2); slay(m.g, 'a', 'b', m.t, 'knife'); assert.equal(m.g.teamScore('a'), 3);
+  const w = match('wanted', 2); slay(w.g, 'b', 'a', w.t, 'knife'); assert.equal(w.p('b').score, 4);
+  assert.ok(!weaponsFor('duel').includes('knife') && !weaponsFor('drones').includes('knife') && !weaponsFor('zombies', 'zombie').includes('knife'));
+});

@@ -22,13 +22,15 @@ export const MODES = {
   wanted: { name: 'Καταζητούμενος', min: 2, info: 'Ένας έχει τριπλή ζωή και τον κυνηγούν όλοι. Όποιος τον σκοτώσει παίρνει 2 πόντους και τη θέση του.' },
 };
 
-export const GUNS = ['pistol', 'rifle', 'shotgun', 'sniper'];
+export const GUNS = ['pistol', 'rifle', 'shotgun', 'sniper', 'knife'];
 export const WEAPONS = {
   pistol: { name: 'Πιστόλι', damage: 20, cooldownMs: 280, mag: Infinity, auto: false },
   rifle: { name: 'Τουφέκι', damage: 12, cooldownMs: 120, mag: 30, reloadMs: 2000, auto: true },
   // Τα σκάγια ανοίγουν: πετυχαίνει πιο εύκολα (spread), αλλά μόνο από κοντά (μέτρα).
   shotgun: { name: 'Καραμπίνα', damage: 70, minDamage: 10, fullRange: 2, zeroRange: 9, spread: 0.035, cooldownMs: 900, mag: 6, reloadMs: 2600, auto: false },
   sniper: { name: 'Sniper', damage: 80, cooldownMs: 1500, mag: 5, reloadMs: 3200, auto: false, zoom: 3 },
+  // Μόνο από δίπλα, αλλά το kill αξίζει παραπάνω (bonus).
+  knife: { name: 'Μαχαίρι', damage: 60, minDamage: 60, fullRange: 2.2, zeroRange: 2.2, spread: 0.05, cooldownMs: 650, mag: Infinity, auto: false, noHead: true, bonus: 2 },
   claw: { name: 'Νύχια', damage: 50, minDamage: 50, fullRange: 2.6, zeroRange: 2.6, spread: 0.05, cooldownMs: 700, mag: Infinity, auto: false, noHead: true },
 };
 
@@ -54,6 +56,7 @@ export const shotDamage = (w, dist) => (w.zeroRange ? falloff(dist, w.damage, w.
 
 export function weaponsFor(mode, side) {
   if (mode === 'duel') return ['pistol'];
+  if (mode === 'drones') return GUNS.filter((g) => g !== 'knife');
   return side === 'zombie' ? ['claw'] : GUNS;
 }
 // Ποιοι δεν χτυπιούνται μεταξύ τους.
@@ -236,8 +239,9 @@ export class Game {
     t.deaths++;
     t.respawnAt = now + RULES.respawnMs;
     a.kills++;
-    a.score += this.mode === 'wanted' && t.side === 'wanted' ? 2 : 1;
-    this.emit({ e: 'kill', by: a.id, to: t.id, head, weapon });
+    const points = (this.mode === 'wanted' && t.side === 'wanted' ? 2 : 1) + (WEAPONS[weapon]?.bonus ?? 0);
+    a.score += points;
+    this.emit({ e: 'kill', by: a.id, to: t.id, head, weapon, points });
     if (this.mode === 'zombies' && t.side === 'human') {
       this.#infect(t);
       this.emit({ e: 'infected', to: t.id });

@@ -1,5 +1,5 @@
 # Βγάζει τις εικόνες των όπλων από μοντέλα CC BY (βλ. CREDITS.md για τα links).
-# blender -b --factory-startup --python-exit-code 1 --python tools/render_weapons.py -- <pistol|rifle|shotgun|sniper|grenade> <model.glb> <sky.hdr> <φάκελος> [samples]
+# blender -b --factory-startup --python-exit-code 1 --python tools/render_weapons.py -- <pistol|rifle|shotgun|sniper|knife|grenade> <model.glb> <sky.hdr> <φάκελος> [samples]
 import sys, math
 import bpy
 from mathutils import Matrix, Vector
@@ -52,7 +52,7 @@ moving = [o for o in meshes if moves(o)]
 print("MOVING", which, len(moving), sum(len(o.data.polygons) for o in moving))
 
 # Κέντρο στο μηδέν, κάννη στο +y, πραγματικό μέγεθος σε μέτρα.
-turn, length, axis = {"rifle": (180, .762, 1), "pistol": (-90, .217, 0), "shotgun": (90, 1.02, 0), "sniper": (180, 1.2, 1), "grenade": (0, .092, 2)}[which]
+turn, length, axis = {"rifle": (180, .762, 1), "pistol": (-90, .217, 0), "shotgun": (90, 1.02, 0), "sniper": (180, 1.2, 1), "knife": (180, .305, 1), "grenade": (0, .092, 2)}[which]
 pts = [o.matrix_world @ Vector(c) for o in meshes for c in o.bound_box]
 lo, hi = Vector(map(min, *pts)), Vector(map(max, *pts))
 fix = Matrix.Rotation(math.radians(turn), 4, "Z") @ Matrix.Scale(length / (hi - lo)[axis], 4) @ Matrix.Translation(-(lo + hi) / 2)
@@ -102,6 +102,23 @@ if which == "grenade":
     light((-.25, -.3, .35), 2.2, .15, (1, .95, .88), (0, 0, 0)); light((.3, .15, .2), 2.5, .1, (.8, .9, 1), (0, 0, 0))
     root.rotation_euler = (0, 0, math.radians(-78)); look((0, -.36, .07), (0, 0, 0), 18); shot("grenade", 420, 420)
 else:
+    if which == "knife":  # έτοιμο στο χέρι με τη λάμα να φαίνεται, και τη στιγμή που καρφώνει προς το στόχαστρο
+        look((0, 0, 0), (0, 1, 0), 2 * math.degrees(math.atan(.62 / 1.457)))
+        sc.render.use_border = sc.render.use_crop_to_border = True
+        sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = .5, 1, 0, .5
+        light((-.35, .05, .45), 5, .2, (1, .95, .87), (.08, .4, -.1)); light((.5, .75, .2), 6, .2, (.78, .88, 1), (.08, .4, -.1))
+        for name, pos, yaw, pitch, roll in (("knife", (.098, .40, -.110), 38, 37, 12), ("knife-back", (.043, .37, -.056), 15, 14, 52)):
+            root.location = pos; root.rotation_mode = "QUATERNION"
+            root.rotation_quaternion = (Matrix.Rotation(math.radians(yaw), 3, "Z") @ Matrix.Rotation(math.radians(pitch), 3, "X") @ Matrix.Rotation(math.radians(roll), 3, "Y")).to_quaternion()
+            shot(name, 1800, 1800)
+        sc.render.use_border = False
+        root.rotation_mode = "XYZ"
+        for l in lamps: bpy.data.objects.remove(l)
+        lamps.clear()
+        root.location = (0, 0, 0); root.rotation_euler = (0, 0, 0); d = length * 3
+        light((-d, .3, d * .8), 30 * length, .5, (1, .96, .9), (0, 0, 0)); light((-d * .6, -.5, -.2), 14 * length, .4, (.8, .9, 1), (0, 0, 0))
+        look((-d, 0, 0), (0, 0, 0), 21); shot("knife-side", 480, 320)
+        print("RENDER=OK", which); sys.exit(0)
     # Πρώτο πρόσωπο. Η κάννη είναι παράλληλη με το βλέμμα, άρα η προοπτική της οδηγεί ακριβώς στο κέντρο της οθόνης,
     # όπου είναι το στόχαστρο. Βγαίνει μόνο το κάτω δεξί τέταρτο: η πάνω αριστερή γωνία της εικόνας είναι το στόχαστρο.
     front = max(v.y for v in pts_now()); tip = [v for v in verts_now() if v.y > front - length * .012]
