@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { viewFrom, project, smooth, focalOf } from '../js/drones.js';
-import { unproject, pattern } from '../js/marks.js';
+import { unproject, pattern, tones } from '../js/marks.js';
 
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 0.01, `${m ?? ''} ${a} αντί ${b}`);
 
@@ -28,4 +28,9 @@ test('σημάδι: τα σκάγια σκορπίζουν μέσα στον κ�
 test('στο πλάι φαίνεται τουλάχιστον 60% παραπάνω χώρος δεξιά και αριστερά (37° όρθιο, 66° στο πλάι)', () => {
   const wide = (w, h, W, H) => 2 * Math.atan(w / 2 / focalOf({ videoWidth: W, videoHeight: H }, { clientWidth: w, clientHeight: h }, 1)) * 57.3;
   assert.ok(wide(844, 390, 1920, 1080) > 1.6 * wide(390, 760, 1080, 1920));
+});
+test('σημάδι: το χρώμα βγαίνει από τον τοίχο, ανοιχτό στο ξεφλούδισμα και σκοτεινό στο βάθος', () => {
+  const sum = (c) => c[0] + c[1] + c[2];
+  for (const wall of [[235, 232, 225], [150, 70, 50], [40, 42, 48]]) { const t = tones(wall); assert.ok(sum(t.shade) < sum(wall) && sum(t.deep) < sum(t.shade) && sum(t.core) < sum(t.deep)); }
+  assert.ok(sum(tones([150, 70, 50]).bare) > 270); const b = tones([150, 70, 50]).bare; assert.ok(b[0] > b[2]); // στο τούβλο μένει κοκκινωπό
 });

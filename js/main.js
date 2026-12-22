@@ -1,3 +1,4 @@
+import { L, english, dec, setLang, translatePage } from './lang.js';
 import { Game, DRONE, WEAPONS, GUNS, GRENADE, RULES, MODES, STATIONS, shotDamage, weaponsFor, allies } from './logic.js';
 import { Host, Client, cleanCode } from './net.js';
 import { Vision, openCamera, keepCamera } from './vision.js';
@@ -14,6 +15,10 @@ import { capture, keep, photos, clearPhotos, sharePhoto, lastStill } from './sho
 import { testing, setTesting, misses, tallyMisses, clearMisses, reason, keepMiss, shareMisses, speed, WHY } from './blackbox.js';
 
 const $ = (id) => document.getElementById(id);
+translatePage();
+$('lang').textContent = english ? 'Ελληνικά' : 'English';
+$('lang').lang = english ? 'el' : 'en';
+$('lang').onclick = () => { if (busy) return; try { localStorage.name = $('name').value.trim(); } catch { /* ιδιωτική περιήγηση */ } setLang(english ? 'el' : 'en'); };
 const show = (screen) => { document.body.dataset.screen = screen; };
 // Δείγμα μπλούζας με τα χρώματά της στις πραγματικές αναλογίες.
 function shirt(look) {
@@ -57,7 +62,7 @@ const body = new BodyFx({
 
 const player = (id) => state?.players.find((p) => p.id === id);
 const self = () => player(me);
-const nameOf = (id) => (id === null ? 'drone' : id === me ? 'εσύ' : player(id)?.name ?? '?');
+const nameOf = (id) => (id === null ? 'drone' : id === me ? L`εσύ` : player(id)?.name ?? '?');
 vision.roster = () => (state?.players ?? []).map((p) => ({ id: p.id, looks: p.look ? [p.look, ...(myLooks.has(p.id) ? [myLooks.get(p.id)] : [])] : [] }));
 
 let toastTimer;
@@ -75,21 +80,21 @@ try { $('name').value = localStorage.name ?? ''; } catch { /* ιδιωτική �
 function explain(e) {
   const type = e?.type ?? e?.name;
   return {
-    NoCameraApi: 'Εδώ δεν ανοίγει η κάμερα. Άνοιξε το link στο Safari ή στο Chrome, όχι μέσα από Messenger, Viber ή Instagram.',
-    NotAllowedError: 'Χρειάζεται άδεια για την κάμερα. Δώσε την από τις ρυθμίσεις του browser για αυτή τη σελίδα και δοκίμασε ξανά.',
-    NotFoundError: 'Δεν βρέθηκε κάμερα σε αυτή τη συσκευή.',
-    NotReadableError: 'Κάποια άλλη εφαρμογή χρησιμοποιεί την κάμερα. Κλείσε την και δοκίμασε ξανά.',
-    'peer-unavailable': 'Δεν υπάρχει δωμάτιο με αυτόν τον κωδικό. Έλεγξε τον, κάντε και οι δύο ανανέωση στη σελίδα και δοκίμασε ξανά.',
-    full: 'Το δωμάτιο έχει ήδη 4 παίκτες.',
-    started: 'Το παιχνίδι έχει ξεκινήσει. Μπες μόλις τελειώσει ο γύρος.',
-    unreachable: 'Το δωμάτιο βρέθηκε, αλλά τα δύο κινητά δεν μπορούν να συνδεθούν. Μπείτε στο ίδιο Wi-Fi ή hotspot και δοκίμασε ξανά.',
-  }[type] ?? 'Δεν έγινε σύνδεση. Έλεγξε το internet και δοκίμασε ξανά.';
+    NoCameraApi: L`Εδώ δεν ανοίγει η κάμερα. Άνοιξε το link στο Safari ή στο Chrome, όχι μέσα από Messenger, Viber ή Instagram.`,
+    NotAllowedError: L`Χρειάζεται άδεια για την κάμερα. Δώσε την από τις ρυθμίσεις του browser για αυτή τη σελίδα και δοκίμασε ξανά.`,
+    NotFoundError: L`Δεν βρέθηκε κάμερα σε αυτή τη συσκευή.`,
+    NotReadableError: L`Κάποια άλλη εφαρμογή χρησιμοποιεί την κάμερα. Κλείσε την και δοκίμασε ξανά.`,
+    'peer-unavailable': L`Δεν υπάρχει δωμάτιο με αυτόν τον κωδικό. Έλεγξε τον, κάντε και οι δύο ανανέωση στη σελίδα και δοκίμασε ξανά.`,
+    full: L`Το δωμάτιο έχει ήδη 4 παίκτες.`,
+    started: L`Το παιχνίδι έχει ξεκινήσει. Μπες μόλις τελειώσει ο γύρος.`,
+    unreachable: L`Το δωμάτιο βρέθηκε, αλλά τα δύο κινητά δεν μπορούν να συνδεθούν. Μπείτε στο ίδιο Wi-Fi ή hotspot και δοκίμασε ξανά.`,
+  }[type] ?? L`Δεν έγινε σύνδεση. Έλεγξε το internet και δοκίμασε ξανά.`;
 }
 
 async function enter(connect, button) {
   if (busy) return;
   const name = $('name').value.trim();
-  if (!name) { $('homeError').textContent = 'Γράψε πρώτα το όνομά σου.'; $('name').focus(); return; }
+  if (!name) { $('homeError').textContent = L`Γράψε πρώτα το όνομά σου.`; $('name').focus(); return; }
   try { localStorage.name = name; } catch { /* ιδιωτική περιήγηση */ }
   busy = true;
   state = null;
@@ -98,7 +103,7 @@ async function enter(connect, button) {
   loadArsenal();
   $('homeError').textContent = '';
   const label = button.textContent;
-  button.textContent = 'Σύνδεση…';
+  button.textContent = L`Σύνδεση…`;
   try {
     if (!$('cam').srcObject) { await openCamera($('cam')); keepCamera($('cam')); }
     await connect(name);
@@ -140,7 +145,7 @@ async function joinRoom(name) {
     code, pid: me, name,
     onMessage: (m) => { if (m.t === 'state') onState(m.s); else if (m.t === 'ev') onEvent(m.ev); },
     onStatus: (s, reason) => {
-      if (s === 'lost') toast('Χάθηκε η σύνδεση. Προσπαθώ ξανά…', 0);
+      if (s === 'lost') toast(L`Χάθηκε η σύνδεση. Προσπαθώ ξανά…`, 0);
       else if (s === 'refused') { toast(''); $('homeError').textContent = explain({ type: reason }); show('home'); }
       else { toast(''); if (visionState === 1) send({ t: 'ready', cups: readStats().cups }); }
     },
@@ -154,13 +159,13 @@ $('joinForm').onsubmit = (e) => { e.preventDefault(); enter(joinRoom, $('join'))
 
 // ---------- Στατιστικά, εκφωνητής, εγκατάσταση ----------
 $('voice').checked = voiceOn();
-$('voice').onchange = (e) => { setVoice(e.target.checked); if (e.target.checked) { warmVoice(); setTimeout(() => say('Έτοιμος!'), 200); } };
+$('voice').onchange = (e) => { setVoice(e.target.checked); if (e.target.checked) { warmVoice(); setTimeout(() => say(L`Έτοιμος!`), 200); } };
 $('testmode').checked = testing();
 $('testmode').onchange = (e) => setTesting(e.target.checked);
 $('openStats').onclick = () => {
   const s = readStats(), top = Object.entries(s.guns).sort((x, y) => y[1] - x[1])[0]?.[0], pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '–');
-  const rows = [['Κούπες', s.cups], ['Αγώνες', s.games], ['Νίκες', `${s.wins} (${pct(s.wins, s.games)})`], ['Kills', s.kills], ['Θάνατοι', s.deaths], ['Headshot', s.heads], ['Ευστοχία', pct(Math.min(s.hits, s.shots), s.shots)], ['Kills στη σειρά', s.streak],
-    ['Αγαπημένο όπλο', top ? (top === 'grenade' ? 'Χειροβομβίδα' : WEAPONS[top]?.name) : '–'], ['Πιο γρήγορη μονομαχία', s.reaction ? `${(s.reaction / 1000).toFixed(2).replace('.', ',')}″` : '–'], ['Ρεκόρ με drones', s.drones || '–']];
+  const rows = [[L`Κούπες`, s.cups], [L`Αγώνες`, s.games], [L`Νίκες`, `${s.wins} (${pct(s.wins, s.games)})`], ['Kills', s.kills], [L`Θάνατοι`, s.deaths], ['Headshot', s.heads], [L`Ευστοχία`, pct(Math.min(s.hits, s.shots), s.shots)], [L`Kills στη σειρά`, s.streak],
+    [L`Αγαπημένο όπλο`, top ? (top === 'grenade' ? L`Χειροβομβίδα` : WEAPONS[top]?.name) : '–'], [L`Πιο γρήγορη μονομαχία`, s.reaction ? `${(s.reaction / 1000).toFixed(2).replace('.', dec)}″` : '–'], [L`Ρεκόρ με drones`, s.drones || '–']];
   $('statRows').replaceChildren(...rows.map(([k, v]) => { const tr = document.createElement('tr'); tr.append(cell(k), cell(v)); return tr; }));
   show('stats');
 };
@@ -243,15 +248,15 @@ function openLobby() {
   $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
   $('share').onclick = async () => {
     try {
-      if (navigator.share) await navigator.share({ title: 'Camera Shooter', text: `Έλα να παίξουμε. Κωδικός: ${code}`, url });
-      else { await navigator.clipboard.writeText(url); toast('Το link αντιγράφηκε'); }
+      if (navigator.share) await navigator.share({ title: 'Camera Shooter', text: L`Έλα να παίξουμε. Κωδικός: ${code}`, url });
+      else { await navigator.clipboard.writeText(url); toast(L`Το link αντιγράφηκε`); }
     } catch { /* ο χρήστης έκλεισε το παράθυρο */ }
   };
   show('lobby');
   renderLobby();
 }
 
-const cups = (n) => `${n} ${n === 1 ? 'κούπα' : 'κούπες'}`;
+const cups = (n) => `${n} ${n === 1 ? L`κούπα` : L`κούπες`}`;
 function renderLobby() {
   if (!state || document.body.dataset.screen !== 'lobby') return;
   $('players').replaceChildren(...state.players.map((p) => {
@@ -259,23 +264,23 @@ function renderLobby() {
     const b = document.createElement('b'), small = document.createElement('small');
     box.className = 'shirt';
     if (p.look) { box.classList.add('on'); box.style.background = shirt(p.look); }
-    b.textContent = p.id === me ? `${p.name} (εσύ)` : p.name;
+    b.textContent = p.id === me ? L`${p.name} (εσύ)` : p.name;
     small.textContent = !p.ready
-      ? (p.id === me ? (visionState < 0 ? 'Η αναγνώριση δεν φόρτωσε' : `Φορτώνει ${Math.round(visionState * 100)}%`) : 'Φορτώνει…')
-      : !p.look ? 'Θέλει σκανάρισμα' : `Έτοιμος, ${lookName(p.look)}`;
+      ? (p.id === me ? (visionState < 0 ? L`Η αναγνώριση δεν φόρτωσε` : L`Φορτώνει ${Math.round(visionState * 100)}%`) : L`Φορτώνει…`)
+      : !p.look ? L`Θέλει σκανάρισμα` : L`Έτοιμος, ${lookName(p.look)}`;
     if (p.cups) small.textContent += ` · ${cups(p.cups)}`;
     text.append(b, small);
     li.append(box, text);
     if (state.mode === 'teams') {
       const t = document.createElement('button');
-      t.className = `team side-${p.team}`; t.textContent = p.team === 'a' ? 'Α' : 'Β'; t.ariaLabel = `Αλλαγή ομάδας: ${p.name}`;
+      t.className = `team side-${p.team}`; t.textContent = p.team === 'a' ? L`Α` : L`Β`; t.ariaLabel = L`Αλλαγή ομάδας: ${p.name}`;
       t.disabled = !game && p.id !== me;
       t.onclick = () => send({ t: 'team', id: p.id });
       li.append(t);
     }
     if (p.id !== me) {
       const btn = document.createElement('button');
-      btn.textContent = p.look ? 'Ξανά' : 'Σκάναρε';
+      btn.textContent = p.look ? L`Ξανά` : L`Σκάναρε`;
       btn.disabled = visionState !== 1;
       btn.onclick = () => openScan(p.id);
       li.append(btn);
@@ -285,19 +290,19 @@ function renderLobby() {
   for (const b of $('modes').children) { b.setAttribute('aria-pressed', b.dataset.mode === state.mode); b.disabled = !game; }
   $('modeInfo').textContent = MODES[state.mode].info;
   const { played, total, table } = state.night;
-  $('night').textContent = played ? `Βραδιά, αγώνας ${played + 1} από ${total}: ${table.map((r) => `${r.name} ${r.points}`).join(', ')}` : `Σε ${total} αγώνες, όποιος μαζέψει τους περισσότερους βαθμούς παίρνει την κούπα.`;
+  $('night').textContent = played ? L`Βραδιά, αγώνας ${played + 1} από ${total}: ${table.map((r) => `${r.name} ${r.points}`).join(', ')}` : L`Σε ${total} αγώνες, όποιος μαζέψει τους περισσότερους βαθμούς παίρνει την κούπα.`;
   $('stationsRow').hidden = state.mode === 'duel';
   $('stations').checked = state.stations; $('stations').disabled = !game;
   $('dronesRow').hidden = state.mode === 'duel';
   $('withDrones').checked = state.drones; $('withDrones').disabled = !game;
   $('start').disabled = !state.canStart;
   const need = MODES[state.mode].min - state.players.length;
-  $('lobbyHint').textContent = visionState < 0 ? 'Η αναγνώριση δεν φόρτωσε. Κάνε ανανέωση στη σελίδα και ξαναμπές.' : {
-    players: need === 1 ? 'Χρειάζεται ένας ακόμα παίκτης.' : `Χρειάζονται ${need} ακόμα παίκτες.`,
-    looks: 'Σκανάρετε ο ένας τη μπλούζα του άλλου.',
-    loading: 'Περιμένουμε να φορτώσουν όλοι.',
-    teams: 'Χρειάζεται τουλάχιστον ένας σε κάθε ομάδα.',
-  }[state.missing] ?? (game ? 'Όλοι έτοιμοι.' : 'Όλοι έτοιμοι. Ξεκινά όποιος έφτιαξε το δωμάτιο.');
+  $('lobbyHint').textContent = visionState < 0 ? L`Η αναγνώριση δεν φόρτωσε. Κάνε ανανέωση στη σελίδα και ξαναμπές.` : {
+    players: need === 1 ? L`Χρειάζεται ένας ακόμα παίκτης.` : L`Χρειάζονται ${need} ακόμα παίκτες.`,
+    looks: L`Σκανάρετε ο ένας τη μπλούζα του άλλου.`,
+    loading: L`Περιμένουμε να φορτώσουν όλοι.`,
+    teams: L`Χρειάζεται τουλάχιστον ένας σε κάθε ομάδα.`,
+  }[state.missing] ?? (game ? L`Όλοι έτοιμοι.` : L`Όλοι έτοιμοι. Ξεκινά όποιος έφτιαξε το δωμάτιο.`);
 }
 
 $('modes').append(...Object.entries(MODES).map(([k, m]) => {
@@ -318,8 +323,8 @@ vision.wanted = () => (scanning !== null && !photo) || (state?.phase === 'playin
 
 function openScan(id) {
   scanning = id; vision.scan = true;
-  $('scanTitle').textContent = `Μπλούζα: ${player(id)?.name ?? ''}`;
-  liveScan('Βάλε τον παίκτη στο πλαίσιο και βγάλε φωτογραφία.');
+  $('scanTitle').textContent = L`Μπλούζα: ${player(id)?.name ?? ''}`;
+  liveScan(L`Βάλε τον παίκτη στο πλαίσιο και βγάλε φωτογραφία.`);
   show('scan');
 }
 
@@ -344,7 +349,7 @@ function scanPass(pass) {
   const t = centered(pass.targets);
   $('scan').classList.toggle('seen', !!t);
   if (performance.now() < holdUntil) return;
-  $('scanInfo').textContent = !t ? 'Δεν βλέπω άνθρωπο ακόμα. Δείξε τον από τη μέση και πάνω.' : t.dist > 5 ? 'Τον βλέπω, αλλά είναι μακριά. Πλησίασε λίγο.' : 'Τον βλέπω. Πάτα το κουμπί όταν φαίνεται καθαρά η μπλούζα.';
+  $('scanInfo').textContent = !t ? L`Δεν βλέπω άνθρωπο ακόμα. Δείξε τον από τη μέση και πάνω.` : t.dist > 5 ? L`Τον βλέπω, αλλά είναι μακριά. Πλησίασε λίγο.` : L`Τον βλέπω. Πάτα το κουμπί όταν φαίνεται καθαρά η μπλούζα.`;
 }
 
 async function takePhoto() {
@@ -352,7 +357,7 @@ async function takePhoto() {
   photo = 'busy';
   unlock(); play('shutter');
   $('scanShot').disabled = true;
-  $('scanInfo').textContent = 'Κοιτάω τη φωτογραφία…';
+  $('scanInfo').textContent = L`Κοιτάω τη φωτογραφία…`;
   const v = $('cam'), snap = $('snap'), who = scanning;
   snap.width = v.videoWidth; snap.height = v.videoHeight;
   snap.getContext('2d').drawImage(v, 0, 0);
@@ -362,7 +367,7 @@ async function takePhoto() {
   try { targets = (await vision.look(true)).now.targets; } catch (e) { console.warn('photo', e); }
   if (scanning !== who || photo !== 'busy') return; // πάτησε Πίσω στο μεταξύ
   const t = centered(targets);
-  if (!t) return liveScan('Δεν βρήκα άνθρωπο σε αυτή τη φωτογραφία. Βγάλε άλλη, από τη μέση και πάνω.', 3500);
+  if (!t) return liveScan(L`Δεν βρήκα άνθρωπο σε αυτή τη φωτογραφία. Βγάλε άλλη, από τη μέση και πάνω.`, 3500);
   const same = targets.filter((o) => Math.hypot(o.center.x - t.center.x, o.center.y - t.center.y) < t.size * 0.6); // ο ίδιος στα δύο καρέ
   const colors = same.flatMap((o) => o.colors), look = learnLook(colors);
   photo = look;
@@ -374,8 +379,8 @@ async function takePhoto() {
   $('found').firstElementChild.style.background = shirt(look);
   $('found').lastElementChild.textContent = name[0].toUpperCase() + name.slice(1);
   $('scanInfo').textContent = twin && mine - twin.score < 0.35
-    ? `Μοιάζει πολύ με τη μπλούζα: ${player(twin.id)?.name}. Καλύτερα να αλλάξει ο ένας, αλλιώς θα τους μπερδεύει.`
-    : 'Αυτή είναι η μπλούζα; Αν το πλαίσιο δεν έπεσε πάνω της, βγάλε άλλη.';
+    ? L`Μοιάζει πολύ με τη μπλούζα: ${player(twin.id)?.name}. Καλύτερα να αλλάξει ο ένας, αλλιώς θα τους μπερδεύει.`
+    : L`Αυτή είναι η μπλούζα; Αν το πλαίσιο δεν έπεσε πάνω της, βγάλε άλλη.`;
 }
 
 // Σκουραίνει τα υπόλοιπα και κυκλώνει το κομμάτι της μπλούζας που κρατήθηκε.
@@ -391,14 +396,14 @@ function outline(cv, t) {
 
 const closeScan = () => { scanning = null; photo = null; vision.scan = false; show('lobby'); renderLobby(); };
 $('scanShot').onclick = takePhoto;
-$('scanRetry').onclick = () => liveScan('Βάλε τον παίκτη στο πλαίσιο και βγάλε φωτογραφία.');
+$('scanRetry').onclick = () => liveScan(L`Βάλε τον παίκτη στο πλαίσιο και βγάλε φωτογραφία.`);
 $('scanBack').onclick = closeScan;
 $('scanSave').onclick = () => {
   if (!photo || photo === 'busy') return;
   myLooks.set(scanning, photo);
   send({ t: 'look', id: scanning, look: photo });
   play('spawn');
-  toast(`Αποθηκεύτηκε: ${lookName(photo)}`, 1800);
+  toast(L`Αποθηκεύτηκε: ${lookName(photo)}`, 1800);
   closeScan();
 };
 
@@ -425,9 +430,9 @@ function beginMatch() {
   show('game');
   arsenal.start(); if (!solo) { body.start(); startSwarm(); }
   stayAwake();
-  if (side === 'zombie') say('Είσαι το ζόμπι. Κυνήγησέ τους!', true);
-  else if (side === 'human') say('Ένα ζόμπι είναι ανάμεσά σας. Τρέξε!', true);
-  else if (side === 'wanted') say('Είσαι ο καταζητούμενος!', true);
+  if (side === 'zombie') say(L`Είσαι το ζόμπι. Κυνήγησέ τους!`, true);
+  else if (side === 'human') say(L`Ένα ζόμπι είναι ανάμεσά σας. Τρέξε!`, true);
+  else if (side === 'wanted') say(L`Είσαι ο καταζητούμενος!`, true);
 }
 
 // Όρθιο κινητό: θυμίζει για λίγο ότι στο πλάι φαίνεται πιο πολύς χώρος δεξιά και αριστερά. Μόλις γυρίσει, το κρύβει το style.css.
@@ -473,7 +478,7 @@ function setWeapon(w) {
   fx.equip(w);
   $('cross').classList.toggle('spread', !!WEAPONS[w].spread);
   $('deck').classList.toggle('canzoom', !!WEAPONS[w].zoom);
-  $('fire').textContent = melee(w) ? 'Χτύπα' : 'Πυρ';
+  $('fire').textContent = melee(w) ? L`Χτύπα` : L`Πυρ`;
   for (const b of $('arms').children) b.setAttribute('aria-pressed', b.dataset.w === w);
   arsenal.hidden = w === 'claw';
   renderAmmo();
@@ -490,7 +495,7 @@ function setScope(on) {
 function renderAmmo() {
   const endless = WEAPONS[weapon].mag === Infinity || freeAmmo();
   $('ammo').textContent = endless ? '∞' : ammo[weapon];
-  $('ammoText').textContent = melee(weapon) ? 'από κοντά' : endless ? 'σφαίρες' : reloading ? 'γεμίζει…' : 'γέμισμα';
+  $('ammoText').textContent = melee(weapon) ? L`από κοντά` : endless ? L`σφαίρες` : reloading ? L`γεμίζει…` : L`γέμισμα`;
 }
 
 const melee = (w) => w === 'claw' || w === 'knife';
@@ -512,7 +517,7 @@ function shoot() {
   const w = WEAPONS[weapon], now = performance.now(), duel = state?.mode === 'duel';
   if (!canAct() || now < nextShot - 8) return;
   if (duel && (self().out || (state.duel?.state === 'done' && drawAt === null))) return;
-  if (visionState !== 1 && !solo) { toast('Φορτώνει η αναγνώριση…', 1200); return; }
+  if (visionState !== 1 && !solo) { toast(L`Φορτώνει η αναγνώριση…`, 1200); return; }
   if (reloading) return;
   if (ammo[weapon] <= 0 && !freeAmmo()) { play('empty'); reload(); return; }
   if (!freeAmmo()) ammo[weapon]--;
@@ -523,9 +528,21 @@ function shoot() {
   fx.shot(scoped, w.cooldownMs);
   tally.shots++;
   if (duel && drawAt === null) { send({ t: 'early' }); return; }
-  const drone = !!(solo ?? swarm)?.aimed(weapon), holes = drone || $('cross').classList.contains('enemy') ? [] : marks.add(weapon, w.spread);
+  const drone = !!(solo ?? swarm)?.aimed(weapon), wall = !drone && !melee(weapon) && !$('cross').classList.contains('enemy'), holes = wall ? marks.add(weapon, w.spread) : [];
+  if (wall) { play('impact', 0.07); if (!w.spread && Math.random() < 0.14) play('ricochet', 0.1); }
+  if (!melee(weapon)) flash(w);
   if (solo || drone) { (solo ?? swarm).shoot(weapon); } else judge(weapon, duel ? now - drawAt : undefined, holes);
   if (ammo[weapon] === 0) setTimeout(() => { if (ammo[weapon] === 0) reload(); }, Math.min(1150, w.cooldownMs)); // πρώτα η βολή και η όπλιση
+}
+
+// Η λάμψη φωτίζει τον χώρο, πιο πολύ στο σκοτάδι. Ποτέ πάνω από τρεις φορές το δευτερόλεπτο: περισσότερες ενοχλούν και είναι επικίνδυνες για όποιον έχει φωτοευαισθησία.
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let flashAt = -1e4;
+function flash(w) {
+  const now = performance.now();
+  if (calm || now - flashAt < 340) return;
+  flashAt = now;
+  $('glow').animate([{ opacity: Math.max(0.25, Math.min(1, 1.1 - arsenal.light)) * (w.auto ? 0.55 : 1), visibility: 'visible' }, { opacity: 0, visibility: 'visible' }], { duration: 130, easing: 'ease-out' });
 }
 
 function press(e) {
@@ -574,6 +591,7 @@ async function judge(w, rt, holes) {
 
 // Χειροβομβίδα: όποιος φαίνεται τη στιγμή που σκάει, με την απόστασή του.
 async function explode() {
+  if (state?.phase === 'playing') marks.scorch();
   if (solo) { blast = false; solo.explode(); onEvent({ e: 'boom', by: me }); return; }
   if (state?.mode === 'drones') return;
   const hits = new Map();
@@ -607,7 +625,7 @@ function aimHint(a) {
   const d = swarm?.aimed(weapon);
   if (d) { // το drone είναι ανάμεσα, οπότε τρώει αυτό τη σφαίρα
     hintAt = performance.now();
-    $('target').textContent = `drone, ${d.dist.toFixed(0)} μ.`;
+    $('target').textContent = L`drone, ${d.dist.toFixed(0)} μ.`;
     $('cross').classList.toggle('enemy', shotDamage(WEAPONS[weapon], d.dist) > 0);
     return;
   }
@@ -615,11 +633,11 @@ function aimHint(a) {
   if (p) {
     hintAt = performance.now();
     const friend = !isEnemy(a);
-    $('target').textContent = friend ? `${p.name}, δικός σου` : ''; // όνομα και απόσταση γράφονται πάνω από το κεφάλι του
+    $('target').textContent = friend ? L`${p.name}, δικός σου` : ''; // όνομα και απόσταση γράφονται πάνω από το κεφάλι του
     $('cross').classList.toggle('enemy', !friend && p.alive && shotDamage(WEAPONS[weapon], a.dist) > 0); // κόκκινο μόνο αν φτάνει το όπλο
     aimedDist = a.dist;
   } else if (performance.now() - hintAt > 350) {
-    $('target').textContent = a && !a.id ? 'Άγνωστο χρώμα' : '';
+    $('target').textContent = a && !a.id ? L`Άγνωστο χρώμα` : '';
     $('cross').classList.remove('enemy');
   }
 }
@@ -641,14 +659,14 @@ function duelCover(p) {
   if (!d) return;
   if (d.state === 'done') {
     drawAt = null;
-    const w = d.last?.by, name = w === me ? 'Εσύ' : player(w)?.name;
-    if (d.last?.why === 'foul') set(w === me ? 'won' : 'lost', p.out ? 'Βιάστηκες!' : 'Βιάστηκε!', w ? `+1 ${name}` : 'Κανείς');
-    else if (w) set(w === me ? 'won' : 'lost', w === me ? 'Τον πρόλαβες!' : `Σε πρόλαβε: ${name}`, `${(d.last.rt / 1000).toFixed(2).replace('.', ',')}″`, `Γύρος ${d.round}`);
-    else set('', 'Κανείς δεν πέτυχε', '', 'Πάμε ξανά');
-  } else if (p.out) set('lost', 'Βιάστηκες!', '', 'Περίμενε τον επόμενο γύρο');
-  else if (drawAt !== null) { if (performance.now() - drawAt < 700) set('fire', '', 'ΡΙΞΕ!'); else $('cover').className = ''; }
-  else if (d.state === 'lower') set('', raised ? 'Κατέβασε το κινητό!' : 'Κινητά κάτω', '', raised ? '' : (() => { const q = state.players.find((x) => x.raised && x.id !== me); return q ? `Περιμένουμε: ${q.name}` : 'Σταθείτε αντικριστά'; })());
-  else if (d.state === 'wait') set('', 'Περίμενε το σήμα…');
+    const w = d.last?.by, name = w === me ? L`Εσύ` : player(w)?.name;
+    if (d.last?.why === 'foul') set(w === me ? 'won' : 'lost', p.out ? L`Βιάστηκες!` : L`Βιάστηκε!`, w ? `+1 ${name}` : L`Κανείς`);
+    else if (w) set(w === me ? 'won' : 'lost', w === me ? L`Τον πρόλαβες!` : L`Σε πρόλαβε: ${name}`, `${(d.last.rt / 1000).toFixed(2).replace('.', dec)}″`, L`Γύρος ${d.round}`);
+    else set('', L`Κανείς δεν πέτυχε`, '', L`Πάμε ξανά`);
+  } else if (p.out) set('lost', L`Βιάστηκες!`, '', L`Περίμενε τον επόμενο γύρο`);
+  else if (drawAt !== null) { if (performance.now() - drawAt < 700) set('fire', '', L`ΡΙΞΕ!`); else $('cover').className = ''; }
+  else if (d.state === 'lower') set('', raised ? L`Κατέβασε το κινητό!` : L`Κινητά κάτω`, '', raised ? '' : (() => { const q = state.players.find((x) => x.raised && x.id !== me); return q ? L`Περιμένουμε: ${q.name}` : L`Σταθείτε αντικριστά`; })());
+  else if (d.state === 'wait') set('', L`Περίμενε το σήμα…`);
 }
 
 // ---------- Σταθμοί QR ----------
@@ -659,7 +677,7 @@ function seeStation(text) {
   else if (performance.now() - stationAt > 1400) station = null;
   const wait = station ? (state.wait?.[station] ?? 0) - (Date.now() - stateAt) : 0;
   $('take').hidden = !station || !canAct() || side === 'zombie';
-  if (station) { $('take').disabled = wait > 0; $('take').textContent = wait > 0 ? `${STATIONS[station].name}: σε ${Math.ceil(wait / 1000)}″` : `Πάρε: ${STATIONS[station].name}`; }
+  if (station) { $('take').disabled = wait > 0; $('take').textContent = wait > 0 ? L`${STATIONS[station].name}: σε ${Math.ceil(wait / 1000)}″` : L`Πάρε: ${STATIONS[station].name}`; }
 }
 $('take').addEventListener('pointerdown', (e) => {
   e.preventDefault();
@@ -670,7 +688,7 @@ $('take').addEventListener('pointerdown', (e) => {
 
 // ---------- Τι βλέπω και τι ακούω ----------
 const warnings = new Set();
-const HOW = { grenade: 'με χειροβομβίδα', knife: 'με μαχαίρι', claw: 'με τα νύχια' };
+const HOW = { grenade: L`με χειροβομβίδα`, knife: L`με μαχαίρι`, claw: L`με τα νύχια` };
 
 function feed(text) {
   const li = document.createElement('li');
@@ -680,7 +698,7 @@ function feed(text) {
 }
 
 function onKill(ev, mine, onMe) {
-  feed(`${nameOf(ev.by)} → ${nameOf(ev.to)} ${ev.revenge ? 'για εκδίκηση' : ev.head ? 'με headshot' : HOW[ev.weapon] ?? ''}`);
+  feed(`${nameOf(ev.by)} → ${nameOf(ev.to)} ${ev.revenge ? L`για εκδίκηση` : ev.head ? L`με headshot` : HOW[ev.weapon] ?? ''}`);
   const first = !firstBlood;
   firstBlood = true;
   if (mine) {
@@ -691,10 +709,10 @@ function onKill(ev, mine, onMe) {
     if (ev.weapon === 'pistol' && state.mode === 'duel') tally.hits++;
     play('kill');
     vision.cutout().then((c) => c && body.dissolve(ev.to, c.still, c.mask, c.crop, ev.head)).catch((e) => console.warn('dissolve', e));
-    if (ev.points > 1) toast(`${ev.revenge ? 'Εκδίκηση! ' : ''}+${ev.points} πόντοι`, 1800);
-    say(ev.revenge ? 'Εκδίκηση!' : ev.weapon === 'knife' ? 'Μαχαιριά! Τρεις πόντοι!' : chain >= 4 ? 'Ασταμάτητος!' : chain === 3 ? 'Τριπλό!' : chain === 2 ? 'Διπλό!' : ev.head ? 'Χέντσοτ!' : first ? 'Πρώτο αίμα!' : 'Τον έφαγες!', true);
-    const me_ = self()?.name ?? '', dist = aimedDist ? `, ${aimedDist.toFixed(0)} μ.` : '';
-    keep({ title: `${me_} → ${player(ev.to)?.name ?? ''}`, line: `${ev.head ? 'Headshot, ' : ''}${ev.weapon === 'grenade' ? 'Χειροβομβίδα' : WEAPONS[ev.weapon].name}${ev.rt ? `, ${(ev.rt / 1000).toFixed(2).replace('.', ',')}″` : dist}`, gun: ev.weapon !== weapon || weapon === 'claw' ? null : arsenal.ready ? arsenal.picture() : weapon === 'knife' ? $('gunback') : $('gunimg'), layer: $('body'), weapon: ev.weapon, head: ev.head }).catch((e) => console.warn('photo', e));
+    if (ev.points > 1) toast(L`${ev.revenge ? L`Εκδίκηση! ` : ''}+${ev.points} πόντοι`, 1800);
+    say(ev.revenge ? L`Εκδίκηση!` : ev.weapon === 'knife' ? L`Μαχαιριά! Τρεις πόντοι!` : chain >= 4 ? L`Ασταμάτητος!` : chain === 3 ? L`Τριπλό!` : chain === 2 ? L`Διπλό!` : ev.head ? L`Χέντσοτ!` : first ? L`Πρώτο αίμα!` : L`Τον έφαγες!`, true);
+    const me_ = self()?.name ?? '', dist = aimedDist ? L`, ${aimedDist.toFixed(0)} μ.` : '';
+    keep({ title: `${me_} → ${player(ev.to)?.name ?? ''}`, line: `${ev.head ? 'Headshot, ' : ''}${ev.weapon === 'grenade' ? L`Χειροβομβίδα` : WEAPONS[ev.weapon].name}${ev.rt ? `, ${(ev.rt / 1000).toFixed(2).replace('.', dec)}″` : dist}`, gun: ev.weapon !== weapon || weapon === 'claw' ? null : arsenal.ready ? arsenal.picture() : weapon === 'knife' ? $('gunback') : $('gunimg'), layer: $('body'), weapon: ev.weapon, head: ev.head }).catch((e) => console.warn('photo', e));
   }
   if (onMe) {
     tally.death();
@@ -706,7 +724,7 @@ function onKill(ev, mine, onMe) {
 
 function onEvent(ev) {
   const mine = ev.by === me, onMe = ev.to === me;
-  if (ev.e === 'go') { play('go'); if (state?.mode !== 'duel') say('Πάμε!'); }
+  if (ev.e === 'go') { play('go'); if (state?.mode !== 'duel') say(L`Πάμε!`); }
   else if (ev.e === 'hit') {
     if (mine) {
       if (ev.weapon !== 'grenade') tally.hits++;
@@ -717,11 +735,12 @@ function onEvent(ev) {
     }
     if (onMe) {
       play('hurt'); navigator.vibrate?.(ev.dmg > 30 ? 220 : 90);
-      $('hurt').animate([{ opacity: Math.min(1, 0.45 + ev.dmg / 80) }, { opacity: 0 }], 550);
+      const red = Math.min(1, 0.6 + ev.dmg / 90); // κοκκινίζει απότομα και ξεθωριάζει αργά
+      $('hurt').animate([{ opacity: red }, { opacity: red * 0.75, offset: 0.2 }, { opacity: 0 }], { duration: 850 + ev.dmg * 8, easing: 'ease-out' });
       if (ev.weapon === 'drone') play('claw');
       if (ev.weapon === 'grenade') { play('boom'); fx.explosion(1, false); } else fx.hurt(ev.dmg);
     }
-  } else if (ev.e === 'blocked' && mine) toast('Μόλις ξαναμπήκε, έχει προστασία', 900);
+  } else if (ev.e === 'blocked' && mine) toast(L`Μόλις ξαναμπήκε, έχει προστασία`, 900);
   else if (ev.e === 'kill') onKill(ev, mine, onMe);
   else if (ev.e === 'respawn' && onMe) play('spawn');
   else if (ev.e === 'grenade' && !mine) {
@@ -736,26 +755,26 @@ function onEvent(ev) {
     if (mine) $('blast').animate([{ opacity: 0.9 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
   } else if (ev.e === 'infected') {
     play('infected');
-    feed(`${onMe ? 'Έγινες' : `${nameOf(ev.to)} έγινε`} ζόμπι`);
-    say(onMe ? 'Έγινες ζόμπι!' : 'Κι άλλο ζόμπι!', true);
+    feed(L`${onMe ? L`Έγινες` : L`${nameOf(ev.to)} έγινε`} ζόμπι`);
+    say(onMe ? L`Έγινες ζόμπι!` : L`Κι άλλο ζόμπι!`, true);
   } else if (ev.e === 'wanted' && state?.phase === 'playing') {
-    feed(onMe ? 'Καταζητείσαι!' : `Καταζητείται: ${nameOf(ev.to)}`);
-    say(onMe ? 'Τώρα καταζητείσαι εσύ!' : 'Νέος καταζητούμενος!', true);
+    feed(onMe ? L`Καταζητείσαι!` : L`Καταζητείται: ${nameOf(ev.to)}`);
+    say(onMe ? L`Τώρα καταζητείσαι εσύ!` : L`Νέος καταζητούμενος!`, true);
   } else if (ev.e === 'took') {
     if (mine) { play('took'); toast(STATIONS[ev.kind].gives, 2000); say(STATIONS[ev.kind].name); if (ev.kind === 'ammo') { clearTimeout(reloading); reloading = 0; hush(`${weapon}-reload`); ammo = fullAmmo(); fx.reset(); setTimeout(renderAmmo, 60); } }
     else feed(`${nameOf(ev.by)}: ${STATIONS[ev.kind].name}`);
   } else if (ev.e === 'downed' && mine) {
-    toast(ev.point ? '+1 πόντος' : `+${DRONE.heal} ζωή, ακόμα ${ev.left} για πόντο`, 1500);
+    toast(ev.point ? L`+1 πόντος` : L`+${DRONE.heal} ζωή, ακόμα ${ev.left} για πόντο`, 1500);
     if (ev.point) play('took');
-  } else if (ev.e === 'denied' && onMe) { play('denied'); toast(ev.why === 'full' ? 'Είσαι ήδη γεμάτος' : `Ξαναγεμίζει σε ${Math.ceil(ev.wait / 1000)}″`, 1400); }
+  } else if (ev.e === 'denied' && onMe) { play('denied'); toast(ev.why === 'full' ? L`Είσαι ήδη γεμάτος` : L`Ξαναγεμίζει σε ${Math.ceil(ev.wait / 1000)}″`, 1400); }
   else if (ev.e === 'draw') { drawAt = performance.now(); play('draw'); navigator.vibrate?.(250); renderHud(); }
-  else if (ev.e === 'foul') { play('denied'); if (mine) say('Βιάστηκες!', true); }
+  else if (ev.e === 'foul') { play('denied'); if (mine) say(L`Βιάστηκες!`, true); }
 }
 function clearWarning(id) { warnings.delete(id); if (!warnings.size) $('warn').classList.remove('on'); }
 
 for (const n of [...GUNS, 'pistol-back', 'shotgun-back', 'knife-back']) new Image().src = `img/${n}.webp`; // έτοιμα πριν από την πρώτη αλλαγή όπλου
 
-const ROLE = { zombie: 'Ζόμπι', human: 'Άνθρωπος', wanted: 'Καταζητείσαι', hunter: 'Κυνηγός', a: 'Ομάδα Α', b: 'Ομάδα Β' };
+const ROLE = { zombie: L`Ζόμπι`, human: L`Άνθρωπος`, wanted: L`Καταζητείσαι`, hunter: L`Κυνηγός`, a: L`Ομάδα Α`, b: L`Ομάδα Β` };
 let killer = '';
 function renderHud() {
   if (document.body.dataset.screen !== 'game') return;
@@ -767,9 +786,9 @@ function renderHud() {
   const left = Math.min(RULES.matchMs, Math.max(0, state.left - since));
   const sec = Math.ceil(left / 1000);
   vision.codes = state.stations && !duel && state.phase === 'playing';
-  $('clock').textContent = duel ? `Γύρος ${state.duel?.round ?? 1}` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  $('clock').textContent = duel ? L`Γύρος ${state.duel?.round ?? 1}` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   $('clock').classList.toggle('late', !duel && sec <= 30);
-  if (!duel && state.phase === 'playing') for (const [s, line] of [[60, 'Μένει ένα λεπτό!'], [10, 'Δέκα δευτερόλεπτα!']]) if (sec <= s && sec > s - 4 && !said.has(s)) { said.add(s); say(line, true); }
+  if (!duel && state.phase === 'playing') for (const [s, line] of [[60, L`Μένει ένα λεπτό!`], [10, L`Δέκα δευτερόλεπτα!`]]) if (sec <= s && sec > s - 4 && !said.has(s)) { said.add(s); say(line, true); }
   $('hp').textContent = p.hp;
   $('hpbar').style.transform = `scaleX(${p.hp / p.maxHp})`;
   const low = p.alive && !duel && state.phase === 'playing' && p.hp <= p.maxHp * 0.3;
@@ -779,7 +798,7 @@ function renderHud() {
   $('nades').textContent = p.grenades;
   $('throw').disabled = p.grenades <= 0;
   const double = Math.ceil((p.doubleFor - since) / 1000), free = Math.ceil((p.ammoFor - since) / 1000);
-  $('role').textContent = [ROLE[p.side], double > 0 && `Διπλό damage ${double}″`, free > 0 && `Χωρίς γέμισμα ${free}″`].filter(Boolean).join(' · ');
+  $('role').textContent = [ROLE[p.side], double > 0 && L`Διπλό damage ${double}″`, free > 0 && L`Χωρίς γέμισμα ${free}″`].filter(Boolean).join(' · ');
   if (freeAmmo() !== ($('ammo').textContent === '∞') && WEAPONS[weapon].mag !== Infinity) renderAmmo();
   $('ranks').replaceChildren(...state.players.map((q) => {
     const li = document.createElement('li'), i = document.createElement('i'), n = document.createElement('span'), b = document.createElement('b');
@@ -793,14 +812,14 @@ function renderHud() {
   if (state.phase === 'countdown') {
     const n = Math.max(1, Math.ceil((state.startsIn - since) / 1000));
     cover.className = 'on calm';
-    $('cover1').textContent = duel ? 'Σταθείτε αντικριστά' : 'Σκορπίστε!'; $('cover2').textContent = n; $('cover3').textContent = { zombie: 'Είσαι το ζόμπι', human: 'Φύγε από το ζόμπι', wanted: 'Σε κυνηγούν όλοι', hunter: `Στόχος: ${state.players.find((q) => q.side === 'wanted')?.name ?? ''}`, a: 'Ομάδα Α', b: 'Ομάδα Β' }[p.side] ?? '';
+    $('cover1').textContent = duel ? L`Σταθείτε αντικριστά` : L`Σκορπίστε!`; $('cover2').textContent = n; $('cover3').textContent = { zombie: L`Είσαι το ζόμπι`, human: L`Φύγε από το ζόμπι`, wanted: L`Σε κυνηγούν όλοι`, hunter: L`Στόχος: ${state.players.find((q) => q.side === 'wanted')?.name ?? ''}`, a: L`Ομάδα Α`, b: L`Ομάδα Β` }[p.side] ?? '';
     if (lastBeep !== n) { lastBeep = n; play('beep'); }
   } else if (duel) duelCover(p);
   else if (!p.alive) {
     cover.className = 'on';
-    $('cover1').textContent = p.side === 'zombie' ? 'Γίνεσαι ζόμπι' : `Σε σκότωσε: ${killer || '?'}`;
+    $('cover1').textContent = p.side === 'zombie' ? L`Γίνεσαι ζόμπι` : L`Σε σκότωσε: ${killer || '?'}`;
     $('cover2').textContent = Math.max(1, Math.ceil((p.respawnIn - since) / 1000));
-    $('cover3').textContent = 'Απομακρύνσου πριν ξαναμπείς';
+    $('cover3').textContent = L`Απομακρύνσου πριν ξαναμπείς`;
   } else cover.className = '';
 }
 setInterval(() => { if (state?.phase === 'countdown' || state?.phase === 'playing') renderHud(); }, 150);
@@ -819,7 +838,7 @@ function startSwarm() {
       killed: () => send({ t: 'downed' }),
       charge: () => play('beep'),
       down: (d, x, y, size, seen) => { play('boom-far'); if (seen) fx.blast(x, y, size); },
-      wave: (n) => { feed(n > 1 ? `${n} drones σε κυνηγούν` : 'Drone σε κυνηγάει'); say(n > 1 ? 'Έρχονται drones!' : 'Έρχεται drone!'); },
+      wave: (n) => { feed(n > 1 ? L`${n} drones σε κυνηγούν` : L`Drone σε κυνηγάει`); say(n > 1 ? L`Έρχονται drones!` : L`Έρχεται drone!`); },
     },
   });
   swarm.start();
@@ -848,7 +867,7 @@ async function startDrones() {
   try {
     if (!$('cam').srcObject) { await openCamera($('cam')); keepCamera($('cam')); }
     const allowed = await sensors;
-    state = { phase: 'playing', mode: 'drones', stations: false, players: [{ id: me, name: 'Εσύ', look: null, online: true, side: null, hp: 100, maxHp: 100, alive: true, score: 0, kills: 0, deaths: 0, grenades: 2, ammoFor: 0, doubleFor: 0 }] };
+    state = { phase: 'playing', mode: 'drones', stations: false, players: [{ id: me, name: L`Εσύ`, look: null, online: true, side: null, hp: 100, maxHp: 100, alive: true, score: 0, kills: 0, deaths: 0, grenades: 2, ammoFor: 0, doubleFor: 0 }] };
     stateAt = Date.now();
     solo = new Drones({
       canvas: $('air'), stage: $('stage'), video: $('cam'), zoom: () => (scoped ? WEAPONS[weapon].zoom : 1),
@@ -856,14 +875,14 @@ async function startDrones() {
         hit: (head, w) => onEvent({ e: 'hit', by: me, head, weapon: w }),
         hurt: (dmg) => { play('claw'); onEvent({ e: 'hit', to: me, dmg, weapon: 'drone' }); },
         charge: () => play('beep'),
-        down: (d, x, y, size, seen) => { play('boom-far'); if (seen) fx.blast(x, y, size); if (!solo?.alive) say('Καθάρισε!'); },
-        wave: (n) => { play('go'); feed(`Κύμα ${n}`); say(n === 1 ? 'Έρχονται!' : `Κύμα ${n}`, true); },
+        down: (d, x, y, size, seen) => { play('boom-far'); if (seen) fx.blast(x, y, size); if (!solo?.alive) say(L`Καθάρισε!`); },
+        wave: (n) => { play('go'); feed(L`Κύμα ${n}`); say(n === 1 ? L`Έρχονται!` : L`Κύμα ${n}`, true); },
         over: endDrones,
       },
     });
     beginMatch();
     solo.start();
-    if (!allowed) toast('Χωρίς άδεια κίνησης τα drones μένουν μπροστά σου', 3500);
+    if (!allowed) toast(L`Χωρίς άδεια κίνησης τα drones μένουν μπροστά σου`, 3500);
   } catch (e) {
     console.warn('drones', e);
     solo = null; state = null;
@@ -875,9 +894,9 @@ async function startDrones() {
 
 function droneHud(p) {
   Object.assign(p, { hp: solo.hp, score: Math.round(solo.score), grenades: solo.grenades });
-  $('clock').textContent = solo.wave ? `Κύμα ${solo.wave}` : 'Έτοιμος;';
+  $('clock').textContent = solo.wave ? L`Κύμα ${solo.wave}` : L`Έτοιμος;`;
   $('clock').classList.remove('late');
-  $('role').textContent = `${p.score} πόντοι`;
+  $('role').textContent = L`${p.score} πόντοι`;
   $('ranks').replaceChildren();
   $('cover').className = '';
   $('hp').textContent = p.hp;
@@ -887,7 +906,7 @@ function droneHud(p) {
   $('nades').textContent = p.grenades; $('throw').disabled = p.grenades <= 0;
   const a = solo.aimed(weapon);
   $('cross').classList.toggle('enemy', !!a && shotDamage(WEAPONS[weapon], a.dist) > 0);
-  $('target').textContent = a ? `${a.dist.toFixed(0)} μ.` : '';
+  $('target').textContent = a ? L`${a.dist.toFixed(0)} μ.` : '';
   hum(solo.threat);
 }
 
@@ -898,10 +917,10 @@ function endDrones() {
   solo.stop(); solo = null; state = null;
   $('danger').classList.remove('on');
   const record = saveDrones(points);
-  $('droneScore').textContent = `${points} πόντοι`;
-  $('droneInfo').textContent = [`Έφτασες στο κύμα ${wave}`, `έριξες ${kills} drone${kills === 1 ? '' : 's'}`, tally.accuracy !== null && `ευστοχία ${tally.accuracy}%`].filter(Boolean).join(', ');
-  $('droneBest').textContent = record ? 'Νέο ρεκόρ!' : `Ρεκόρ: ${readStats().drones}`;
-  say(record ? 'Νέο ρεκόρ!' : 'Σε έριξαν!', true);
+  $('droneScore').textContent = L`${points} πόντοι`;
+  $('droneInfo').textContent = [L`Έφτασες στο κύμα ${wave}`, L`έριξες ${kills} drone${kills === 1 ? '' : 's'}`, tally.accuracy !== null && L`ευστοχία ${tally.accuracy}%`].filter(Boolean).join(', ');
+  $('droneBest').textContent = record ? L`Νέο ρεκόρ!` : L`Ρεκόρ: ${readStats().drones}`;
+  say(record ? L`Νέο ρεκόρ!` : L`Σε έριξαν!`, true);
   show('droneend');
 }
 $('drones').onclick = startDrones;
@@ -915,21 +934,21 @@ function showResults() {
   release(); setScope(false); arsenal.stop(); body.stop(); stopSwarm(); marks.clear();
   const w = state.winner, p = self();
   const won = !!w && (w.id === me || (w.side && w.side === p?.side));
-  $('winner').textContent = !w ? 'Ισοπαλία' : won ? 'Νίκησες!' : w.id ? `Νικητής: ${player(w.id)?.name ?? ''}` : { a: 'Νίκησε η ομάδα Α', b: 'Νίκησε η ομάδα Β', zombie: 'Νίκησαν τα ζόμπι', human: 'Οι άνθρωποι άντεξαν' }[w.side];
+  $('winner').textContent = !w ? L`Ισοπαλία` : won ? L`Νίκησες!` : w.id ? L`Νικητής: ${player(w.id)?.name ?? ''}` : { a: L`Νίκησε η ομάδα Α`, b: L`Νίκησε η ομάδα Β`, zombie: L`Νίκησαν τα ζόμπι`, human: L`Οι άνθρωποι άντεξαν` }[w.side];
   $('results').replaceChildren(...state.players.map((q) => {
     const tr = document.createElement('tr'), n = document.createElement('td'), i = document.createElement('i');
     if (q.id === me) tr.className = 'me';
     i.style.background = shirt(q.look);
     n.append(i, q.name);
-    if (q.title) { const s = document.createElement('small'); s.append(Object.assign(document.createElement('b'), { textContent: q.title.name }), `, ${q.title.why}`); n.append(s); }
+    if (q.title) { const s = document.createElement('small'); s.append(Object.assign(document.createElement('b'), { textContent: L(q.title.name) }), `, ${L(...q.title.why).replace(/(\d)\.(\d)/, `$1${dec}$2`)}`); n.append(s); }
     tr.append(n, cell(q.score), cell(q.kills), cell(q.deaths));
     return tr;
   }));
-  $('mine').textContent = [tally.accuracy !== null && `Ευστοχία ${tally.accuracy}%`, tally.heads && `${tally.heads} headshot`, tally.best > 1 && `${tally.best} kills στη σειρά`, tally.reaction && `Πιο γρήγορη βολή ${(tally.reaction / 1000).toFixed(2).replace('.', ',')}″`].filter(Boolean).join(' · ');
-  $('endHint').textContent = game ? '' : 'Νέο γύρο ξεκινά όποιος έφτιαξε το δωμάτιο.';
+  $('mine').textContent = [tally.accuracy !== null && L`Ευστοχία ${tally.accuracy}%`, tally.heads && `${tally.heads} headshot`, tally.best > 1 && L`${tally.best} kills στη σειρά`, tally.reaction && L`Πιο γρήγορη βολή ${(tally.reaction / 1000).toFixed(2).replace('.', dec)}″`].filter(Boolean).join(' · ');
+  $('endHint').textContent = game ? '' : L`Νέο γύρο ξεκινά όποιος έφτιαξε το δωμάτιο.`;
   tally.save(won);
   play('kill');
-  say(!w ? 'Ισοπαλία!' : won ? 'Νίκη!' : 'Έχασες. Πάμε ξανά!', true);
+  say(!w ? L`Ισοπαλία!` : won ? L`Νίκη!` : L`Έχασες. Πάμε ξανά!`, true);
   showNight();
   show('end');
   setTimeout(renderGallery, 350); // η τελευταία φωτογραφία ετοιμάζεται ακόμα
@@ -939,7 +958,7 @@ function showResults() {
 function showNight() {
   const { no, played, total, table, cup } = state.night, last = cup.length > 0, most = Math.max(1, ...table.map((r) => r.points));
   $('end').classList.toggle('last', last);
-  $('nightTitle').textContent = !last ? `Βραδιά, αγώνας ${played} από ${total}` : cup.includes(me) ? (cup.length > 1 ? 'Μοιράζεσαι την κούπα!' : 'Πήρες την κούπα!') : `Η κούπα: ${cup.map((id) => table.find((r) => r.id === id).name).join(' και ')}`;
+  $('nightTitle').textContent = !last ? L`Βραδιά, αγώνας ${played} από ${total}` : cup.includes(me) ? (cup.length > 1 ? L`Μοιράζεσαι την κούπα!` : L`Πήρες την κούπα!`) : L`Η κούπα: ${cup.map((id) => table.find((r) => r.id === id).name).join(L` και `)}`;
   $('standings').replaceChildren(...table.map((r) => {
     const li = document.createElement('li'), name = document.createElement('span'), bar = document.createElement('i'), gain = document.createElement('small'), points = document.createElement('b');
     li.className = `${r.id === me ? 'me' : ''} ${cup.includes(r.id) ? 'cup' : ''}`;
@@ -948,19 +967,19 @@ function showNight() {
     li.append(name, bar, gain, points);
     return li;
   }));
-  $('again').textContent = last ? 'Νέα βραδιά' : 'Επόμενος αγώνας';
+  $('again').textContent = last ? L`Νέα βραδιά` : L`Επόμενος αγώνας`;
   const key = `${code}-${no}`;
   if (!last || !cup.includes(me) || sessionStorage.cup === key) return;
   sessionStorage.cup = key;
   saveCup();
   play('go');
-  say('Πήρες την κούπα!', true);
+  say(L`Πήρες την κούπα!`, true);
 }
 
 function renderMisses() {
   const n = tallyMisses(), total = Object.values(n).reduce((a, b) => a + b, 0);
   $('missed').hidden = !testing();
-  $('missInfo').textContent = total ? `${total} χαμένες βολές: ${Object.entries(n).filter(([, v]) => v).map(([k, v]) => `${WHY[k]} ${v}`).join(', ')}.` : 'Καμία χαμένη βολή σε αυτόν τον αγώνα.';
+  $('missInfo').textContent = total ? L`${total} χαμένες βολές: ${Object.entries(n).filter(([, v]) => v).map(([k, v]) => `${WHY[k]} ${v}`).join(', ')}.` : L`Καμία χαμένη βολή σε αυτόν τον αγώνα.`;
   $('missShare').hidden = !misses().length;
   $('missPhotos').replaceChildren(...misses().map((m) => Object.assign(document.createElement('img'), { src: m.url, alt: WHY[m.why] })));
 }

@@ -1,6 +1,7 @@
 // Κανόνες παιχνιδιού. Τρέχουν μόνο στο κινητό που έφτιαξε το δωμάτιο.
 // Χωρίς κάμερα, δίκτυο ή DOM, ώστε να ελέγχονται με node --test.
 import { blankFeats, giveTitles } from './titles.js';
+import { L } from './lang.js';
 
 export const RULES = {
   maxPlayers: 4,
@@ -17,33 +18,33 @@ export const RULES = {
 };
 
 export const MODES = {
-  ffa: { name: 'Όλοι εναντίον όλων', min: 2, info: 'Τα περισσότερα kills σε 5 λεπτά.' },
-  duel: { name: 'Μονομαχία', min: 2, info: 'Κινητά κάτω. Στο σήμα σηκώνεις και ρίχνεις. Όποιος βιαστεί, χάνει. Νικά όποιος φτάσει τις 5.' },
-  teams: { name: 'Ομάδες', min: 2, info: 'Κοινό σκορ, χωρίς φίλια πυρά. Αλλάζεις ομάδα πατώντας την.' },
-  zombies: { name: 'Ζόμπι', min: 3, info: 'Ένας ξεκινά μολυσμένος και χτυπά μόνο από κοντά. Όποιον σκοτώνει γίνεται ζόμπι. Οι άνθρωποι νικούν αν αντέξουν.' },
-  wanted: { name: 'Καταζητούμενος', min: 2, info: 'Ένας έχει τριπλή ζωή και τον κυνηγούν όλοι. Όποιος τον σκοτώσει παίρνει 2 πόντους και τη θέση του.' },
+  ffa: { name: L`Όλοι εναντίον όλων`, min: 2, info: L`Τα περισσότερα kills σε 5 λεπτά.` },
+  duel: { name: L`Μονομαχία`, min: 2, info: L`Κινητά κάτω. Στο σήμα σηκώνεις και ρίχνεις. Όποιος βιαστεί, χάνει. Νικά όποιος φτάσει τις 5.` },
+  teams: { name: L`Ομάδες`, min: 2, info: L`Κοινό σκορ, χωρίς φίλια πυρά. Αλλάζεις ομάδα πατώντας την.` },
+  zombies: { name: L`Ζόμπι`, min: 3, info: L`Ένας ξεκινά μολυσμένος και χτυπά μόνο από κοντά. Όποιον σκοτώνει γίνεται ζόμπι. Οι άνθρωποι νικούν αν αντέξουν.` },
+  wanted: { name: L`Καταζητούμενος`, min: 2, info: L`Ένας έχει τριπλή ζωή και τον κυνηγούν όλοι. Όποιος τον σκοτώσει παίρνει 2 πόντους και τη θέση του.` },
 };
 
 export const GUNS = ['pistol', 'rifle', 'shotgun', 'sniper', 'knife'];
 export const WEAPONS = {
-  pistol: { name: 'Πιστόλι', damage: 20, cooldownMs: 280, mag: Infinity, auto: false },
-  rifle: { name: 'Τουφέκι', damage: 12, cooldownMs: 120, mag: 30, reloadMs: 2000, auto: true },
+  pistol: { name: L`Πιστόλι`, damage: 20, cooldownMs: 280, mag: Infinity, auto: false },
+  rifle: { name: L`Τουφέκι`, damage: 12, cooldownMs: 120, mag: 30, reloadMs: 2000, auto: true },
   // Τα σκάγια ανοίγουν: πετυχαίνει πιο εύκολα (spread), αλλά μόνο από κοντά (μέτρα).
-  shotgun: { name: 'Καραμπίνα', damage: 70, minDamage: 10, fullRange: 2, zeroRange: 9, spread: 0.035, cooldownMs: 900, mag: 6, reloadMs: 2600, auto: false },
+  shotgun: { name: L`Καραμπίνα`, damage: 70, minDamage: 10, fullRange: 2, zeroRange: 9, spread: 0.035, cooldownMs: 900, mag: 6, reloadMs: 2600, auto: false },
   sniper: { name: 'Sniper', damage: 80, cooldownMs: 1500, mag: 5, reloadMs: 2200, auto: false, zoom: 3 },
   // Μόνο από δίπλα, αλλά το kill αξίζει παραπάνω (bonus).
-  knife: { name: 'Μαχαίρι', damage: 60, minDamage: 60, fullRange: 2.2, zeroRange: 2.2, spread: 0.05, cooldownMs: 650, mag: Infinity, auto: false, noHead: true, bonus: 2 },
-  claw: { name: 'Νύχια', damage: 50, minDamage: 50, fullRange: 2.6, zeroRange: 2.6, spread: 0.05, cooldownMs: 700, mag: Infinity, auto: false, noHead: true },
+  knife: { name: L`Μαχαίρι`, damage: 60, minDamage: 60, fullRange: 2.2, zeroRange: 2.2, spread: 0.05, cooldownMs: 650, mag: Infinity, auto: false, noHead: true, bonus: 2 },
+  claw: { name: L`Νύχια`, damage: 50, minDamage: 50, fullRange: 2.6, zeroRange: 2.6, spread: 0.05, cooldownMs: 700, mag: Infinity, auto: false, noHead: true },
 };
 
 export const GRENADE = { perLife: 2, fuseMs: 2500, maxDamage: 90, minDamage: 20, fullRange: 2, zeroRange: 12 };
 
 // Σταθμοί QR στους τοίχους.
 export const STATIONS = {
-  health: { name: 'Ζωή', gives: '+50 ζωή' },
-  ammo: { name: 'Σφαίρες', gives: '20 δευτερόλεπτα χωρίς γέμισμα', ms: 20000 },
-  grenade: { name: 'Χειροβομβίδες', gives: 'γεμάτες χειροβομβίδες' },
-  double: { name: 'Διπλό damage', gives: 'διπλό damage για 15 δευτερόλεπτα', ms: 15000 },
+  health: { name: L`Ζωή`, gives: L`+50 ζωή` },
+  ammo: { name: L`Σφαίρες`, gives: L`20 δευτερόλεπτα χωρίς γέμισμα`, ms: 20000 },
+  grenade: { name: L`Χειροβομβίδες`, gives: L`γεμάτες χειροβομβίδες` },
+  double: { name: L`Διπλό damage`, gives: L`διπλό damage για 15 δευτερόλεπτα`, ms: 15000 },
 };
 export const STATION_WAIT = 40000;
 export const DRONE = { heal: 15, perPoint: 3, maxHit: 18 }; // drones μέσα στον αγώνα
@@ -69,7 +70,7 @@ export function allies(mode, a, b) {
   return mode === 'wanted' && a.side === 'hunter' && b.side === 'hunter';
 }
 
-const cleanName = (n) => String(n ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14) || 'Παίκτης';
+const cleanName = (n) => String(n ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14) || L`Παίκτης`;
 const validLook = (l) => Array.isArray(l) && l.length >= 1 && l.length <= 4 && l.every((c) => Array.isArray(c) && c.length === 4 && c.every((x) => typeof x === 'number' && x >= 0 && x <= 1));
 
 export class Game {

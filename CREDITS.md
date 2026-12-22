@@ -31,4 +31,4 @@
 - Γέμισμα και όπλιση: [Gun Reload Sound Effects](https://opengameart.org/content/gun-reload-sound-effects) του BMacZero και [Gun reload sounds](https://opengameart.org/content/gun-reload-sounds) του SpringySpringo
 - Μαχαίρι: [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) του StarNinjas και [Swishes Sound Pack](https://opengameart.org/content/swishes-sound-pack)
 
-Η έκρηξη είναι οι ίδιες εγγραφές βολών, σε αργή ταχύτητα. Τα υπόλοιπα (χτυπήματα, ειδοποιήσεις) είναι δικά μας.
+Η έκρηξη είναι οι ίδιες εγγραφές βολών, σε αργή ταχύτητα. Τα υπόλοιπα (χτυπήματα, σφαίρες στον τοίχο, ειδοποιήσεις) είναι δικά μας.

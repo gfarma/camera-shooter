@@ -1,4 +1,6 @@
 // Εφέ καρφωμένα πάνω στους παίκτες: ολογραφική πανοπλία, σπίθες, ονόματα, διάλυση. Φανταστικά, ποτέ αληθοφανείς πληγές.
+import { L } from './lang.js';
+
 const rand = (a, b) => a + Math.random() * (b - a), mix = (a, b, k) => a + (b - a) * k, TAU = Math.PI * 2;
 const BONES = [[11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28], [11, 23], [12, 24], [11, 12], [23, 24]];
 const COLS = 6, ROWS = 7;
@@ -189,11 +191,11 @@ export class BodyFx {
     const c = this.c, d = k.lead, b = k.box, p = this.#px({ x: b.x + b.w / 2 + d.x, y: b.y + d.y }), g = this.g, head = k.pts && this.#points(k);
     const x = Math.max(60, Math.min(g.w - 60, head ? head[0].x : p.x)), y = Math.max(96, Math.min(g.h * 0.8, (head ? head[0].y - torso(head) * 0.52 : p.y) - 12)), tint = this.#tint(k.id), wide = 84;
     c.save(); c.textAlign = 'center'; c.shadowColor = '#000'; c.shadowBlur = 5; c.font = '800 21px Sofia, "Arial Narrow", sans-serif';
-    c.fillStyle = who.alive ? '#fff' : '#bbb'; c.fillText(`${who.side === 'wanted' ? '★ ' : ''}${who.name}${who.friend ? '' : `, ${k.dist.toFixed(0)} μ.`}`, x, y - 12); c.shadowBlur = 0;
+    c.fillStyle = who.alive ? '#fff' : '#bbb'; c.fillText(`${who.side === 'wanted' ? '★ ' : ''}${who.name}${who.friend ? '' : L`, ${k.dist.toFixed(0)} μ.`}`, x, y - 12); c.shadowBlur = 0;
     if (who.alive) {
       const n = 10, on = Math.ceil((who.hp / who.maxHp) * n);
       for (let i = 0; i < n; i++) { c.fillStyle = i < on ? css(tint, 1) : '#0009'; c.beginPath(); const q = x - wide / 2 + (i * wide) / n; c.moveTo(q + 3, y - 5); c.lineTo(q + wide / n - 1 + 2, y - 5); c.lineTo(q + wide / n - 2, y + 2); c.lineTo(q, y + 2); c.fill(); }
-    } else { c.font = '700 17px Sofia, "Arial Narrow", sans-serif'; c.fillStyle = '#ff9a7a'; c.fillText(who.wait > 0 ? `εκτός, ${who.wait}″` : 'εκτός', x, y + 5); }
+    } else { c.font = '700 17px Sofia, "Arial Narrow", sans-serif'; c.fillStyle = '#ff9a7a'; c.fillText(who.wait > 0 ? L`εκτός, ${who.wait}″` : L`εκτός`, x, y + 5); }
     c.restore();
   }
 
@@ -239,4 +241,4 @@ export class BodyFx {
 
 const at = (q, u, v) => ({ x: mix(mix(q[0].x, q[1].x, u), mix(q[3].x, q[2].x, u), v), y: mix(mix(q[0].y, q[1].y, u), mix(q[3].y, q[2].y, u), v) });
 function around(p) { const xs = p.map((q) => q.x), ys = p.map((q) => q.y), x = Math.min(...xs), y = Math.min(...ys); return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }; }
-function glow(c, x, y, r, color) { if (!(r > 0)) return; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color); g.addColorStop(1, color.replace(/[\d.]+\)$/, '0)')); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+function glow(c, x, y, r, color) { if (!(r > 0)) return; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color); g.addColorStop(1, color.replace(/[^,]+\)$/, '0)')); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }

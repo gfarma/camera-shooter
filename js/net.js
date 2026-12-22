@@ -1,6 +1,6 @@
 // Σύνδεση κινητό με κινητό (WebRTC μέσω PeerJS). Αστέρι: όλοι μιλούν με όποιον έφτιαξε το δωμάτιο.
 /* global Peer */
-const PREFIX = 'camshooter-v4-';
+const PREFIX = 'camshooter-v5-';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const SILENCE_MS = 7000;
 const options = () => ({ debug: 1, ...(globalThis.PEER_OPTIONS ?? {}) });

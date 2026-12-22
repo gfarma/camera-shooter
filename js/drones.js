@@ -213,6 +213,6 @@ export class Drones {
 const dotSign = (v) => (v < 0 ? -1 : 1);
 function glow(c, x, y, r, color) {
   const g = c.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, color); g.addColorStop(1, color.replace(/[\d.]+\)$/, '0)'));
+  g.addColorStop(0, color); g.addColorStop(1, color.replace(/[^,]+\)$/, '0)'));
   c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
 }

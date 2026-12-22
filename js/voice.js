@@ -1,9 +1,12 @@
-// Εκφωνητής με την ελληνική φωνή του κινητού. Αν δεν υπάρχει ελληνική φωνή, μένει σιωπηλός.
+// Εκφωνητής με τη φωνή του κινητού στη γλώσσα του παιχνιδιού. Αν δεν υπάρχει τέτοια φωνή, μένει σιωπηλός.
+import { lang } from './lang.js';
+
 const synth = globalThis.speechSynthesis;
 let voice = null, on = true;
 try { on = localStorage.voice !== 'off'; } catch { /* ιδιωτική περιήγηση */ }
 
-function find() { voice = synth?.getVoices().filter((v) => v.lang.toLowerCase().startsWith('el')).sort((a, b) => /premium|enhanced|natural/i.test(b.name) - /premium|enhanced|natural/i.test(a.name))[0] ?? voice; }
+const rank = (v) => 2 * /premium|enhanced|natural/i.test(v.name) + /samantha|daniel|google/i.test(v.name); // το iPhone έχει και αστείες αγγλικές φωνές
+function find() { voice = synth?.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang)).sort((a, b) => rank(b) - rank(a))[0] ?? voice; }
 find();
 synth?.addEventListener?.('voiceschanged', find);
 

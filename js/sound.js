@@ -1,8 +1,10 @@
 // Ήχοι από αληθινές εγγραφές (βλ. CREDITS.md), έτοιμοι στη μνήμη ώστε να παίζουν τη στιγμή που πατάς.
-const VARIANTS = { pistol: 2, rifle: 2, shotgun: 2, sniper: 2, knife: 2 };
+const VARIANTS = { pistol: 2, rifle: 2, shotgun: 2, sniper: 2, knife: 2, impact: 4, ricochet: 3 };
+// Φτιάχνονται επιτόπου, δεν είναι εγγραφές.
+const MADE = { impact: makeImpact, ricochet: makeRicochet };
 const NAMES = ['rifle-reload', 'shotgun-reload', 'sniper-reload', 'empty', 'swap', 'pin', 'throw', 'boom', 'boom-far', 'hurt', 'hit', 'head', 'kill', 'die', 'spawn', 'beep', 'go', 'shutter', 'zoom', 'heart', 'claw', 'infected', 'took', 'denied', 'draw', 'stab', 'unsheathe',
-  ...Object.entries(VARIANTS).flatMap(([n, k]) => Array.from({ length: k }, (_, i) => n + (i + 1)))];
-const LEVEL = { hit: 0.8, head: 0.9, beep: 0.6, zoom: 0.6, swap: 0.7, 'boom-far': 0.9, spawn: 0.7 };
+  ...Object.entries(VARIANTS).filter(([n]) => !MADE[n]).flatMap(([n, k]) => Array.from({ length: k }, (_, i) => n + (i + 1)))];
+const LEVEL = { hit: 0.8, head: 0.9, beep: 0.6, zoom: 0.6, swap: 0.7, 'boom-far': 0.9, spawn: 0.7, impact: 0.75, ricochet: 0.3 };
 const NATURAL = new Set([...Object.keys(VARIANTS), 'boom', 'boom-far', 'hurt', 'throw', 'empty']); // λίγο διαφορετικός τόνος κάθε φορά
 
 let ctx, out;
@@ -20,6 +22,7 @@ export function unlock() {
     Object.assign(limit.threshold, { value: -7 }); Object.assign(limit.ratio, { value: 9 }); Object.assign(limit.attack, { value: 0.001 }); Object.assign(limit.release, { value: 0.12 });
     gain.gain.value = 1.35; // δυνατά, ο περιοριστής κρατά τις κορυφές
     out = gain; gain.connect(limit); limit.connect(ctx.destination);
+    for (const [name, make] of Object.entries(MADE)) for (let i = 1; i <= VARIANTS[name]; i++) clips.set(name + i, { buffer: make(ctx), from: 0 });
     for (const [name, file] of files) file.then((data) => data && new Promise((ok, no) => ctx.decodeAudioData(data, ok, no))).then((buffer) => buffer && clips.set(name, { buffer, from: start(buffer) })).catch((e) => console.warn('decode', name, e));
   }
   if (ctx.state !== 'running') ctx.resume();
@@ -67,4 +70,30 @@ export function hush(name) {
   p.g.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
   p.src.stop(ctx.currentTime + 0.15);
   playing.delete(name);
+}
+
+function render(ctx, seconds, fill) {
+  const rate = ctx.sampleRate, b = ctx.createBuffer(1, Math.round(rate * seconds), rate), d = b.getChannelData(0);
+  fill(d, rate);
+  let top = 0; for (const x of d) top = Math.max(top, Math.abs(x));
+  for (let i = 0; i < d.length; i++) d[i] *= 0.8 / (top || 1);
+  return b;
+}
+// Σφαίρα σε τοίχο: ξερό σκάσιμο, υπόκωφος χτύπος και κομματάκια σοβά που πέφτουν.
+function makeImpact(ctx) {
+  return render(ctx, 0.75, (d, rate) => {
+    const deep = 95 + Math.random() * 50; let low = 0;
+    for (let i = 0; i < rate * 0.22; i++) { const t = i / rate, n = Math.random() * 2 - 1; low += (n - low) * 0.32; d[i] += n * Math.exp(-t * 260) * 0.9 + low * Math.exp(-t * 42) * 1.1 + Math.sin(6.283 * deep * t) * Math.exp(-t * 30) * 0.5; }
+    for (let k = 0; k < 11; k++) {
+      const at = Math.floor((0.07 + 0.55 * Math.random() ** 1.4) * rate), f = 1500 + Math.random() * 3200, a = 0.05 + Math.random() * 0.13;
+      for (let i = 0; i < rate * 0.02 && at + i < d.length; i++) { const t = i / rate; d[at + i] += a * Math.exp(-t * 330) * (Math.sin(6.283 * f * t) + (Math.random() - 0.5)); }
+    }
+  });
+}
+// Εξοστρακισμός: τόνος που πέφτει καθώς η σφαίρα απομακρύνεται.
+function makeRicochet(ctx) {
+  return render(ctx, 0.7, (d, rate) => {
+    const from = 2600 + Math.random() * 1400; let a = 0;
+    for (let i = 0; i < d.length; i++) { const t = i / rate; a += (6.283 * from * (0.32 + 0.68 * Math.exp(-t * 3.2)) * (1 + 0.012 * Math.sin(t * 230))) / rate; d[i] = (Math.sin(a) + 0.35 * Math.sin(a * 2.01) + 0.25 * (Math.random() - 0.5)) * Math.min(1, t * 250) * Math.exp(-t * 6.5); }
+  });
 }

@@ -18,7 +18,7 @@ export class Arsenal {
   #T; #gl; #scene; #cam; #rig; #guns = {}; #held = {}; #now = null; #seq = []; #at = 0; #raf = 0; #last = 0; #sway = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0 };
   #flying = null; #lamp; #sky; #env = null; #pmrem; #lightAt = 0; #probe; #ratio; #slow = 0; #next = null; #v; #rim; #spark; #flash = 0;
 
-  constructor({ canvas, stage, video, pose }) { Object.assign(this, { canvas, stage, video, pose, ready: false, hidden: false }); }
+  constructor({ canvas, stage, video, pose }) { Object.assign(this, { canvas, stage, video, pose, ready: false, hidden: false, light: 0.5 }); } // light: πόσο φωτεινός είναι ο χώρος, 0 έως 1
 
   async load() {
     const T = (this.#T = await import('../vendor/three.min.mjs'));
@@ -140,6 +140,7 @@ export class Arsenal {
     const d = x.getImageData(0, 0, 64, 32).data, top = [0, 0, 0], all = [0, 0, 0];
     for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) { all[c] += d[i + c]; if (i < d.length / 3) top[c] += d[i + c]; }
     const n = d.length / 4, mean = (all[0] + all[1] + all[2]) / 3 / n / 255, peak = Math.max(...top, 1);
+    this.light = mean;
     this.#lamp.color.setRGB(...top.map((c) => 0.55 + (0.45 * c) / peak));
     this.#lamp.intensity = 1.7 + 3.4 * mean; this.#rim.intensity = 0.9 + 2.4 * mean; this.#sky.intensity = 0.22 + 0.55 * mean;
     const tex = new T.CanvasTexture(this.#probe); tex.mapping = T.EquirectangularReflectionMapping; tex.colorSpace = T.SRGBColorSpace;
