@@ -3,3 +3,4 @@ vendor/** -text
 *.webp binary
 *.task binary
 *.wasm binary
+*.mp3 binary

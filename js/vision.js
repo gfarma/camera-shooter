@@ -12,6 +12,40 @@ export async function openCamera(video) {
   await video.play();
 }
 
+// Στο iPhone η κάμερα μπορεί να μείνει μαύρη μετά από κλήση, screenshot ή αλλαγή εφαρμογής.
+// Πρώτα ξαναπατά play, και αν δεν φτάνει την ανοίγει από την αρχή.
+let reviving = 0;
+export async function reviveCamera(video) {
+  if (document.visibilityState !== 'visible' || performance.now() - reviving < 4000) return;
+  reviving = performance.now();
+  const before = video.currentTime, track = video.srcObject?.getVideoTracks()[0];
+  try { await video.play(); } catch { /* θα την ανοίξουμε ξανά */ }
+  await new Promise((r) => setTimeout(r, 700));
+  if (track?.readyState === 'live' && !track.muted && video.currentTime !== before && !isBlack(video)) return;
+  video.srcObject?.getTracks().forEach((t) => t.stop());
+  try { await openCamera(video); } catch (e) { console.warn('camera reopen', e); }
+}
+
+const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+function isBlack(video) {
+  probe.canvas.width = probe.canvas.height = 16;
+  probe.drawImage(video, 0, 0, 16, 16);
+  return !probe.getImageData(0, 0, 16, 16).data.some((x, i) => i % 4 !== 3 && x > 6);
+}
+
+export function keepCamera(video) {
+  let time = -1, stuck = 0;
+  const back = () => { if (document.visibilityState === 'visible') setTimeout(() => { if (video.paused || video.srcObject?.getVideoTracks()[0]?.readyState !== 'live' || isBlack(video)) reviveCamera(video); }, 400); };
+  document.addEventListener('visibilitychange', back);
+  addEventListener('pageshow', back);
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') { stuck = 0; return; }
+    stuck = video.currentTime === time || isBlack(video) ? stuck + 1 : 0;
+    time = video.currentTime;
+    if (stuck >= 3) { stuck = -8; reviveCamera(video); } // 3 δευτερόλεπτα χωρίς εικόνα. Μετά αφήνει χρόνο, μήπως απλά είναι στην τσέπη.
+  }, 1000);
+}
+
 // Οι πρώτες εικόνες αργούν σε αδύναμα κινητά, οπότε εκεί περιμένει περισσότερο.
 const stuckAfter = (frames) => (frames < 5 ? 25000 : 6000);
 

@@ -1,4 +1,6 @@
-# Μοντέλα όπλων
+# Μοντέλα και ήχοι
+
+## Όπλα
 
 Οι εικόνες στον φάκελο `img/` βγήκαν με το `tools/render_weapons.py` σε Blender από τα παρακάτω μοντέλα. Αλλαγές: νέος φωτισμός, κλίμακα και γωνία λήψης. Από την M67 χρησιμοποιείται η μία από τις δύο χειροβομβίδες του αρχείου.
 
@@ -11,3 +13,12 @@
 | Χειροβομβίδα | [M67 Fragmentation Grenade](https://sketchfab.com/3d-models/m67-fragmentation-grenade-26eda181849f4d188f69105302fd7b65) | FJH | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 Φωτισμός: [Kloofendal 43d Clear (Pure Sky)](https://polyhaven.com/a/kloofendal_43d_clear_puresky) από το Poly Haven, CC0.
+
+## Ήχοι
+
+Οι ήχοι στον φάκελο `snd/` βγήκαν με το `tools/make_sounds.py` από εγγραφές CC0:
+
+- Βολές: [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) (AR-15, Walther PPQ, Bersa, Benelli Nova, Mossberg, Tikka)
+- Γέμισμα και όπλιση: [Gun Reload Sound Effects](https://opengameart.org/content/gun-reload-sound-effects) του BMacZero και [Gun reload sounds](https://opengameart.org/content/gun-reload-sounds) του SpringySpringo
+
+Η έκρηξη είναι οι ίδιες εγγραφές βολών, σε αργή ταχύτητα. Τα υπόλοιπα (χτυπήματα, ειδοποιήσεις) είναι δικά μας.

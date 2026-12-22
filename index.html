@@ -29,7 +29,8 @@
         <path d="M0-34V-13M0 13V34M-34 0H-13M13 0H34"/><circle r="1.8"/><circle id="ring" r="27"/>
         <path id="mark" d="M-24-24-11-11M24-24 11-11M-24 24-11 11M24 24 11 11"/>
       </svg>
-      <div id="gun"><i id="flash"></i><img id="gunimg" src="img/pistol.webp" alt=""></div>
+      <div id="gun"><div id="gunbody"><img id="gunimg" src="img/pistol.webp" alt=""><img id="gunback" alt=""></div></div>
+      <canvas id="fx"></canvas>
       <img id="nade" src="img/grenade.webp" alt="">
       <p id="warn">Χειροβομβίδα! Κρύψου!</p>
       <div id="hurt"></div><div id="blast"></div>
@@ -37,12 +38,14 @@
     </div>
     <div id="scan">
       <button id="scanBack" class="ghost">Πίσω</button>
+      <canvas id="snap" hidden></canvas>
       <div id="frame"></div>
       <div class="sheet">
         <h2 id="scanTitle"></h2>
         <p id="scanInfo"></p>
-        <div class="bar"><i id="scanBar"></i></div>
-        <button id="scanSave" hidden>Αποθήκευση έτσι κι αλλιώς</button>
+        <div id="found" hidden><i class="shirt on"></i><b></b></div>
+        <button id="scanShot" aria-label="Βγάλε φωτογραφία"><i></i></button>
+        <div id="scanKeep" hidden><button id="scanRetry">Ξανά</button><button id="scanSave" class="main">Αποθήκευση</button></div>
       </div>
     </div>
   </div>

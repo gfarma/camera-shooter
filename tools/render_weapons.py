@@ -16,6 +16,41 @@ if which == "grenade":  # το αρχείο έχει δύο, κρατάμε αυ
     meshes = [o for o in sc.objects if o.type == "MESH"]
 bpy.context.view_layer.update()
 
+# Τα κομμάτια που κινούνται σε κάθε βολή: κλείστρο πιστολιού και τρόμπα καραμπίνας.
+# Βρίσκονται από τη θέση τους στο όπλο (0 έως 1), γιατί στο αρχείο είναι ενωμένα με το υπόλοιπο.
+if which in ("pistol", "shotgun"):
+    for o in list(meshes):
+        bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
+        bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.mesh.separate(type="LOOSE"); bpy.ops.object.mode_set(mode="OBJECT")
+    meshes = [o for o in sc.objects if o.type == "MESH"]
+box = [o.matrix_world @ Vector(c) for o in meshes for c in o.bound_box]
+low, high = Vector(map(min, *box)), Vector(map(max, *box))
+# Κομμάτια που ακουμπούν (ίδιες κορυφές στις ραφές) είναι το ίδιο εξάρτημα.
+group = {o: o for o in meshes}
+def root_of(o):
+    while group[o] is not o: o = group[o]
+    return o
+if which in ("pistol", "shotgun"):
+    seen, grain = {}, (high - low).length * 2e-5
+    for o in meshes:
+        for v in o.data.vertices:
+            k = tuple(round(c / grain) for c in o.matrix_world @ v.co)
+            if k in seen: group[root_of(o)] = root_of(seen[k])
+            else: seen[k] = o
+members = {}
+for o in meshes: members.setdefault(root_of(o), []).append(o)
+def place(o):
+    q = [p.matrix_world @ Vector(c) for p in members[root_of(o)] for c in p.bound_box]
+    return [((min(p[i] for p in q) - low[i]) / (high[i] - low[i]), (max(p[i] for p in q) - low[i]) / (high[i] - low[i])) for i in range(3)]
+def moves(o):
+    x, y, z = place(o)
+    if which == "pistol": return z[0] > .70 and not (x[0] < .02 and z[1] < .97) and not (x[0] > .8 and z[0] < .8)
+    if which == "shotgun": return o.name.startswith("action_low") and x[0] > .5
+    return False
+moving = [o for o in meshes if moves(o)]
+print("MOVING", which, len(moving), sum(len(o.data.polygons) for o in moving))
+
 # Κέντρο στο μηδέν, κάννη στο +y, πραγματικό μέγεθος σε μέτρα.
 turn, length, axis = {"rifle": (180, .762, 1), "pistol": (-90, .217, 0), "shotgun": (90, 1.02, 0), "sniper": (180, 1.2, 1), "grenade": (0, .092, 2)}[which]
 pts = [o.matrix_world @ Vector(c) for o in meshes for c in o.bound_box]
@@ -41,6 +76,13 @@ def light(loc, power, size, col, target):
     o = bpy.data.objects.new("l", l); sc.collection.objects.link(o); o.location = loc
     o.rotation_euler = (Vector(target) - o.location).to_track_quat("-Z", "Y").to_euler(); lamps.append(o)
 
+def pts_now():
+    bpy.context.view_layer.update()
+    return [o.matrix_world @ Vector(c) for o in meshes for c in o.bound_box]
+
+def verts_now():
+    return [o.matrix_world @ v.co for o in meshes for v in o.data.vertices]
+
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
 cam.data.clip_start = .01
 sc.render.engine = "BLENDER_EEVEE"; sc.eevee.taa_render_samples = samples; sc.eevee.use_raytracing = True; sc.render.film_transparent = True
@@ -60,12 +102,26 @@ if which == "grenade":
     light((-.25, -.3, .35), 2.2, .15, (1, .95, .88), (0, 0, 0)); light((.3, .15, .2), 2.5, .1, (.8, .9, 1), (0, 0, 0))
     root.rotation_euler = (0, 0, math.radians(-78)); look((0, -.36, .07), (0, 0, 0), 18); shot("grenade", 420, 420)
 else:
-    # Πρώτο πρόσωπο: κάτω δεξιά, στραμμένο προς το κέντρο της οθόνης.
-    pos, yaw, pitch = {"pistol": ((.082, .37, -.105), 9, 6), "rifle": ((.115, .33, -.135), 9, 7),
-                       "shotgun": ((.115, .47, -.175), 10, 7), "sniper": ((.125, .58, -.165), 10, 7)}[which]
-    root.location = pos; root.rotation_euler = (math.radians(pitch), math.radians(-3), math.radians(yaw))
+    # Πρώτο πρόσωπο. Η κάννη είναι παράλληλη με το βλέμμα, άρα η προοπτική της οδηγεί ακριβώς στο κέντρο της οθόνης,
+    # όπου είναι το στόχαστρο. Βγαίνει μόνο το κάτω δεξί τέταρτο: η πάνω αριστερή γωνία της εικόνας είναι το στόχαστρο.
+    front = max(v.y for v in pts_now()); tip = [v for v in verts_now() if v.y > front - length * .012]
+    bore = Vector((sum(v.x for v in tip) / len(tip), front, (min(v.z for v in tip) + max(v.z for v in tip)) / 2))
+    right, down, muzzle = {"pistol": (.058, .078, .52), "rifle": (.066, .096, .86), "shotgun": (.064, .090, 1.0), "sniper": (.070, .104, 1.16)}[which]
+    root.location = (right - bore.x, muzzle - bore.y, -down - bore.z)
+    pos = (right, .45, -down)
     light((-.45, .1, .55), 7, .25, (1, .95, .87), pos); light((.6, .7, .35), 9, .25, (.78, .88, 1), pos)
-    look((0, 0, 0), (0, 1, 0), 46); shot(which, 1300, 1300)
+    look((0, 0, 0), (0, 1, 0), 2 * math.degrees(math.atan(.62 / 1.457)))
+    sc.render.use_border = sc.render.use_crop_to_border = True
+    sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = .5, 1, 0, .5
+    shot(which, 1800, 1800)
+    back = {"pistol": .036, "shotgun": .085}.get(which)
+    if back:
+        for o in moving: o.matrix_world = Matrix.Translation((0, -back, 0)) @ o.matrix_world
+        shot(which + "-back", 1800, 1800)
+        for o in moving: o.matrix_world = Matrix.Translation((0, back, 0)) @ o.matrix_world
+    sc.render.use_border = False
+    k = 1.457 / .62 * 100 / muzzle
+    print(f"MUZZLE {which} left {right * k:.1f}% top {down * k:.1f}%")
     for l in lamps: bpy.data.objects.remove(l)
     lamps.clear()
     # Πλάγια για το κουμπί, κάννη αριστερά.
