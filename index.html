@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Camera Shooter</title>
+<meta name="description" content="Laser tag με την κάμερα του κινητού, για 2 έως 4 παίκτες στον ίδιο χώρο.">
+<meta name="theme-color" content="#14170f">
+<link rel="icon" href="img/grenade.webp">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="home">
+
+<div id="play">
+  <div id="stage">
+    <video id="cam" playsinline muted></video>
+    <div id="hud">
+      <div id="top">
+        <output id="clock">5:00</output>
+        <ol id="ranks"></ol>
+      </div>
+      <ul id="feed" aria-live="polite"></ul>
+      <p id="target"></p>
+      <svg id="cross" viewBox="-50 -50 100 100" aria-hidden="true">
+        <path d="M0-34V-13M0 13V34M-34 0H-13M13 0H34"/><circle r="1.8"/>
+        <path id="mark" d="M-24-24-11-11M24-24 11-11M-24 24-11 11M24 24 11 11"/>
+      </svg>
+      <div id="gun"><i id="flash"></i><img id="gunimg" src="img/pistol.webp" alt=""></div>
+      <img id="nade" src="img/grenade.webp" alt="">
+      <p id="warn">Χειροβομβίδα! Κρύψου!</p>
+      <div id="hurt"></div><div id="blast"></div>
+      <div id="cover"><p id="cover1"></p><b id="cover2"></b><p id="cover3"></p></div>
+    </div>
+    <div id="scan">
+      <button id="scanBack" class="ghost">Πίσω</button>
+      <div id="frame"></div>
+      <div class="sheet">
+        <h2 id="scanTitle"></h2>
+        <p id="scanInfo"></p>
+        <button id="scanSave" class="main" disabled>Αποθήκευση χρώματος</button>
+      </div>
+    </div>
+  </div>
+  <div id="deck">
+    <div id="life"><b id="hp">100</b><span><i id="hpbar"></i></span></div>
+    <button id="swap" aria-label="Αλλαγή όπλου"><img src="img/rifle.webp" alt=""><small id="swapName">Τουφέκι</small></button>
+    <button id="throw" aria-label="Χειροβομβίδα"><img src="img/grenade.webp" alt=""><small id="nades">2</small></button>
+    <button id="reload"><b id="ammo">∞</b><small id="ammoText">σφαίρες</small></button>
+    <button id="fire">Πυρ</button>
+  </div>
+</div>
+
+<main id="home" class="page">
+  <header><img src="img/rifle.webp" alt=""><h1>Camera<br>Shooter</h1></header>
+  <p class="lead">Laser tag με την κάμερα του κινητού. 2 έως 4 παίκτες, στον ίδιο χώρο.</p>
+  <label for="name">Το όνομά σου</label>
+  <input id="name" maxlength="14" autocomplete="off" enterkeyhint="done">
+  <div class="choices">
+    <button id="create" class="main">Νέο δωμάτιο</button>
+    <form id="joinForm">
+      <input id="code" maxlength="5" placeholder="Κωδικός" aria-label="Κωδικός δωματίου" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button id="join">Μπες</button>
+    </form>
+  </div>
+  <p id="homeError" class="error" role="alert"></p>
+  <ul class="notes">
+    <li>Φορέστε έντονες μπλούζες σε διαφορετικά χρώματα: κόκκινο, μπλε, κίτρινο, πράσινο.</li>
+    <li>Παίξτε σε ασφαλή χώρο, μακριά από δρόμους και σκάλες. Κοιτάτε και γύρω σας, όχι μόνο την οθόνη.</li>
+    <li>Η εικόνα της κάμερας δεν φεύγει από το κινητό σου.</li>
+  </ul>
+</main>
+
+<main id="lobby" class="page">
+  <section id="invite">
+    <div id="qr"></div>
+    <div><p>Κωδικός δωματίου</p><b id="roomCode"></b><button id="share" class="ghost">Στείλε το link</button></div>
+  </section>
+  <h2>Παίκτες</h2>
+  <ul id="players"></ul>
+  <p id="lobbyHint"></p>
+  <button id="start" class="main">Ξεκίνα</button>
+</main>
+
+<main id="end" class="page">
+  <h1 id="winner"></h1>
+  <table><thead><tr><th>Παίκτης</th><th>Kills</th><th>Θάνατοι</th></tr></thead><tbody id="results"></tbody></table>
+  <button id="again" class="main">Ξανά</button>
+  <p id="endHint"></p>
+</main>
+
+<div id="toast" role="status"></div>
+
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

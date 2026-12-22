@@ -1,0 +1,481 @@
+import { Game, WEAPONS, GRENADE, RULES } from './logic.js';
+import { Host, Client, cleanCode } from './net.js';
+import { Vision, openCamera } from './vision.js';
+import { dominantHue, hueGap, hueName } from './vision-math.js';
+import { unlock, play } from './sound.js';
+
+const $ = (id) => document.getElementById(id);
+const show = (screen) => { document.body.dataset.screen = screen; };
+const shirt = (hue) => `hsl(${Math.round(hue)} 82% ${hue > 40 && hue < 75 ? 52 : 46}%)`;
+const me = sessionStorage.pid ||= Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => n.toString(16).padStart(2, '0')).join('');
+
+let game = null, host = null, client = null;   // game και host υπάρχουν μόνο σε όποιον έφτιαξε το δωμάτιο
+let code = '', state = null, stateAt = 0, visionState = 0, busy = false;
+const myHues = new Map();                       // χρώματα όπως τα βλέπει η δική μου κάμερα
+const vision = new Vision($('cam'));
+
+const player = (id) => state?.players.find((p) => p.id === id);
+const self = () => player(me);
+const nameOf = (id) => (id === me ? 'εσύ' : player(id)?.name ?? '?');
+const hueOf = (p) => { const h = myHues.get(p.id); return h !== undefined && p.hue !== null && hueGap(h, p.hue) < 40 ? h : p.hue; };
+vision.roster = () => (state?.players ?? []).map((p) => ({ id: p.id, hue: hueOf(p) }));
+
+let toastTimer;
+function toast(text, ms = 3000) {
+  $('toast').textContent = text;
+  clearTimeout(toastTimer);
+  if (ms) toastTimer = setTimeout(() => { $('toast').textContent = ''; }, ms);
+}
+
+// ---------- Είσοδος ----------
+const fromLink = cleanCode(location.hash);
+if (fromLink) { $('code').value = fromLink; document.body.classList.add('invited'); }
+try { $('name').value = localStorage.name ?? ''; } catch { /* ιδιωτική περιήγηση */ }
+
+function explain(e) {
+  const type = e?.type ?? e?.name;
+  return {
+    NoCameraApi: 'Εδώ δεν ανοίγει η κάμερα. Άνοιξε το link στο Safari ή στο Chrome, όχι μέσα από Messenger, Viber ή Instagram.',
+    NotAllowedError: 'Χρειάζεται άδεια για την κάμερα. Δώσε την από τις ρυθμίσεις του browser για αυτή τη σελίδα και δοκίμασε ξανά.',
+    NotFoundError: 'Δεν βρέθηκε κάμερα σε αυτή τη συσκευή.',
+    NotReadableError: 'Κάποια άλλη εφαρμογή χρησιμοποιεί την κάμερα. Κλείσε την και δοκίμασε ξανά.',
+    'peer-unavailable': 'Δεν υπάρχει δωμάτιο με αυτόν τον κωδικό. Έλεγξε τον και δοκίμασε ξανά.',
+    full: 'Το δωμάτιο έχει ήδη 4 παίκτες.',
+    started: 'Το παιχνίδι έχει ξεκινήσει. Μπες μόλις τελειώσει ο γύρος.',
+    unreachable: 'Το δωμάτιο βρέθηκε, αλλά τα δύο κινητά δεν μπορούν να συνδεθούν. Μπείτε στο ίδιο Wi-Fi ή hotspot και δοκίμασε ξανά.',
+  }[type] ?? 'Δεν έγινε σύνδεση. Έλεγξε το internet και δοκίμασε ξανά.';
+}
+
+async function enter(connect, button) {
+  if (busy) return;
+  const name = $('name').value.trim();
+  if (!name) { $('homeError').textContent = 'Γράψε πρώτα το όνομά σου.'; $('name').focus(); return; }
+  try { localStorage.name = name; } catch { /* ιδιωτική περιήγηση */ }
+  busy = true;
+  state = null;
+  unlock();
+  $('homeError').textContent = '';
+  const label = button.textContent;
+  button.textContent = 'Σύνδεση…';
+  try {
+    if (!$('cam').srcObject) await openCamera($('cam'));
+    await connect(name);
+    loadVision();
+  } catch (e) {
+    console.warn('enter', e);
+    host?.peer?.destroy(); client?.peer?.destroy();
+    host = client = game = null;
+    $('homeError').textContent = explain(e);
+    show('home');
+  }
+  button.textContent = label;
+  busy = false;
+}
+
+async function createRoom(name) {
+  game = new Game((ev) => { host.broadcast({ t: 'ev', ev }); onEvent(ev); });
+  host = new Host({
+    onJoin: (pid, n) => { const r = game.join(pid, n); if (r.ok) setTimeout(sync, 0); return r; },
+    onLeave: (pid) => { game.leave(pid); sync(); },
+    onMessage: handle,
+  });
+  code = await host.open();
+  game.join(me, name);
+  document.body.classList.add('host');
+  setInterval(() => {
+    const before = game.phase;
+    game.tick(Date.now());
+    if (game.phase !== before || Date.now() - stateAt > 500) sync();
+  }, 100);
+  openLobby();
+  sync();
+}
+
+async function joinRoom(name) {
+  code = cleanCode($('code').value);
+  if (code.length !== 5) throw { type: 'peer-unavailable' };
+  client = new Client({
+    code, pid: me, name,
+    onMessage: (m) => { if (m.t === 'state') onState(m.s); else if (m.t === 'ev') onEvent(m.ev); },
+    onStatus: (s, reason) => {
+      if (s === 'lost') toast('Χάθηκε η σύνδεση. Προσπαθώ ξανά…', 0);
+      else if (s === 'refused') { toast(''); $('homeError').textContent = explain({ type: reason }); show('home'); }
+      else { toast(''); if (visionState === 1) send({ t: 'ready' }); }
+    },
+  });
+  await client.open();
+  if (!state || state.phase === 'lobby') openLobby(); // αλλιώς γυρίζει κατευθείαν στον αγώνα
+}
+
+$('create').onclick = () => enter(createRoom, $('create'));
+$('joinForm').onsubmit = (e) => { e.preventDefault(); enter(joinRoom, $('join')); };
+
+async function loadVision() {
+  if (visionState === 1) { send({ t: 'ready' }); return; }
+  try {
+    await vision.load((p) => { visionState = Math.min(0.99, p); renderLobby(); });
+    visionState = 1;
+    send({ t: 'ready' });
+    vision.start();
+    renderLobby();
+  } catch (e) {
+    console.error('vision load', e);
+    visionState = -1;
+    renderLobby();
+  }
+}
+
+// ---------- Μηνύματα ----------
+function send(m) { if (game) handle(me, m); else client?.send(m); }
+
+function handle(pid, m) { // τρέχει μόνο στο κινητό που έφτιαξε το δωμάτιο
+  const now = Date.now();
+  if (m.t === 'ready') game.setReady(pid);
+  else if (m.t === 'hue') game.setHue(m.id, m.hue);
+  else if (m.t === 'shot') game.shot(pid, m.to, m.w, m.zone, now);
+  else if (m.t === 'throw') game.throwGrenade(pid, now);
+  else if (m.t === 'boom') game.explode(pid, m.hits, now);
+  else return;
+  sync();
+}
+
+function sync() {
+  if (!game) return;
+  const s = game.snapshot(Date.now());
+  host.broadcast({ t: 'state', s });
+  onState(s);
+}
+
+function onState(s) {
+  const prev = state?.phase;
+  state = s;
+  stateAt = Date.now();
+  if (s.phase !== prev) {
+    if (s.phase === 'countdown' || (s.phase === 'playing' && prev !== 'countdown')) beginMatch();
+    else if (s.phase === 'ended') showResults();
+    else if (s.phase === 'lobby' && prev) openLobby();
+  }
+  if (s.phase === 'lobby') renderLobby(); else if (s.phase !== 'ended') renderHud();
+}
+
+// ---------- Δωμάτιο ----------
+function openLobby() {
+  const url = `${location.origin}${location.pathname}#${code}`;
+  $('roomCode').textContent = code;
+  const q = qrcode(0, 'M');
+  q.addData(url); q.make();
+  $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  $('share').onclick = async () => {
+    try {
+      if (navigator.share) await navigator.share({ title: 'Camera Shooter', text: `Έλα να παίξουμε. Κωδικός: ${code}`, url });
+      else { await navigator.clipboard.writeText(url); toast('Το link αντιγράφηκε'); }
+    } catch { /* ο χρήστης έκλεισε το παράθυρο */ }
+  };
+  show('lobby');
+  renderLobby();
+}
+
+function renderLobby() {
+  if (!state || document.body.dataset.screen !== 'lobby') return;
+  $('players').replaceChildren(...state.players.map((p) => {
+    const li = document.createElement('li'), box = document.createElement('i'), text = document.createElement('div');
+    const b = document.createElement('b'), small = document.createElement('small');
+    box.className = 'shirt';
+    if (p.hue !== null) { box.classList.add('on'); box.style.background = shirt(p.hue); }
+    b.textContent = p.id === me ? `${p.name} (εσύ)` : p.name;
+    small.textContent = !p.ready
+      ? (p.id === me ? (visionState < 0 ? 'Η αναγνώριση δεν φόρτωσε' : `Φορτώνει ${Math.round(visionState * 100)}%`) : 'Φορτώνει…')
+      : p.hue === null ? 'Θέλει σκανάρισμα' : `Έτοιμος, ${hueName(p.hue)}`;
+    text.append(b, small);
+    li.append(box, text);
+    if (p.id !== me) {
+      const btn = document.createElement('button');
+      btn.textContent = p.hue === null ? 'Σκάναρε' : 'Ξανά';
+      btn.disabled = visionState !== 1;
+      btn.onclick = () => openScan(p.id);
+      li.append(btn);
+    }
+    return li;
+  }));
+  $('start').disabled = !state.canStart;
+  $('lobbyHint').textContent =
+    visionState < 0 ? 'Η αναγνώριση δεν φόρτωσε. Κάνε ανανέωση στη σελίδα και ξαναμπές.'
+    : state.players.length < 2 ? 'Χρειάζεται τουλάχιστον ένας ακόμα παίκτης.'
+    : state.players.some((p) => p.hue === null) ? 'Σκανάρετε ο ένας τη μπλούζα του άλλου.'
+    : !state.canStart ? 'Περιμένουμε να φορτώσουν όλοι.'
+    : game ? 'Όλοι έτοιμοι.' : 'Όλοι έτοιμοι. Ξεκινά όποιος έφτιαξε το δωμάτιο.';
+}
+
+$('start').onclick = () => { if (game.start(Date.now())) sync(); };
+$('again').onclick = () => { if (game.backToLobby()) sync(); };
+
+// ---------- Σκανάρισμα μπλούζας ----------
+let scanning = null, samples = [], found = null;
+vision.wanted = () => scanning !== null || state?.phase === 'playing';
+
+function openScan(id) {
+  scanning = id; samples = []; found = null;
+  $('scanTitle').textContent = `Μπλούζα: ${player(id)?.name ?? ''}`;
+  scanSay('Βάλε τον παίκτη στο πλαίσιο, από 1 έως 3 μέτρα.');
+  show('scan');
+}
+
+function scanSay(text, hue = null) {
+  $('scanInfo').textContent = text;
+  $('frame').style.borderColor = hue === null ? '#fff' : shirt(hue);
+  $('scanSave').disabled = found === null;
+}
+
+function scanPass(pass) {
+  if (!pass.wide) return;
+  const v = $('cam'), center = { x: v.videoWidth / 2, y: v.videoHeight / 2 };
+  const t = pass.targets.map((x) => ({ x, d: Math.hypot((x.body.quad[0].x + x.body.quad[2].x) / 2 - center.x, (x.body.quad[0].y + x.body.quad[2].y) / 2 - center.y) }))
+    .sort((a, b) => a.d - b.d)[0]?.x;
+  found = null;
+  if (!t) { samples = []; return scanSay('Δεν βλέπω άνθρωπο. Βάλε τον παίκτη στο πλαίσιο, από 1 έως 3 μέτρα.'); }
+  const c = dominantHue(t.colors);
+  if (!c || c.share < 0.4) { samples = []; return scanSay('Το χρώμα δεν ξεχωρίζει. Θέλει πιο έντονη μονόχρωμη μπλούζα ή περισσότερο φως.'); }
+  samples.push(c.hue);
+  if (samples.length > 6) samples.shift();
+  if (samples.length < 4 || samples.some((h) => hueGap(h, c.hue) > 14)) return scanSay('Κράτα σταθερά…', c.hue);
+  const clash = state.players.find((p) => p.id !== scanning && p.hue !== null && hueGap(p.hue, c.hue) < 35);
+  if (clash) return scanSay(`Μοιάζει πολύ με τη μπλούζα: ${clash.name}. Χρειάζεται άλλο χρώμα.`, c.hue);
+  found = c.hue;
+  scanSay(`Βρέθηκε ${hueName(c.hue)}, στα ${t.body.dist.toFixed(1)} μέτρα.`, c.hue);
+}
+
+const closeScan = () => { scanning = null; show('lobby'); renderLobby(); };
+$('scanBack').onclick = closeScan;
+$('scanSave').onclick = () => {
+  if (found === null) return;
+  myHues.set(scanning, found);
+  send({ t: 'hue', id: scanning, hue: found });
+  closeScan();
+};
+
+// ---------- Αγώνας ----------
+let weapon = 'pistol', ammo = WEAPONS.rifle.mag, reloading = 0, nextShot = 0, held = null;
+let pending = [], blast = null, wakeLock = null, lastBeep = null;
+
+async function stayAwake() {
+  try { if (document.visibilityState === 'visible') wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* δεν υποστηρίζεται */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (wakeLock) stayAwake(); if (state) unlock(); } });
+addEventListener('beforeunload', (e) => { if (state && state.phase !== 'ended' && (host?.conns.size || client)) e.preventDefault(); });
+
+function beginMatch() {
+  scanning = null; pending = []; blast = null; lastBeep = null;
+  $('feed').replaceChildren(); $('warn').classList.remove('on');
+  resetArms();
+  show('game');
+  stayAwake();
+}
+
+function resetArms() {
+  clearTimeout(reloading); reloading = 0; ammo = WEAPONS.rifle.mag;
+  release(); setWeapon('pistol');
+}
+
+function setWeapon(w) {
+  weapon = w;
+  const other = w === 'pistol' ? 'rifle' : 'pistol';
+  $('gunimg').src = `img/${w}.webp`;
+  $('gun').className = w;
+  $('swap').firstElementChild.src = `img/${other}.webp`;
+  $('swapName').textContent = WEAPONS[other].name;
+  renderAmmo();
+}
+
+function renderAmmo() {
+  $('ammo').textContent = weapon === 'pistol' ? '∞' : ammo;
+  $('ammoText').textContent = weapon === 'pistol' ? 'σφαίρες' : reloading ? 'γεμίζει…' : 'γέμισμα';
+}
+
+const canAct = () => state?.phase === 'playing' && self()?.alive;
+
+function reload() {
+  if (weapon !== 'rifle' || reloading || ammo === WEAPONS.rifle.mag || !canAct()) return;
+  play('reload');
+  $('gun').animate([{ transform: 'none' }, { transform: 'translateY(34%) rotate(9deg)', offset: 0.2 }, { transform: 'translateY(34%) rotate(9deg)', offset: 0.8 }, { transform: 'none' }], WEAPONS.rifle.reloadMs);
+  reloading = setTimeout(() => { reloading = 0; ammo = WEAPONS.rifle.mag; renderAmmo(); }, WEAPONS.rifle.reloadMs);
+  renderAmmo();
+}
+
+function shoot() {
+  const w = WEAPONS[weapon], now = performance.now();
+  if (!canAct() || now < nextShot - 8) return;
+  if (visionState !== 1) { toast('Φορτώνει η αναγνώριση…', 1200); return; }
+  if (weapon === 'rifle') {
+    if (reloading) return;
+    if (ammo <= 0) { play('empty'); reload(); return; }
+    ammo--; renderAmmo();
+  }
+  nextShot = now + w.cooldownMs;
+  play(weapon);
+  const kick = weapon === 'pistol' ? 9 : 4;
+  $('gun').animate([{ transform: 'none' }, { transform: `translate(${kick}%, ${kick * 0.7}%) rotate(${kick * 0.6}deg)`, offset: 0.2 }, { transform: 'none' }], { duration: Math.min(w.cooldownMs, 200), easing: 'ease-out' });
+  $('flash').animate([{ opacity: 1, transform: `rotate(${Math.random() * 90}deg) scale(${0.8 + Math.random() * 0.5})` }, { opacity: 0 }], 80);
+  $('cam').animate([{ transform: 'none' }, { transform: `translateY(${kick * 0.6}px) scale(1.02)` }, { transform: 'none' }], 90);
+  pending.push({ w: weapon, t: now, passes: 0 });
+  if (weapon === 'rifle' && ammo === 0) reload();
+}
+
+function press(e) {
+  e.preventDefault();
+  unlock();
+  shoot();
+  release();
+  if (WEAPONS[weapon].auto) held = setInterval(shoot, 20);
+}
+function release() { clearInterval(held); held = null; }
+
+$('fire').addEventListener('pointerdown', press);
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, release);
+addEventListener('blur', release);
+addEventListener('contextmenu', (e) => e.preventDefault());
+$('swap').addEventListener('pointerdown', () => { if (canAct() && !reloading) { release(); play('empty'); setWeapon(weapon === 'pistol' ? 'rifle' : 'pistol'); } });
+$('reload').addEventListener('pointerdown', reload);
+$('throw').addEventListener('pointerdown', () => {
+  if (!canAct() || blast || self().grenades <= 0) return;
+  play('pin');
+  blast = { at: performance.now() + GRENADE.fuseMs, passes: 0, hits: new Map() };
+  send({ t: 'throw' });
+  $('nade').animate([
+    { opacity: 1, transform: 'translateY(20%) scale(1)' },
+    { opacity: 1, transform: 'translateY(-34vh) scale(.5) rotate(260deg)', offset: 0.7 },
+    { opacity: 0, transform: 'translateY(-30vh) scale(.16) rotate(480deg)' }], { duration: 750, easing: 'ease-out' });
+});
+
+vision.onPass = (pass) => {
+  if (scanning) return scanPass(pass);
+  if (state?.phase !== 'playing') return;
+
+  // Σφαίρες: κάθε μία κρίνεται στις δύο πρώτες εικόνες μετά το πάτημα (όλη η εικόνα και ζουμ).
+  const a = pass.aimed;
+  pending = pending.filter((s) => {
+    if (pass.at < s.t) return true;
+    if (a?.id && a.id !== me) { send({ t: 'shot', to: a.id, w: s.w, zone: a.zone }); return false; }
+    return ++s.passes < 2;
+  });
+
+  // Χειροβομβίδα: όποιος φαίνεται τη στιγμή που σκάει, με την πραγματική του απόσταση.
+  if (blast && pass.at >= blast.at) {
+    for (const t of pass.targets) if (t.id && t.id !== me && !blast.hits.has(t.id)) blast.hits.set(t.id, t.body.dist);
+    if (++blast.passes >= 2) {
+      send({ t: 'boom', hits: [...blast.hits].map(([id, dist]) => ({ id, dist })) });
+      blast = null;
+    }
+  }
+  aimHint(a);
+};
+
+let hintAt = 0;
+function aimHint(a) {
+  const enemy = a?.id && a.id !== me ? player(a.id) : null;
+  if (enemy) {
+    hintAt = performance.now();
+    $('target').textContent = `${enemy.name}, ${a.dist.toFixed(0)} μ.`;
+    $('cross').classList.toggle('enemy', enemy.alive);
+  } else if (performance.now() - hintAt > 250) {
+    $('target').textContent = a && !a.id ? 'Άγνωστο χρώμα' : '';
+    $('cross').classList.remove('enemy');
+  }
+}
+
+// ---------- Τι βλέπω και τι ακούω ----------
+const warnings = new Set();
+
+function onEvent(ev) {
+  const mine = ev.by === me, onMe = ev.to === me;
+  if (ev.e === 'go') play('go');
+  else if (ev.e === 'hit') {
+    if (mine) {
+      play(ev.head ? 'head' : 'hit');
+      $('mark').classList.toggle('head', ev.head);
+      $('mark').animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], 320);
+    }
+    if (onMe) {
+      play('hurt'); navigator.vibrate?.(ev.dmg > 30 ? 220 : 90);
+      $('hurt').animate([{ opacity: Math.min(1, 0.45 + ev.dmg / 80) }, { opacity: 0 }], 550);
+    }
+  } else if (ev.e === 'blocked' && mine) toast('Μόλις ξαναμπήκε, έχει προστασία', 900);
+  else if (ev.e === 'kill') {
+    const li = document.createElement('li');
+    const how = ev.weapon === 'grenade' ? 'με χειροβομβίδα' : ev.head ? 'με headshot' : '';
+    li.textContent = `${nameOf(ev.by)} → ${nameOf(ev.to)} ${how}`;
+    li.addEventListener('animationend', () => li.remove());
+    $('feed').append(li);
+    if (mine) play('kill');
+    if (onMe) { play('die'); navigator.vibrate?.([200, 80, 300]); killer = nameOf(ev.by); pending = []; resetArms(); }
+  } else if (ev.e === 'respawn' && onMe) play('spawn');
+  else if (ev.e === 'grenade' && !mine) {
+    warnings.add(ev.by);
+    $('warn').classList.add('on');
+    for (let i = 0; i < 4; i++) setTimeout(() => play('beep'), i * 500);
+    setTimeout(() => clearWarning(ev.by), GRENADE.fuseMs + 1500);
+  } else if (ev.e === 'boom') {
+    clearWarning(ev.by);
+    play('boom');
+    if (mine) {
+      $('blast').animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' });
+      $('cam').animate([[9, -7], [-8, 8], [6, 5], [-5, -4], [0, 0]].map(([x, y]) => ({ transform: `translate(${x}px, ${y}px) scale(1.04)` })), 420);
+    }
+  }
+}
+function clearWarning(id) { warnings.delete(id); if (!warnings.size) $('warn').classList.remove('on'); }
+
+let killer = '';
+function renderHud() {
+  if (document.body.dataset.screen !== 'game') return;
+  const p = self();
+  if (!p) return;
+  const since = Date.now() - stateAt;
+  const left = Math.min(RULES.matchMs, Math.max(0, state.left - since));
+  const sec = Math.ceil(left / 1000);
+  $('clock').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  $('clock').classList.toggle('late', sec <= 30);
+  $('hp').textContent = p.hp;
+  $('hpbar').style.transform = `scaleX(${p.hp / RULES.maxHp})`;
+  $('life').classList.toggle('low', p.hp <= 30);
+  $('nades').textContent = p.grenades;
+  $('throw').disabled = p.grenades <= 0;
+  $('ranks').replaceChildren(...state.players.map((q) => {
+    const li = document.createElement('li'), i = document.createElement('i'), n = document.createElement('span'), b = document.createElement('b');
+    li.className = `${q.id === me ? 'me' : ''} ${q.online ? '' : 'off'}`;
+    i.style.background = shirt(q.hue ?? 0); n.textContent = q.name; b.textContent = q.kills;
+    li.append(i, n, b);
+    return li;
+  }));
+
+  const cover = $('cover');
+  if (state.phase === 'countdown') {
+    const n = Math.max(1, Math.ceil((state.startsIn - since) / 1000));
+    cover.className = 'on calm';
+    $('cover1').textContent = 'Σκορπίστε!'; $('cover2').textContent = n; $('cover3').textContent = '';
+    if (lastBeep !== n) { lastBeep = n; play('beep'); }
+  } else if (!p.alive) {
+    cover.className = 'on';
+    $('cover1').textContent = `Σε σκότωσε: ${killer || '?'}`;
+    $('cover2').textContent = Math.max(1, Math.ceil((p.respawnIn - since) / 1000));
+    $('cover3').textContent = 'Απομακρύνσου πριν ξαναμπείς';
+  } else cover.className = '';
+}
+setInterval(() => { if (state?.phase === 'countdown' || state?.phase === 'playing') renderHud(); }, 200);
+
+function showResults() {
+  release();
+  const [a, b] = state.players;
+  const tie = b && a.kills === b.kills && a.deaths === b.deaths;
+  $('winner').textContent = tie ? 'Ισοπαλία' : a.id === me ? 'Νίκησες!' : `Νικητής: ${a.name}`;
+  $('results').replaceChildren(...state.players.map((p) => {
+    const tr = document.createElement('tr'), n = document.createElement('td'), k = document.createElement('td'), d = document.createElement('td'), i = document.createElement('i');
+    if (p.id === me) tr.className = 'me';
+    i.style.background = shirt(p.hue ?? 0);
+    n.append(i, p.name); k.textContent = p.kills; d.textContent = p.deaths;
+    tr.append(n, k, d);
+    return tr;
+  }));
+  $('endHint').textContent = game ? '' : 'Νέο γύρο ξεκινά όποιος έφτιαξε το δωμάτιο.';
+  play('kill');
+  show('end');
+}
