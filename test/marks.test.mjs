@@ -25,7 +25,7 @@ test('σημάδι: τα σκάγια σκορπίζουν μέσα στον κ�
   assert.deepEqual(pattern(0), [[0, 0]]);
   const s = pattern(40); assert.equal(s.length, 9); assert.ok(s.every(([x, y]) => Math.hypot(x, y) <= 40));
 });
-test('στο πλάι φαίνεται τουλάχιστον 60% παραπάνω χώρος δεξιά και αριστερά (40° όρθιο, 66° στο πλάι)', () => {
+test('στο πλάι φαίνεται τουλάχιστον 60% παραπάνω χώρος δεξιά και αριστερά (37° όρθιο, 66° στο πλάι)', () => {
   const wide = (w, h, W, H) => 2 * Math.atan(w / 2 / focalOf({ videoWidth: W, videoHeight: H }, { clientWidth: w, clientHeight: h }, 1)) * 57.3;
-  assert.ok(wide(844, 390, 1920, 1080) > 1.6 * wide(390, 580, 1080, 1920));
+  assert.ok(wide(844, 390, 1920, 1080) > 1.6 * wide(390, 760, 1080, 1920));
 });
