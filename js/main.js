@@ -1,24 +1,30 @@
 import { Game, WEAPONS, GRENADE, RULES, shotDamage } from './logic.js';
 import { Host, Client, cleanCode } from './net.js';
 import { Vision, openCamera } from './vision.js';
-import { dominantHue, hueGap, hueName, aimAt } from './vision-math.js';
+import { learnLook, lookName, compare, aimAt } from './vision-math.js';
 import { unlock, play } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 const show = (screen) => { document.body.dataset.screen = screen; };
-const shirt = (hue) => `hsl(${Math.round(hue)} 82% ${hue > 40 && hue < 75 ? 52 : 46}%)`;
+// Δείγμα μπλούζας με τα χρώματά της στις πραγματικές αναλογίες.
+function shirt(look) {
+  if (!look) return 'none';
+  let at = 0;
+  const total = look.reduce((t, c) => t + c[3], 0);
+  const stops = [...look].sort((x, y) => y[3] - x[3]).map(([r, g, b, w]) => `rgb(${[r, g, b].map((x) => Math.round(x * 255)).join(' ')}) ${at}% ${(at += (100 * w) / total)}%`);
+  return `linear-gradient(${stops.join(', ')})`;
+}
 const me = sessionStorage.pid ||= Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => n.toString(16).padStart(2, '0')).join('');
 
 let game = null, host = null, client = null;   // game και host υπάρχουν μόνο σε όποιον έφτιαξε το δωμάτιο
 let code = '', state = null, stateAt = 0, visionState = 0, busy = false;
-const myHues = new Map();                       // χρώματα όπως τα βλέπει η δική μου κάμερα
+const myLooks = new Map();                      // μπλούζες όπως τις είδε η δική μου κάμερα
 const vision = new Vision($('cam'));
 
 const player = (id) => state?.players.find((p) => p.id === id);
 const self = () => player(me);
 const nameOf = (id) => (id === me ? 'εσύ' : player(id)?.name ?? '?');
-const hueOf = (p) => { const h = myHues.get(p.id); return h !== undefined && p.hue !== null && hueGap(h, p.hue) < 40 ? h : p.hue; };
-vision.roster = () => (state?.players ?? []).map((p) => ({ id: p.id, hue: hueOf(p), sat: p.sat }));
+vision.roster = () => (state?.players ?? []).map((p) => ({ id: p.id, looks: p.look ? [p.look, ...(myLooks.has(p.id) ? [myLooks.get(p.id)] : [])] : [] }));
 
 let toastTimer;
 function toast(text, ms = 3000) {
@@ -39,7 +45,7 @@ function explain(e) {
     NotAllowedError: 'Χρειάζεται άδεια για την κάμερα. Δώσε την από τις ρυθμίσεις του browser για αυτή τη σελίδα και δοκίμασε ξανά.',
     NotFoundError: 'Δεν βρέθηκε κάμερα σε αυτή τη συσκευή.',
     NotReadableError: 'Κάποια άλλη εφαρμογή χρησιμοποιεί την κάμερα. Κλείσε την και δοκίμασε ξανά.',
-    'peer-unavailable': 'Δεν υπάρχει δωμάτιο με αυτόν τον κωδικό. Έλεγξε τον και δοκίμασε ξανά.',
+    'peer-unavailable': 'Δεν υπάρχει δωμάτιο με αυτόν τον κωδικό. Έλεγξε τον, κάντε και οι δύο ανανέωση στη σελίδα και δοκίμασε ξανά.',
     full: 'Το δωμάτιο έχει ήδη 4 παίκτες.',
     started: 'Το παιχνίδι έχει ξεκινήσει. Μπες μόλις τελειώσει ο γύρος.',
     unreachable: 'Το δωμάτιο βρέθηκε, αλλά τα δύο κινητά δεν μπορούν να συνδεθούν. Μπείτε στο ίδιο Wi-Fi ή hotspot και δοκίμασε ξανά.',
@@ -131,7 +137,7 @@ function send(m) { if (game) handle(me, m); else client?.send(m); }
 function handle(pid, m) { // τρέχει μόνο στο κινητό που έφτιαξε το δωμάτιο
   const now = Date.now();
   if (m.t === 'ready') game.setReady(pid);
-  else if (m.t === 'hue') game.setHue(m.id, m.hue, m.sat);
+  else if (m.t === 'look') game.setLook(m.id, m.look);
   else if (m.t === 'shot') game.shot(pid, m.to, m.w, m.zone, now, m.dist);
   else if (m.t === 'throw') game.throwGrenade(pid, now);
   else if (m.t === 'boom') game.explode(pid, m.hits, now);
@@ -181,16 +187,16 @@ function renderLobby() {
     const li = document.createElement('li'), box = document.createElement('i'), text = document.createElement('div');
     const b = document.createElement('b'), small = document.createElement('small');
     box.className = 'shirt';
-    if (p.hue !== null) { box.classList.add('on'); box.style.background = shirt(p.hue); }
+    if (p.look) { box.classList.add('on'); box.style.background = shirt(p.look); }
     b.textContent = p.id === me ? `${p.name} (εσύ)` : p.name;
     small.textContent = !p.ready
       ? (p.id === me ? (visionState < 0 ? 'Η αναγνώριση δεν φόρτωσε' : `Φορτώνει ${Math.round(visionState * 100)}%`) : 'Φορτώνει…')
-      : p.hue === null ? 'Θέλει σκανάρισμα' : `Έτοιμος, ${hueName(p.hue)}`;
+      : !p.look ? 'Θέλει σκανάρισμα' : `Έτοιμος, ${lookName(p.look)}`;
     text.append(b, small);
     li.append(box, text);
     if (p.id !== me) {
       const btn = document.createElement('button');
-      btn.textContent = p.hue === null ? 'Σκάναρε' : 'Ξανά';
+      btn.textContent = p.look ? 'Ξανά' : 'Σκάναρε';
       btn.disabled = visionState !== 1;
       btn.onclick = () => openScan(p.id);
       li.append(btn);
@@ -201,7 +207,7 @@ function renderLobby() {
   $('lobbyHint').textContent =
     visionState < 0 ? 'Η αναγνώριση δεν φόρτωσε. Κάνε ανανέωση στη σελίδα και ξαναμπές.'
     : state.players.length < 2 ? 'Χρειάζεται τουλάχιστον ένας ακόμα παίκτης.'
-    : state.players.some((p) => p.hue === null) ? 'Σκανάρετε ο ένας τη μπλούζα του άλλου.'
+    : state.players.some((p) => !p.look) ? 'Σκανάρετε ο ένας τη μπλούζα του άλλου.'
     : !state.canStart ? 'Περιμένουμε να φορτώσουν όλοι.'
     : game ? 'Όλοι έτοιμοι.' : 'Όλοι έτοιμοι. Ξεκινά όποιος έφτιαξε το δωμάτιο.';
 }
@@ -210,47 +216,53 @@ $('start').onclick = () => { if (game.start(Date.now())) sync(); };
 $('again').onclick = () => { if (game.backToLobby()) sync(); };
 
 // ---------- Σκανάρισμα μπλούζας ----------
-let scanning = null, samples = [], found = null;
+const SCAN_FRAMES = 8;
+let scanning = null, samples = [], frames = 0, found = null;
 vision.wanted = () => scanning !== null || state?.phase === 'playing';
 
 function openScan(id) {
-  scanning = id; samples = []; found = null; vision.scan = true;
+  scanning = id; samples = []; frames = 0; found = null; vision.scan = true;
   $('scanTitle').textContent = `Μπλούζα: ${player(id)?.name ?? ''}`;
-  scanSay('Βάλε τον παίκτη στο πλαίσιο, από 1 έως 3 μέτρα.');
+  $('scanSave').hidden = true;
+  scanSay('Δείξε τον παίκτη με την κάμερα, από 1 έως 4 μέτρα.');
   show('scan');
 }
 
-function scanSay(text, hue = null) {
+function scanSay(text) {
   $('scanInfo').textContent = text;
-  $('frame').style.borderColor = hue === null ? '#fff' : shirt(hue);
-  $('scanSave').disabled = found === null;
+  $('scanBar').style.transform = `scaleX(${frames / SCAN_FRAMES})`;
 }
 
 function scanPass(pass) {
+  if (found) return; // περιμένει απόφαση, η μπλούζα μοιάζει με άλλου
   const v = $('cam'), center = { x: v.videoWidth / 2, y: v.videoHeight / 2 };
-  const t = pass.targets.map((x) => ({ x, d: Math.hypot(x.center.x - center.x, x.center.y - center.y) }))
-    .sort((a, b) => a.d - b.d)[0]?.x;
-  found = null;
-  if (!t) { samples = []; return scanSay('Δεν βλέπω άνθρωπο. Βάλε τον παίκτη στο πλαίσιο, από 1 έως 3 μέτρα.'); }
-  const c = dominantHue(t.colors);
-  if (!c || c.share < 0.4) { samples = []; return scanSay('Το χρώμα δεν ξεχωρίζει. Θέλει πιο έντονη μονόχρωμη μπλούζα ή περισσότερο φως.'); }
-  samples.push(c.hue);
-  if (samples.length > 6) samples.shift();
-  if (samples.length < 4 || samples.some((h) => hueGap(h, c.hue) > 14)) return scanSay('Κράτα σταθερά…', c.hue);
-  const clash = state.players.find((p) => p.id !== scanning && p.hue !== null && hueGap(p.hue, c.hue) < 35);
-  if (clash) return scanSay(`Μοιάζει πολύ με τη μπλούζα: ${clash.name}. Χρειάζεται άλλο χρώμα.`, c.hue);
-  found = c;
-  scanSay(`Βρέθηκε ${hueName(c.hue)}, στα ${t.dist.toFixed(1)} μέτρα.`, c.hue);
+  const t = pass.targets.map((x) => ({ x, d: Math.hypot(x.center.x - center.x, x.center.y - center.y) })).sort((a, b) => a.d - b.d)[0]?.x;
+  if (!t) return scanSay('Δεν βλέπω άνθρωπο. Δείξε τον από τη μέση και πάνω.');
+  if (t.dist > 5) return scanSay('Πλησίασε λίγο.');
+  samples.push(...t.colors);
+  frames++;
+  scanSay(frames < SCAN_FRAMES ? 'Τον βρήκα, κράτα λίγο…' : 'Έγινε!');
+  if (frames < SCAN_FRAMES) return;
+  found = learnLook(samples);
+  const others = vision.roster().filter((p) => p.id !== scanning), mine = compare(samples, [{ id: scanning, looks: [found] }])[0].score;
+  const twin = compare(samples, others)[0];
+  if (twin && mine - twin.score < 0.35) {
+    $('scanSave').hidden = false;
+    return scanSay(`Μοιάζει πολύ με τη μπλούζα: ${player(twin.id)?.name}. Καλύτερα να αλλάξει ο ένας, αλλιώς θα τους μπερδεύει.`);
+  }
+  saveScan();
 }
 
 const closeScan = () => { scanning = null; vision.scan = false; show('lobby'); renderLobby(); };
-$('scanBack').onclick = closeScan;
-$('scanSave').onclick = () => {
-  if (found === null) return;
-  myHues.set(scanning, found.hue);
-  send({ t: 'hue', id: scanning, hue: found.hue, sat: found.sat });
+function saveScan() {
+  myLooks.set(scanning, found);
+  send({ t: 'look', id: scanning, look: found });
+  play('spawn'); navigator.vibrate?.(80);
+  toast(`Αποθηκεύτηκε: ${lookName(found)}`, 1800);
   closeScan();
-};
+}
+$('scanBack').onclick = closeScan;
+$('scanSave').onclick = () => { if (found) saveScan(); };
 
 // ---------- Αγώνας ----------
 const fullAmmo = () => Object.fromEntries(Object.entries(WEAPONS).map(([k, w]) => [k, w.mag]));
@@ -468,7 +480,7 @@ function renderHud() {
   $('ranks').replaceChildren(...state.players.map((q) => {
     const li = document.createElement('li'), i = document.createElement('i'), n = document.createElement('span'), b = document.createElement('b');
     li.className = `${q.id === me ? 'me' : ''} ${q.online ? '' : 'off'}`;
-    i.style.background = shirt(q.hue ?? 0); n.textContent = q.name; b.textContent = q.kills;
+    i.style.background = shirt(q.look); n.textContent = q.name; b.textContent = q.kills;
     li.append(i, n, b);
     return li;
   }));
@@ -496,7 +508,7 @@ function showResults() {
   $('results').replaceChildren(...state.players.map((p) => {
     const tr = document.createElement('tr'), n = document.createElement('td'), k = document.createElement('td'), d = document.createElement('td'), i = document.createElement('i');
     if (p.id === me) tr.className = 'me';
-    i.style.background = shirt(p.hue ?? 0);
+    i.style.background = shirt(p.look);
     n.append(i, p.name); k.textContent = p.kills; d.textContent = p.deaths;
     tr.append(n, k, d);
     return tr;

@@ -13,52 +13,88 @@ export function rgbToHsv(r, g, b) {
   return { h: h * 60, s: max ? d / max : 0, v: max / 255 };
 }
 
-export const hueGap = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
-const vivid = (c) => c.s >= 0.35 && c.v >= 0.16;
+// Κάθε απόχρωση μέσα σε ένα εύρος, και το γκρι ανάλογα με το πόσο φωτεινό είναι.
+function colorName([r, g, b]) {
+  const { h, s, v } = rgbToHsv(r * 255, g * 255, b * 255);
+  if (v < 0.14 || (v < 0.27 && s < 0.4)) return 'μαύρο';
+  if (s < 0.2) return v > 0.7 ? 'άσπρο' : 'γκρι';
+  const names = [[15, 'κόκκινο'], [42, v < 0.55 ? 'καφέ' : 'πορτοκαλί'], [70, 'κίτρινο'], [165, 'πράσινο'], [195, 'γαλάζιο'], [255, 'μπλε'], [290, 'μωβ'], [342, 'ροζ']];
+  return (v < 0.4 ? 'σκούρο ' : '') + (names.find(([to]) => h < to) ?? [0, 'κόκκινο'])[1];
+}
+export const lookName = (look) => [...new Set([...look].sort((x, y) => y[3] - x[3]).filter((c) => c[3] > 0.2).map(colorName))].slice(0, 2).join(', ');
 
-export function hueName(h) {
-  const names = [[15, 'κόκκινο'], [42, 'πορτοκαλί'], [70, 'κίτρινο'], [165, 'πράσινο'], [195, 'γαλάζιο'], [255, 'μπλε'], [290, 'μωβ'], [342, 'ροζ']];
-  return (names.find(([to]) => h < to) ?? [0, 'κόκκινο'])[1];
+// ---------- Εμφάνιση μπλούζας ----------
+// look: έως 4 χρώματα [r, g, b, μερίδιο], όλα 0 έως 1. Πιάνει και μαύρες, άσπρες, γκρι ή με στάμπα.
+// Οι τιμές βγήκαν από δοκιμή σε φωτογραφίες ανθρώπων με κανονικά ρούχα.
+const SPREAD = 0.1, OUTLIER = 0.01, ENOUGH = -2.6, MARGIN = 0.12;
+
+function toRgb({ h, s, v }) {
+  const f = (n) => { const k = (n + h / 60) % 6; return v * (1 - s * Math.max(0, Math.min(k, 4 - k, 1))); };
+  return [f(5), f(3), f(1)];
 }
 
-// Το κυρίαρχο χρώμα και πόσο μέρος της μπλούζας καλύπτει.
-export function dominantHue(colors) {
-  const bins = new Float32Array(36);
-  const good = colors.filter(vivid);
-  if (!good.length) return null;
-  for (const c of good) bins[Math.floor(c.h / 10) % 36]++;
-  let peak = 0, best = -1;
-  for (let i = 0; i < 36; i++) {
-    const sum = bins[(i + 35) % 36] + 2 * bins[i] + bins[(i + 1) % 36];
-    if (sum > best) { best = sum; peak = i * 10 + 5; }
+// Στα πολύ σκούρα η απόχρωση είναι θόρυβος, οπότε μετρά λιγότερο.
+function feature({ h, s, v }) {
+  const c = s * Math.min(1, v / 0.3), a = (h * Math.PI) / 180;
+  return [c * Math.cos(a), c * Math.sin(a), v];
+}
+
+export function learnLook(colors) {
+  const pts = colors.map((c) => ({ f: feature(c), rgb: toRgb(c) }));
+  const dist = (p, q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + ((p[2] - q[2]) * 0.6) ** 2;
+  let centers = [pts[pts.length >> 1].f], groups = [];
+  while (centers.length < 4) centers.push(pts.reduce((best, p) => { const d = Math.min(...centers.map((c) => dist(p.f, c))); return d > best.d ? { d, f: p.f } : best; }, { d: -1 }).f);
+  for (let i = 0; i < 12; i++) {
+    groups = centers.map(() => []);
+    for (const p of pts) groups[centers.reduce((b, c, j) => (dist(p.f, c) < dist(p.f, centers[b]) ? j : b), 0)].push(p);
+    centers = centers.map((c, j) => (groups[j].length ? [0, 1, 2].map((k) => groups[j].reduce((t, p) => t + p.f[k], 0) / groups[j].length) : c));
   }
-  const near = good.filter((c) => hueGap(c.h, peak) <= 20);
-  let x = 0, y = 0;
-  for (const c of near) { x += Math.cos((c.h * Math.PI) / 180); y += Math.sin((c.h * Math.PI) / 180); }
-  return { hue: ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360, share: near.length / colors.length, sat: near.reduce((a, c) => a + c.s, 0) / near.length };
+  const round = (x) => Math.round(x * 1000) / 1000;
+  return groups.filter((g) => g.length >= pts.length * 0.05)
+    .map((g) => [...[0, 1, 2].map((k) => round(g.reduce((t, p) => t + p.rgb[k], 0) / g.length)), round(g.length / pts.length)]);
 }
 
-// players: [{ id, hue, sat }] μαζί με εμένα, ώστε το δικό μου χρώμα να μη γίνεται στόχος.
-// Μετράνε μόνο σημεία σχεδόν τόσο έντονα όσο η σκαναρισμένη μπλούζα. Έτσι μένουν έξω δέρμα, ξύλο και γκρίζα ρούχα.
-// Τα όρια βγήκαν από δοκιμή σε φωτογραφίες (κανονικό, ζεστό, λίγο φως, κούνημα).
+// Το ίδιο ρούχο αλλάζει χρώμα με τον φωτισμό και από κινητό σε κινητό. Η εμφάνιση δοκιμάζεται σε κάθε φωτισμό,
+// με μικρή ποινή όσο απέχει από εκείνον του σκαναρίσματος.
+const LIGHTS = [0.33, 0.45, 0.6, 0.8, 1, 1.25].flatMap((gain) => [-0.12, 0, 0.12, 0.24].map((warm) => ({ gain, warm, cost: 0.1 * Math.log(gain) ** 2 + 0.1 * (warm / 0.12) ** 2 })));
+const cache = new Map();
+function underLights(look) {
+  const key = look.join();
+  if (!cache.has(key)) {
+    if (cache.size > 40) cache.clear();
+    const dim = (x, k) => Math.min(255, x * k * 255);
+    cache.set(key, LIGHTS.map(({ gain, warm }) => look.map(([r, g, b, w]) => [...feature(rgbToHsv(dim(r, gain * (1 + warm)), dim(g, gain), dim(b, gain * (1 - warm * 1.3)))), w])));
+  }
+  return cache.get(key);
+}
+
+function likeness(points, look) {
+  let best = -99;
+  underLights(look).forEach((lit, i) => {
+    let sum = 0;
+    for (const f of points) {
+      let q = 0;
+      for (const [x, y, v, w] of lit) {
+        const e = ((f[0] - x) ** 2 + (f[1] - y) ** 2 + (f[2] - v) ** 2) / (2 * SPREAD ** 2);
+        if (e < 12) q += w * Math.exp(-e);
+      }
+      sum += Math.log(q * (1 - OUTLIER) + OUTLIER);
+    }
+    best = Math.max(best, sum / points.length - LIGHTS[i].cost);
+  });
+  return best;
+}
+
+// players: [{ id, looks: [look, …] }] μαζί με εμένα. Από τον πιο όμοιο στον λιγότερο.
+export function compare(colors, players) {
+  const step = Math.max(1, Math.floor(colors.length / 48)), points = colors.filter((_, i) => i % step === 0).map(feature);
+  return players.filter((p) => p.looks?.length).map((p) => ({ id: p.id, score: Math.max(...p.looks.map((l) => likeness(points, l))) })).sort((x, y) => y.score - x.score);
+}
+
 export function identify(colors, players) {
-  const known = players.filter((p) => p.hue !== null && p.hue !== undefined);
-  if (!known.length || !colors.length) return null;
-  const votes = new Map(known.map((p) => [p, 0]));
-  let all = 0;
-  for (const c of colors) {
-    if (c.v < 0.06 || c.s < 0.25) continue;
-    let best = null, gap = 20;
-    for (const p of known) { const g = hueGap(c.h, p.hue); if (g < gap) { gap = g; best = p; } }
-    if (best && c.s < Math.min(0.5, (best.sat ?? 0.8) * 0.62)) continue;
-    if (!best && c.s < 0.5) continue;
-    all += c.s;
-    if (best) votes.set(best, votes.get(best) + c.s);
-  }
-  const [first, second] = [...votes].sort((x, y) => y[1] - x[1]);
-  const v = first[1];
-  if (v / colors.length < 0.18 * Math.min(1, (first[0].sat ?? 0.8) / 0.7) || v < all * 0.55 || (second && v < second[1] * 2)) return null;
-  return first[0].id;
+  if (!colors.length) return null;
+  const [first, second] = compare(colors, players);
+  return !first || first.score < ENOUGH || (second && first.score - second.score < MARGIN) ? null : first.id;
 }
 
 // ---------- Σώμα ----------

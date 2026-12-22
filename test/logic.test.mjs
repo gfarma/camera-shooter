@@ -5,7 +5,7 @@ import { Game, RULES, WEAPONS, GRENADE, grenadeDamage, shotDamage } from '../js/
 function match(n = 3) {
   const events = [], g = new Game((e) => events.push(e));
   const ids = ['a', 'b', 'c', 'd'].slice(0, n);
-  ids.forEach((id, i) => { g.join(id, id); g.setHue(id, i * 90); g.setReady(id); });
+  ids.forEach((id, i) => { g.join(id, id); g.setLook(id, [[i / 4, 0.5, 0.5, 1]]); g.setReady(id); });
   assert.ok(g.start(0));
   g.tick(RULES.countdownMs);
   return { g, events, t: RULES.countdownMs + 1000 };
@@ -13,11 +13,11 @@ function match(n = 3) {
 
 test('δεν ξεκινά χωρίς χρώμα, με έναν παίκτη ή πριν φορτώσουν όλοι', () => {
   const g = new Game();
-  g.join('a', 'A'); g.setHue('a', 0); g.setReady('a');
+  g.join('a', 'A'); g.setLook('a', [[1, 0, 0, 1]]); g.setReady('a');
   assert.equal(g.start(0), false);
   g.join('b', 'B'); g.setReady('b');
   assert.equal(g.start(0), false);
-  g.setHue('b', 200);
+  g.setLook('b', [[0, 0, 1, 1]]);
   assert.equal(g.start(0), true);
 });
 
@@ -100,7 +100,7 @@ test('σκουπίδια από το δίκτυο δεν ρίχνουν το π�
   g.throwGrenade('a', t);
   assert.ok(g.explode('a', [null, 5, { id: 'b', dist: 'x' }], t + 3000));
   assert.equal(g.players.get('b').hp, 100);
-  assert.equal(g.setHue('a', '<b>'), false);
+  for (const bad of ['<b>', [], [[1, 2, 3, 1]], [[0, 0, 0]], [['x', 0, 0, 1]], null]) assert.equal(new Game().join('a', 'a') && (() => { const h = new Game(); h.join('a', 'a'); return h.setLook('a', bad); })(), false);
 });
 
 test('καραμπίνα: 70 από κοντά, λιγότερο πιο μακριά, τίποτα μετά τα 9 μέτρα', () => {

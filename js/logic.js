@@ -32,7 +32,7 @@ export const grenadeDamage = (dist) => falloff(dist, GRENADE.maxDamage, GRENADE.
 export const shotDamage = (w, dist) => (w.zeroRange ? falloff(dist, w.damage, w.minDamage, w.fullRange, w.zeroRange) : w.damage);
 
 const cleanName = (n) => String(n ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14) || 'Παίκτης';
-const validHue = (h) => typeof h === 'number' && h >= 0 && h < 360;
+const validLook = (l) => Array.isArray(l) && l.length >= 1 && l.length <= 4 && l.every((c) => Array.isArray(c) && c.length === 4 && c.every((x) => typeof x === 'number' && x >= 0 && x <= 1));
 
 export class Game {
   constructor(emit = () => {}) {
@@ -54,7 +54,7 @@ export class Game {
     if (this.phase === 'countdown' || this.phase === 'playing') return { ok: false, reason: 'started' };
     if (this.players.size >= RULES.maxPlayers) return { ok: false, reason: 'full' };
     this.players.set(id, {
-      id, name: cleanName(name), hue: null, sat: 0.8, online: true, ready: false,
+      id, name: cleanName(name), look: null, online: true, ready: false,
       hp: RULES.maxHp, alive: true, kills: 0, deaths: 0, grenades: GRENADE.perLife,
       respawnAt: 0, shieldUntil: 0, lastShot: 0,
     });
@@ -68,11 +68,10 @@ export class Game {
     else p.online = false; // μπορεί να ξανασυνδεθεί χωρίς να χάσει το σκορ
   }
 
-  setHue(id, hue, sat) {
+  setLook(id, look) {
     const p = this.players.get(id);
-    if (!p || this.phase !== 'lobby' || !validHue(hue)) return false;
-    p.hue = hue;
-    p.sat = typeof sat === 'number' && sat > 0 && sat <= 1 ? sat : 0.8;
+    if (!p || this.phase !== 'lobby' || !validLook(look)) return false;
+    p.look = look;
     return true;
   }
 
@@ -83,7 +82,7 @@ export class Game {
 
   canStart() {
     const all = [...this.players.values()];
-    return this.phase === 'lobby' && all.length >= 2 && all.every((p) => p.hue !== null && p.ready && p.online);
+    return this.phase === 'lobby' && all.length >= 2 && all.every((p) => p.look !== null && p.ready && p.online);
   }
 
   start(now) {
@@ -197,7 +196,7 @@ export class Game {
       left: Math.max(0, this.endsAt - now),
       canStart: this.canStart(),
       players: this.ranking().map((p) => ({
-        id: p.id, name: p.name, hue: p.hue, sat: p.sat, online: p.online, ready: p.ready, hp: p.hp, alive: p.alive,
+        id: p.id, name: p.name, look: p.look, online: p.online, ready: p.ready, hp: p.hp, alive: p.alive,
         kills: p.kills, deaths: p.deaths, grenades: p.grenades,
         respawnIn: p.alive ? 0 : Math.max(0, p.respawnAt - now), shield: now < p.shieldUntil,
       })),
