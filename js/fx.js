@@ -137,6 +137,18 @@ export class Effects {
     this.#wake();
   }
 
+  // Μικρότερη έκρηξη σε σημείο της οθόνης (από το κέντρο), π.χ. drone που πέφτει.
+  blast(x, y, size) {
+    this.#size();
+    const X = this.#g.cx + x, Y = this.#g.cy + y, k = Math.max(0.35, size / 150);
+    this.#shake = Math.max(this.#shake, 0.25 * Math.min(1, k));
+    this.#parts.push({ t: 'burst', x: X, y: Y, size: 105 * k, life: 0.38, age: 0 });
+    for (let i = 0; i < 9; i++) this.#parts.push({ t: 'fire', x: X, y: Y, vx: rand(-130, 130) * k, vy: rand(-150, 60) * k, size: rand(16, 36) * k, life: rand(0.3, 0.6), age: 0 });
+    for (let i = 0; i < 16; i++) { const a = rand(0, 6.3), v = rand(120, 420) * k; this.#parts.push({ t: 'spark', x: X, y: Y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.35, 0.8), age: 0 }); }
+    for (let i = 0; i < 6; i++) this.#parts.push({ t: 'smoke', dark: true, x: X + rand(-16, 16) * k, y: Y, vx: rand(-30, 30), vy: rand(-60, -10), size: rand(18, 38) * k, life: rand(0.8, 1.5), age: -rand(0, 0.2) });
+    this.#wake();
+  }
+
   hurt(dmg) {
     const k = Math.min(1, 0.35 + dmg / 70);
     this.#punch({ camX: (Math.random() < 0.5 ? -1 : 1) * 46 * k, camY: -20 * k, camR: rand(-7, 7) * k, y: 0.9 * k, roll: rand(-60, 60) * k });
@@ -159,6 +171,7 @@ export class Effects {
     const cx = s.camX.x * 3 + jx, cy = s.camY.x * 3 + jy, cr = s.camR.x + rand(-1.6, 1.6) * q;
     const busy = Math.abs(cx) + Math.abs(cy) + Math.abs(cr) > 0.05;
     this.els.cam.style.transform = busy ? `translate(${cx.toFixed(2)}px, ${cy.toFixed(2)}px) rotate(${cr.toFixed(3)}deg) scale(${(1 + Math.min(0.09, (Math.abs(cx) + Math.abs(cy)) / 320 + Math.abs(cr) / 60)).toFixed(4)})` : '';
+    if (this.els.air) this.els.air.style.transform = this.els.cam.style.transform;
     this.els.scope.style.translate = busy ? `${(-cx * 0.9).toFixed(2)}px ${(-cy * 1.5).toFixed(2)}px` : '';
     this.els.cross.style.scale = Math.abs(s.bloom.x) > 0.004 ? (1 + Math.max(0, s.bloom.x) * 2.2).toFixed(3) : '';
     this.#draw(dt);

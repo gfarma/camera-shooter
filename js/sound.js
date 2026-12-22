@@ -43,6 +43,21 @@ export function play(name, delay = 0) {
   playing.set(name, { src, g });
 }
 
+// Βόμβος από έλικες, πιο δυνατός όσο πλησιάζουν (0 έως 1). Φτιάχνεται επιτόπου ώστε να επαναλαμβάνεται χωρίς κενό.
+let buzz = null;
+export function hum(level) {
+  if (ctx?.state !== 'running') return;
+  if (!buzz) {
+    const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0);
+    for (const [f, a] of [[93, 1], [97, 0.9], [186.5, 0.55], [194, 0.5], [281, 0.35], [388.5, 0.22], [776, 0.1]]) for (let i = 0; i < d.length; i++) { const t = i / ctx.sampleRate; d[i] += a * 0.16 * (((t * f) % 1) * 2 - 1) * (1 + 0.25 * Math.sin(2 * Math.PI * t * 3.5)); }
+    const src = ctx.createBufferSource(), low = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = b; src.loop = true; low.type = 'lowpass'; low.frequency.value = 1500; g.gain.value = 0;
+    src.connect(low).connect(g).connect(out); src.start();
+    buzz = g;
+  }
+  buzz.gain.setTargetAtTime(level * level * 0.55, ctx.currentTime, 0.15);
+}
+
 // Κόβει ήχο που δεν ισχύει πια, π.χ. γέμισμα που ακυρώθηκε.
 export function hush(name) {
   const p = playing.get(name);

@@ -16,7 +16,7 @@ h2 { font-weight: 800; font-size: 28px; }
 
 /* ποια οθόνη φαίνεται */
 .page, #play, #hud, #scan { display: none; }
-[data-screen=home] #home, [data-screen=lobby] #lobby, [data-screen=end] #end, [data-screen=stats] #stats { display: flex; }
+[data-screen=home] #home, [data-screen=lobby] #lobby, [data-screen=end] #end, [data-screen=stats] #stats, [data-screen=droneend] #droneend { display: flex; } #droneend { justify-content: center; } [data-screen=droneend] h1 { font-size: 66px; }
 [data-screen=game] #play, [data-screen=scan] #play { display: flex; }
 [data-screen=game] #hud, [data-screen=scan] #scan { display: block; }
 [data-screen=scan] #deck { display: none; }
@@ -51,6 +51,7 @@ body:not(.host) #start, body:not(.host) #again { display: none; }
 #play { position: fixed; inset: 0; flex-direction: column; }
 #stage { position: relative; flex: 1; min-height: 0; min-width: 0; overflow: hidden; background: #000; }
 #cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#air { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #hud, #scan { position: absolute; inset: 0; }
 #hud > * { position: absolute; pointer-events: none; }
 #top { top: 0; left: 0; right: 0; padding: calc(8px + var(--safe-t)) 12px 18px; display: flex; justify-content: space-between; align-items: flex-start; background: linear-gradient(#000b, #0000); }
@@ -102,7 +103,7 @@ body:not(.host) #start, body:not(.host) #again { display: none; }
 
 #end { justify-content: center; } #end h1 { font-size: 60px; line-height: .9; overflow-wrap: anywhere; } table { border-collapse: collapse; font-size: 24px; width: 100%; } th { text-align: left; color: var(--dim); font-weight: 500; } td, th { padding: 8px 4px; border-bottom: 1px solid var(--line); } td + td, th + th { text-align: right; font-variant-numeric: tabular-nums; } td i { border: 1px solid var(--dim); display: inline-block; width: 16px; height: 16px; border-radius: 2px; margin-right: 9px; vertical-align: -1px; } tr.me td { font-weight: 800; }
 #hud:has(#cover.on) :is(#cross, #target) { visibility: hidden; } #deck:has(#throw[hidden]) #reload { grid-column: 1 / 4; }
-#modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #modes button { min-height: 50px; padding: 0 8px; } #modes button[aria-pressed=true] { background: var(--tracer); border-color: var(--tracer); color: #1a0d03; opacity: 1; } #modes button:first-child { grid-column: 1 / -1; } #modeInfo { color: var(--dim); min-height: 2.6em; }
+#drones { display: grid; grid-template-columns: 108px 1fr; gap: 12px; align-items: center; text-align: left; min-height: 78px; padding: 6px 14px 6px 8px; } #drones img { width: 100%; filter: brightness(1.5); } #drones b, #drones small { display: block; line-height: 1.15; } #drones b { font-size: 25px; } #drones small { color: var(--dim); font-weight: 500; font-size: 19px; } #quit { pointer-events: auto; min-height: 44px; background: #000a; } #modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #modes button { min-height: 50px; padding: 0 8px; } #modes button[aria-pressed=true] { background: var(--tracer); border-color: var(--tracer); color: #1a0d03; opacity: 1; } #modes button:first-child { grid-column: 1 / -1; } #modeInfo { color: var(--dim); min-height: 2.6em; }
 .switch { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; color: var(--sand); } .switch input { width: 26px; min-height: 26px; height: 26px; accent-color: var(--tracer); } #stationsRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; } a { color: var(--tracer); }
 .extras { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; } #installHelp { background: var(--panel); padding: 10px 12px; border-radius: 4px; }
 #players li:has(.team) { grid-template-columns: 40px 1fr auto auto; } #players .team { min-width: 52px; font-size: 26px; font-weight: 900; padding: 0; opacity: 1; }

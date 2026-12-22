@@ -2,10 +2,11 @@ import { Game, WEAPONS, GUNS, GRENADE, RULES, MODES, STATIONS, shotDamage, weapo
 import { Host, Client, cleanCode } from './net.js';
 import { Vision, openCamera, keepCamera } from './vision.js';
 import { learnLook, lookName, compare, aimAt, boxQuad } from './vision-math.js';
-import { unlock, play, hush } from './sound.js';
+import { unlock, play, hush, hum } from './sound.js';
 import { Effects } from './fx.js';
 import { say, warmVoice, voiceOn, setVoice } from './voice.js';
-import { Tally, readStats } from './stats.js';
+import { Drones } from './drones.js';
+import { Tally, readStats, saveDrones } from './stats.js';
 import { capture, keep, photos, clearPhotos, sharePhoto } from './shots.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,7 +25,7 @@ let game = null, host = null, client = null;   // game και host υπάρχο�
 let code = '', state = null, stateAt = 0, visionState = 0, busy = false;
 const myLooks = new Map();                      // μπλούζες όπως τις είδε η δική μου κάμερα
 const vision = new Vision($('cam'));
-const fx = new Effects({ stage: $('stage'), cam: $('cam'), gun: $('gun'), body: $('gunbody'), scope: $('scope'), cross: $('cross'), grenade: $('nade'), canvas: $('fx') });
+const fx = new Effects({ stage: $('stage'), cam: $('cam'), gun: $('gun'), body: $('gunbody'), scope: $('scope'), cross: $('cross'), grenade: $('nade'), canvas: $('fx'), air: $('air') });
 
 const player = (id) => state?.players.find((p) => p.id === id);
 const self = () => player(me);
@@ -160,7 +161,7 @@ async function loadVision() {
 }
 
 // ---------- Μηνύματα ----------
-function send(m) { if (game) handle(me, m); else client?.send(m); }
+function send(m) { if (solo) { if (m.t === 'throw') solo.grenades--; } else if (game) handle(me, m); else client?.send(m); }
 
 function handle(pid, m) { // τρέχει μόνο στο κινητό που έφτιαξε το δωμάτιο
   const now = Date.now();
@@ -271,7 +272,7 @@ $('again').onclick = () => { if (game.backToLobby()) sync(); };
 
 // ---------- Σκανάρισμα μπλούζας ----------
 let scanning = null, photo = null; // photo: null ζωντανή κάμερα, 'busy' εξετάζεται, αλλιώς η εμφάνιση που βρέθηκε
-vision.wanted = () => (scanning !== null && !photo) || state?.phase === 'playing';
+vision.wanted = () => (scanning !== null && !photo) || (state?.phase === 'playing' && !solo);
 
 function openScan(id) {
   scanning = id; vision.scan = true;
@@ -369,7 +370,7 @@ async function stayAwake() {
   try { if (document.visibilityState === 'visible') wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* δεν υποστηρίζεται */ }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (wakeLock) stayAwake(); if (state) unlock(); } });
-addEventListener('beforeunload', (e) => { if (state && state.phase !== 'ended' && (host?.conns.size || client)) e.preventDefault(); });
+addEventListener('beforeunload', (e) => { if (state && !solo && state.phase !== 'ended' && (host?.conns.size || client)) e.preventDefault(); });
 
 function beginMatch() {
   scanning = null; vision.scan = false; blast = false; lastBeep = null;
@@ -398,6 +399,7 @@ function dressDeck() {
   for (const b of $('arms').children) b.hidden = !can.includes(b.dataset.w);
   $('play').dataset.side = side ?? '';
   $('play').classList.toggle('noarms', can.length === 1);
+  $('quit').hidden = !solo;
   $('throw').hidden = state?.mode === 'duel' || side === 'zombie';
 }
 
@@ -455,18 +457,18 @@ function shoot() {
   const w = WEAPONS[weapon], now = performance.now(), duel = state?.mode === 'duel';
   if (!canAct() || now < nextShot - 8) return;
   if (duel && (self().out || (state.duel?.state === 'done' && drawAt === null))) return;
-  if (visionState !== 1) { toast('Φορτώνει η αναγνώριση…', 1200); return; }
+  if (visionState !== 1 && !solo) { toast('Φορτώνει η αναγνώριση…', 1200); return; }
   if (reloading) return;
   if (ammo[weapon] <= 0 && !freeAmmo()) { play('empty'); reload(); return; }
   if (!freeAmmo()) ammo[weapon]--;
   renderAmmo();
   nextShot = now + w.cooldownMs;
   play(weapon);
-  capture($('cam'), $('stage'), scoped ? w.zoom : 1);
+  if (!solo) capture($('cam'), $('stage'), scoped ? w.zoom : 1);
   fx.shot(scoped);
   tally.shots++;
   if (duel && drawAt === null) { send({ t: 'early' }); return; }
-  judge(weapon, duel ? now - drawAt : undefined);
+  if (solo) solo.shoot(weapon); else judge(weapon, duel ? now - drawAt : undefined);
   if (ammo[weapon] === 0) setTimeout(() => { if (ammo[weapon] === 0) reload(); }, Math.min(1150, w.cooldownMs)); // πρώτα η βολή και η όπλιση
 }
 
@@ -512,6 +514,8 @@ async function judge(w, rt) {
 
 // Χειροβομβίδα: όποιος φαίνεται τη στιγμή που σκάει, με την απόστασή του.
 async function explode() {
+  if (solo) { blast = false; solo.explode(); onEvent({ e: 'boom', by: me }); return; }
+  if (state?.mode === 'drones') return;
   const hits = new Map();
   capture($('cam'), $('stage'));
   try {
@@ -681,6 +685,7 @@ function renderHud() {
   if (document.body.dataset.screen !== 'game') return;
   const p = self();
   if (!p) return;
+  if (solo) { droneHud(p); return; }
   checkRole();
   const since = Date.now() - stateAt, duel = state.mode === 'duel';
   const left = Math.min(RULES.matchMs, Math.max(0, state.left - since));
@@ -723,6 +728,78 @@ function renderHud() {
   } else cover.className = '';
 }
 setInterval(() => { if (state?.phase === 'countdown' || state?.phase === 'playing') renderHud(); }, 150);
+
+// ---------- Προπόνηση με drones ----------
+let solo = null;
+async function startDrones() {
+  if (busy) return;
+  busy = true;
+  unlock(); warmVoice();
+  const sensors = Drones.askSensors(); // πρώτα αυτό, το iPhone το θέλει μέσα στο πάτημα
+  $('homeError').textContent = '';
+  try {
+    if (!$('cam').srcObject) { await openCamera($('cam')); keepCamera($('cam')); }
+    const allowed = await sensors;
+    state = { phase: 'playing', mode: 'drones', stations: false, players: [{ id: me, name: 'Εσύ', look: null, online: true, side: null, hp: 100, maxHp: 100, alive: true, score: 0, kills: 0, deaths: 0, grenades: 2, ammoFor: 0, doubleFor: 0 }] };
+    stateAt = Date.now();
+    solo = new Drones({
+      canvas: $('air'), stage: $('stage'), video: $('cam'), zoom: () => (scoped ? WEAPONS[weapon].zoom : 1),
+      on: {
+        hit: (head, w) => onEvent({ e: 'hit', by: me, head, weapon: w }),
+        hurt: (dmg) => { play('claw'); onEvent({ e: 'hit', to: me, dmg, weapon: 'drone' }); },
+        charge: () => play('beep'),
+        down: (d, x, y, size, seen) => { play('boom-far'); if (seen) fx.blast(x, y, size); if (!solo?.alive) say('Καθάρισε!'); },
+        wave: (n) => { play('go'); feed(`Κύμα ${n}`); say(n === 1 ? 'Έρχονται!' : `Κύμα ${n}`, true); },
+        over: endDrones,
+      },
+    });
+    beginMatch();
+    solo.start();
+    if (!allowed) toast('Χωρίς άδεια κίνησης τα drones μένουν μπροστά σου', 3500);
+  } catch (e) {
+    console.warn('drones', e);
+    solo = null; state = null;
+    $('homeError').textContent = explain(e);
+    show('home');
+  }
+  busy = false;
+}
+
+function droneHud(p) {
+  Object.assign(p, { hp: solo.hp, score: Math.round(solo.score), grenades: solo.grenades });
+  $('clock').textContent = solo.wave ? `Κύμα ${solo.wave}` : 'Έτοιμος;';
+  $('clock').classList.remove('late');
+  $('role').textContent = `${p.score} πόντοι`;
+  $('ranks').replaceChildren();
+  $('cover').className = '';
+  $('hp').textContent = p.hp;
+  $('hpbar').style.transform = `scaleX(${p.hp / 100})`;
+  $('life').classList.toggle('low', p.hp <= 30); $('danger').classList.toggle('on', p.hp <= 30);
+  if (p.hp <= 30 && performance.now() - heartAt > 850) { heartAt = performance.now(); play('heart'); }
+  $('nades').textContent = p.grenades; $('throw').disabled = p.grenades <= 0;
+  const a = solo.aimed(weapon);
+  $('cross').classList.toggle('enemy', !!a && shotDamage(WEAPONS[weapon], a.dist) > 0);
+  $('target').textContent = a ? `${a.dist.toFixed(0)} μ.` : '';
+  hum(solo.threat);
+}
+
+function endDrones() {
+  const { score, wave, kills } = solo, points = Math.round(score);
+  release(); setScope(false); hum(0);
+  play('die');
+  solo.stop(); solo = null; state = null;
+  $('danger').classList.remove('on');
+  const record = saveDrones(points);
+  $('droneScore').textContent = `${points} πόντοι`;
+  $('droneInfo').textContent = [`Έφτασες στο κύμα ${wave}`, `έριξες ${kills} drone${kills === 1 ? '' : 's'}`, tally.accuracy !== null && `ευστοχία ${tally.accuracy}%`].filter(Boolean).join(', ');
+  $('droneBest').textContent = record ? 'Νέο ρεκόρ!' : `Ρεκόρ: ${readStats().drones}`;
+  say(record ? 'Νέο ρεκόρ!' : 'Σε έριξαν!', true);
+  show('droneend');
+}
+$('drones').onclick = startDrones;
+$('droneAgain').onclick = startDrones;
+$('droneHome').onclick = () => show('home');
+$('quit').addEventListener('pointerdown', () => { if (solo) endDrones(); });
 
 function cell(text, tag = 'td') { const el = document.createElement(tag); el.textContent = text; return el; }
 

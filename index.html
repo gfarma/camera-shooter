@@ -20,6 +20,7 @@
 <div id="play">
   <div id="stage">
     <video id="cam" playsinline muted></video>
+    <canvas id="air"></canvas>
     <div id="hud">
       <div id="scope"><svg viewBox="-100 -100 200 200" aria-hidden="true">
         <path class="thick" d="M-100 0H-46M46 0H100M0 100V46"/><path d="M-46 0H-4M4 0H46M0-100V-4M0 4V46"/>
@@ -28,6 +29,7 @@
       <div id="top">
         <div><output id="clock">5:00</output><p id="role"></p></div>
         <ol id="ranks"></ol>
+        <button id="quit" hidden>Τέλος</button>
       </div>
       <ul id="feed" aria-live="polite"></ul>
       <p id="target"></p>
@@ -84,6 +86,7 @@
       <button id="join">Μπες</button>
     </form>
   </div>
+  <button id="drones"><img src="img/drone-front.webp" alt=""><span><b>Προπόνηση με drones</b><small>Μόνος σου, χωρίς δωμάτιο</small></span></button>
   <p id="homeError" class="error" role="alert"></p>
   <div class="extras">
     <button id="openStats">Στατιστικά</button>
@@ -101,7 +104,8 @@
     <a href="https://sketchfab.com/3d-models/beretta-m9a1-94b88255551048d7990252946b5195be">Beretta M9A1</a> του Hung Do,
     <a href="https://sketchfab.com/3d-models/remington-870-pbrgr-26e37df4c38c4e8a9da8adeb4b66bff6">Remington 870</a> του tris.blend,
     <a href="https://sketchfab.com/3d-models/sniper-cdefd833b4b5407ba32c53c9e7f50cae">Sniper</a> του DJMaesen,
-    <a href="https://sketchfab.com/3d-models/m67-fragmentation-grenade-26eda181849f4d188f69105302fd7b65">M67</a> του FJH.</p>
+    <a href="https://sketchfab.com/3d-models/m67-fragmentation-grenade-26eda181849f4d188f69105302fd7b65">M67</a> του FJH,
+    <a href="https://sketchfab.com/3d-models/quadrocopter-2-6885c5f1a68148e1b2b3a4f69b8b3d70">Quadrocopter 2</a> του yanix.</p>
 </main>
 
 <main id="lobby" class="page">
@@ -126,6 +130,14 @@
   <section id="gallery" hidden><h2>Τα kills σου</h2><div id="photos"></div><p>Μένουν μόνο στο κινητό σου και σβήνουν στον επόμενο αγώνα. Πάτα μία για να τη στείλεις ή να την κρατήσεις.</p></section>
   <button id="again" class="main">Ξανά</button>
   <p id="endHint"></p>
+</main>
+
+<main id="droneend" class="page">
+  <h1 id="droneScore"></h1>
+  <p id="droneInfo" class="lead"></p>
+  <h2 id="droneBest"></h2>
+  <button id="droneAgain" class="main">Ξανά</button>
+  <button id="droneHome">Αρχική</button>
 </main>
 
 <main id="stats" class="page">
