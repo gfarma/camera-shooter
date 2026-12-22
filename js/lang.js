@@ -78,14 +78,14 @@ export const EN = {
 
   // Όπλα και κουμπιά
   'Πιστόλι': 'Pistol', 'Τουφέκι': 'Rifle', 'Καραμπίνα': 'Shotgun', 'Μαχαίρι': 'Knife', 'Νύχια': 'Claws', 'Νύχια: πλησίασε στα 2 μέτρα και χτύπα': 'Claws: get within 2 metres and hit', 'Χειροβομβίδα': 'Grenade', 'Τέλος': 'End',
-  'Πυρ': 'Fire', 'Χτύπα': 'Hit', 'ζουμ': 'zoom', 'σφαίρες': 'ammo', 'γέμισμα': 'reload', 'γεμίζει…': 'loading', 'από κοντά': 'close up',
+  'Πυρ': 'Fire', 'Χτύπα': 'Hit', 'ζουμ': 'zoom', 'γέμισμα': 'reload', 
   'Γύρνα το κινητό στο πλάι': 'Turn your phone sideways', 'Βλέπεις πιο πολύ δεξιά και αριστερά. Αν δεν γυρίζει, ξεκλείδωσε την περιστροφή.': 'You see more to the left and right. If it does not rotate, unlock screen rotation.', 'Χειροβομβίδα! Κρύψου!': 'Grenade! Take cover!',
 
   // Αγώνας
   'Είσαι το ζόμπι. Κυνήγησέ τους!': 'You are the zombie. Hunt them!', 'Ένα ζόμπι είναι ανάμεσά σας. Τρέξε!': 'There is a zombie among you. Run!', 'Είσαι ο καταζητούμενος!': 'You are wanted!',
   'Φορτώνει η αναγνώριση…': 'Loading recognition…', 'drone, {0} μ.': 'drone, {0} m', '{0}, δικός σου': '{0}, on your side', 'Άγνωστο χρώμα': 'Unknown colour', 'Εσύ': 'You',
   'Βιάστηκες!': 'Too early!', 'Βιάστηκε!': 'They were too early!', 'Κανείς': 'Nobody', 'Τον πρόλαβες!': 'You were faster!', 'Σε πρόλαβε: {0}': '{0} was faster', 'Γύρος {0}': 'Round {0}', 'Κανείς δεν πέτυχε': 'Nobody hit', 'Πάμε ξανά': "Let's go again", 'Περίμενε τον επόμενο γύρο': 'Wait for the next round', 'ΡΙΞΕ!': 'SHOOT!', 'Κατέβασε το κινητό!': 'Lower your phone!', 'Κινητά κάτω': 'Phones down', 'Περιμένουμε: {0}': 'Waiting for {0}', 'Σταθείτε αντικριστά': 'Stand facing each other', 'Περίμενε το σήμα…': 'Wait for the signal…',
-  '{0}: σε {1}″': '{0}: in {1}″', 'Πάρε: {0}': 'Take: {0}', 'με χειροβομβίδα': 'with a grenade', 'με μαχαίρι': 'with a knife', 'με τα νύχια': 'with claws', 'για εκδίκηση': 'in revenge', 'με headshot': 'with a headshot',
+  'Πάρε: {0}': 'Take: {0}', 'με χειροβομβίδα': 'with a grenade', 'με μαχαίρι': 'with a knife', 'με τα νύχια': 'with claws', 'για εκδίκηση': 'in revenge', 'με headshot': 'with a headshot',
   '{0}+{1} πόντοι': '{0}+{1} points', 'Εκδίκηση! ': 'Revenge! ', 'Εκδίκηση!': 'Revenge!', 'Μαχαιριά! Τρεις πόντοι!': 'Knife kill! Three points!', 'Ασταμάτητος!': 'Unstoppable!', 'Τριπλό!': 'Triple kill!', 'Διπλό!': 'Double kill!', 'Χέντσοτ!': 'Headshot!', 'Πρώτο αίμα!': 'First blood!', 'Τον έφαγες!': 'You got them!',
   ', {0} μ.': ', {0} m', '{0} μ.': '{0} m', 'Πάμε!': 'Go!', 'Μόλις ξαναμπήκε, έχει προστασία': 'Just respawned, still protected', '{0} ζόμπι': '{0} a zombie', 'Έγινες': 'You became', '{0} έγινε': '{0} became', 'Έγινες ζόμπι!': 'You are a zombie now!', 'Κι άλλο ζόμπι!': 'Another zombie!',
   'Καταζητείσαι!': 'You are wanted!', 'Καταζητείται: {0}': 'Wanted: {0}', 'Τώρα καταζητείσαι εσύ!': 'Now you are wanted!', 'Νέος καταζητούμενος!': 'New wanted player!', '+1 πόντος': '+1 point', '+{0} ζωή, ακόμα {1} για πόντο': '+{0} health, {1} more for a point', 'Είσαι ήδη γεμάτος': 'You are already full', 'Ξαναγεμίζει σε {0}″': 'Refills in {0}″',
@@ -96,6 +96,9 @@ export const EN = {
   'Ζωή': 'Health', '+50 ζωή': '+50 health', 'Σφαίρες': 'Ammo', '20 δευτερόλεπτα χωρίς γέμισμα': '20 seconds without reloading', 'Χειροβομβίδες': 'Grenades', 'γεμάτες χειροβομβίδες': 'full grenades', 'Διπλό damage': 'Double damage', 'διπλό damage για 15 δευτερόλεπτα': 'double damage for 15 seconds',
   'Σταθμοί, Camera Shooter': 'Stations, Camera Shooter', 'Σταθμοί για τους τοίχους': 'Stations for the walls', 'Τύπωσε': 'Print',
   'Τύπωσε τις τέσσερις σελίδες και κόλλησέ τις στο ύψος του στήθους, μακριά τη μία από την άλλη. Στο παιχνίδι στάσου έως 1,5 μέτρο, σημάδεψε το σχέδιο και πάτα «Πάρε». Κάθε σταθμός ξαναγεμίζει σε 40 δευτερόλεπτα, για όλους μαζί.': 'Print the four pages and stick them at chest height, far from each other. In the game, stand within 1.5 metres, aim at the pattern and tap "Take". Each station refills in 40 seconds, for everyone at once.',
+
+  // Κουτί ζωής
+  'Πέφτει ζωή!': 'Health drop!', 'Σημάδεψε το κουτί και κράτα πατημένο το κουμπί': 'Aim at the box and hold the button', 'Κράτα το πατημένο για να έρθει η ζωή': 'Hold to pull the health to you', '+{0} ζωή': '+{0} health',
 
   // Drones
   '{0} drones σε κυνηγούν': '{0} drones are after you', 'Drone σε κυνηγάει': 'A drone is after you', 'Έρχονται drones!': 'Drones incoming!', 'Έρχεται drone!': 'Drone incoming!', 'Καθάρισε!': 'All clear!', 'Κύμα {0}': 'Wave {0}', 'Έρχονται!': 'Here they come!', 'Χωρίς άδεια κίνησης τα drones μένουν μπροστά σου': 'Without motion permission, the drones stay in front of you', 'Έτοιμος;': 'Ready?', '{0} πόντοι': '{0} points',

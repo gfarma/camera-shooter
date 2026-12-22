@@ -22,6 +22,7 @@
     <video id="cam" playsinline muted></video>
     <div id="glow"></div>
     <canvas id="holes"></canvas>
+    <canvas id="drop"></canvas>
     <canvas id="body"></canvas>
     <canvas id="air"></canvas>
     <div id="hud">
@@ -32,7 +33,7 @@
       <div id="top">
         <div><output id="clock">5:00</output><p id="role"></p></div>
         <ol id="ranks"></ol>
-        <button id="quit" hidden>Τέλος</button>
+        <button id="quit" aria-label="Τέλος" hidden><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
       <ul id="feed" aria-live="polite"></ul>
       <p id="target"></p>
@@ -46,7 +47,8 @@
       <img id="nade" src="img/grenade.webp" alt="">
       <p id="warn">Χειροβομβίδα! Κρύψου!</p>
       <div id="danger"></div><div id="hurt"></div><div id="blast"></div>
-      <button id="take" hidden></button>
+      <button id="pull" aria-label="Κράτα το πατημένο για να έρθει η ζωή" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.3 1h5.4v4.7h4.7v5.4h-4.7v4.7H9.3v-4.7H4.6V5.7h4.7z"/><path class="chev" d="M5 18.5l7 4.2 7-4.2"/></svg></button>
+      <button id="take" hidden><svg class="health" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><svg class="ammo" viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(-5.5 0) translate(12 12) scale(.72 .9) translate(-12 -12)"><path d="M12 1.5c2.2 2 3.4 4.6 3.4 7.3H8.6c0-2.7 1.2-5.3 3.4-7.3zM8.6 10.2h6.8v8.4H8.6zM7.8 20h8.4v2.4H7.8z"/></g><g transform="translate(0 0) translate(12 12) scale(.72 .9) translate(-12 -12)"><path d="M12 1.5c2.2 2 3.4 4.6 3.4 7.3H8.6c0-2.7 1.2-5.3 3.4-7.3zM8.6 10.2h6.8v8.4H8.6zM7.8 20h8.4v2.4H7.8z"/></g><g transform="translate(5.5 0) translate(12 12) scale(.72 .9) translate(-12 -12)"><path d="M12 1.5c2.2 2 3.4 4.6 3.4 7.3H8.6c0-2.7 1.2-5.3 3.4-7.3zM8.6 10.2h6.8v8.4H8.6zM7.8 20h8.4v2.4H7.8z"/></g></svg><img class="grenade" src="img/grenade.webp" alt=""><b class="double">2x</b><b id="takeWait"></b></button>
       <div id="cover"><p id="cover1"></p><b id="cover2"></b><p id="cover3"></p></div>
       <p id="tilt" hidden><i aria-hidden="true"></i><span><b>Γύρνα το κινητό στο πλάι</b>Βλέπεις πιο πολύ δεξιά και αριστερά. Αν δεν γυρίζει, ξεκλείδωσε την περιστροφή.</span></p>
     </div>
@@ -65,18 +67,18 @@
   </div>
   <div id="deck">
     <div id="arms">
-      <button data-w="pistol"><img src="img/pistol-side.webp" alt=""><small>Πιστόλι</small></button>
-      <button data-w="rifle"><img src="img/rifle-side.webp" alt=""><small>Τουφέκι</small></button>
-      <button data-w="shotgun"><img src="img/shotgun-side.webp" alt=""><small>Καραμπίνα</small></button>
-      <button data-w="sniper"><img src="img/sniper-side.webp" alt=""><small>Sniper</small></button>
-      <button data-w="knife"><img src="img/knife-side.webp" alt=""><small>Μαχαίρι</small></button>
-      <button data-w="claw" hidden><small>Νύχια: πλησίασε στα 2 μέτρα και χτύπα</small></button>
+      <button data-w="pistol" aria-label="Πιστόλι"><img src="img/pistol-side.webp" alt=""></button>
+      <button data-w="rifle" aria-label="Τουφέκι"><img src="img/rifle-side.webp" alt=""></button>
+      <button data-w="shotgun" aria-label="Καραμπίνα"><img src="img/shotgun-side.webp" alt=""></button>
+      <button data-w="sniper" aria-label="Sniper"><img src="img/sniper-side.webp" alt=""></button>
+      <button data-w="knife" aria-label="Μαχαίρι"><img src="img/knife-side.webp" alt=""></button>
+      <button data-w="claw" aria-label="Νύχια" hidden><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 3c.6 7.5 3 13 7 17.5C4.8 17 2.2 10.5 3.5 3zM9.5 2.5c.6 8 3.2 14 7.5 19-6-4-8.8-11-7.5-19zM15.5 3c.5 6.5 2.5 11.5 6 15.5-5-3.2-7.2-9-6-15.5z"/></svg></button>
     </div>
     <div id="life"><b id="hp">100</b><span><i id="hpbar"></i></span></div>
     <button id="throw" aria-label="Χειροβομβίδα"><img src="img/grenade.webp" alt=""><small id="nades">2</small></button>
-    <button id="reload"><b id="ammo">∞</b><small id="ammoText">σφαίρες</small></button>
-    <button id="zoom" aria-pressed="false"><b>3x</b><small>ζουμ</small></button>
-    <button id="fire">Πυρ</button>
+    <button id="reload" aria-label="γέμισμα"><b id="ammo">∞</b><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.8 2.8v4.6h-4.6"/></svg></button>
+    <button id="zoom" aria-label="ζουμ" aria-pressed="false"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="M15.8 15.8 21.5 21.5M7.5 10.5h6M10.5 7.5v6"/></svg></button>
+    <button id="fire" aria-label="Πυρ"><svg class="shot" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(45 12 12)"><path d="M12 1.5c2.2 2 3.4 4.6 3.4 7.3H8.6c0-2.7 1.2-5.3 3.4-7.3zM8.6 10.2h6.8v8.4H8.6zM7.8 20h8.4v2.4H7.8z"/></g></svg><svg class="claws" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 3c.6 7.5 3 13 7 17.5C4.8 17 2.2 10.5 3.5 3zM9.5 2.5c.6 8 3.2 14 7.5 19-6-4-8.8-11-7.5-19zM15.5 3c.5 6.5 2.5 11.5 6 15.5-5-3.2-7.2-9-6-15.5z"/></svg></button>
   </div>
 </div>
 

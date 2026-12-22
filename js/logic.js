@@ -47,6 +47,10 @@ export const STATIONS = {
   double: { name: L`Διπλό damage`, gives: L`διπλό damage για 15 δευτερόλεπτα`, ms: 15000 },
 };
 export const STATION_WAIT = 40000;
+// Κουτί ζωής με αλεξίπτωτο: μόνο όταν είσαι χαμηλά, και λίγες φορές σε κάθε αγώνα, είτε το πάρεις είτε το χάσεις.
+export const CRATE = { below: 30, heal: 40, perMatch: 2, everyMs: 40000, lifeMs: 10000, holdMs: 1000 };
+const crateFor = (mode, p) => mode !== 'duel' && !!p?.alive && p.side !== 'zombie' && p.side !== 'wanted'; // ο καταζητούμενος έχει ήδη τριπλή ζωή
+export const crateDue = (mode, p, used, since) => crateFor(mode, p) && p.hp <= CRATE.below && used < CRATE.perMatch && since >= CRATE.everyMs;
 export const DRONE = { heal: 15, perPoint: 3, maxHit: 18 }; // drones μέσα στον αγώνα
 
 // Γεμάτο έως fullRange, πέφτει σταδιακά, μηδέν μετά το zeroRange.
@@ -153,7 +157,7 @@ export class Game {
   start(now) {
     if (!this.canStart()) return false;
     for (const p of this.players.values()) {
-      Object.assign(p, { side: this.mode === 'teams' ? p.team : null, kills: 0, deaths: 0, score: 0, respawnAt: 0, lastShot: 0, raised: false, out: false, downed: 0, stung: 0, title: null, nemesis: null, bitten: 0, feats: blankFeats() });
+      Object.assign(p, { side: this.mode === 'teams' ? p.team : null, kills: 0, deaths: 0, score: 0, respawnAt: 0, lastShot: 0, raised: false, out: false, downed: 0, stung: 0, crates: 0, crateAt: -Infinity, title: null, nemesis: null, bitten: 0, feats: blankFeats() });
       this.#revive(p, 0);
       p.shieldUntil = 0;
     }
@@ -321,6 +325,15 @@ export class Game {
     this.emit({ e: 'downed', by: id, point, left: DRONE.perPoint - (p.downed % DRONE.perPoint) });
     return true;
   }
+  // Το κουτί το βλέπει μόνο το κινητό του, αλλά τα όρια τα κρατά ο host.
+  crate(id, now) {
+    const p = this.players.get(id);
+    if (this.phase !== 'playing' || !crateFor(this.mode, p) || p.crates >= CRATE.perMatch || now - p.crateAt < CRATE.everyMs || p.hp >= p.maxHp) return false;
+    p.crates++; p.crateAt = now;
+    p.hp = Math.min(p.maxHp, p.hp + CRATE.heal);
+    this.emit({ e: 'crate', by: id });
+    return true;
+  }
   // Πόσα drones του αναλογούν: ένα, κι άλλο ένα αν προηγείται μόνος του.
   static swarm(players, id) {
     const p = players.find((q) => q.id === id);
@@ -456,7 +469,7 @@ export class Game {
       duel: this.duel && this.phase === 'playing' ? { state: this.duel.state, round: this.duel.round, last: this.duel.last } : null,
       players: this.ranking().map((p) => ({
         id: p.id, name: p.name, look: p.look, online: p.online, ready: p.ready, team: p.team, side: p.side, hp: p.hp, maxHp: p.maxHp, alive: p.alive,
-        kills: p.kills, deaths: p.deaths, score: p.score, grenades: p.grenades, cups: p.cups, title: p.title, out: p.out, raised: p.raised,
+        kills: p.kills, deaths: p.deaths, score: p.score, grenades: p.grenades, cups: p.cups, crates: p.crates ?? 0, title: p.title, out: p.out, raised: p.raised,
         respawnIn: p.alive ? 0 : rest(p.respawnAt), shield: now < p.shieldUntil, ammoFor: rest(p.ammoUntil), doubleFor: rest(p.doubleUntil),
       })),
     };
