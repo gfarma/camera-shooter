@@ -1,5 +1,6 @@
 // Κανόνες παιχνιδιού. Τρέχουν μόνο στο κινητό που έφτιαξε το δωμάτιο.
 // Χωρίς κάμερα, δίκτυο ή DOM, ώστε να ελέγχονται με node --test.
+import { blankFeats, giveTitles } from './titles.js';
 
 export const RULES = {
   maxPlayers: 4,
@@ -12,6 +13,7 @@ export const RULES = {
   zombieHp: 70,
   wantedHp: 300,
   duelWins: 5,
+  nightGames: 5, // τόσοι αγώνες βγάζουν μία κούπα
 };
 
 export const MODES = {
@@ -85,6 +87,8 @@ export class Game {
     this.ready = {};        // πότε ξαναγεμίζει κάθε σταθμός
     this.duel = null;
     this.winner = null;     // { id } ή { side } ή null για ισοπαλία
+    this.night = { no: 1, played: 0, table: new Map(), cup: [] }; // table: id → { name, points, wins, gain }
+    this.bitten = 0;        // σειρά μόλυνσης
   }
 
   #all() { return [...this.players.values()]; }
@@ -105,6 +109,7 @@ export class Game {
       id, name: cleanName(name), look: null, online: true, ready: false, team: side, side: null,
       hp: RULES.maxHp, maxHp: RULES.maxHp, alive: true, kills: 0, deaths: 0, score: 0, grenades: GRENADE.perLife,
       respawnAt: 0, shieldUntil: 0, lastShot: 0, ammoUntil: 0, doubleUntil: 0, raised: false, out: false, downed: 0, stung: 0,
+      cups: 0, title: null, nemesis: null, bitten: 0, feats: blankFeats(),
     });
     return { ok: true };
   }
@@ -126,7 +131,8 @@ export class Game {
     p.look = look;
     return true;
   }
-  setReady(id) { const p = this.players.get(id); if (p) p.ready = true; }
+  // cups: κούπες από προηγούμενες βραδιές, όπως τις θυμάται το κινητό του.
+  setReady(id, cups) { const p = this.players.get(id); if (!p) return; p.ready = true; if (Number.isInteger(cups) && cups >= 0) p.cups = Math.min(999, cups); }
   setMode(mode) { if (this.phase !== 'lobby' || !Object.hasOwn(MODES, mode)) return false; this.mode = mode; return true; }
   setStations(on) { if (this.phase === 'lobby') this.stations = !!on; }
   setDrones(on) { if (this.phase === 'lobby') this.drones = !!on; }
@@ -146,10 +152,11 @@ export class Game {
   start(now) {
     if (!this.canStart()) return false;
     for (const p of this.players.values()) {
-      Object.assign(p, { side: this.mode === 'teams' ? p.team : null, kills: 0, deaths: 0, score: 0, respawnAt: 0, lastShot: 0, raised: false, out: false, downed: 0, stung: 0 });
+      Object.assign(p, { side: this.mode === 'teams' ? p.team : null, kills: 0, deaths: 0, score: 0, respawnAt: 0, lastShot: 0, raised: false, out: false, downed: 0, stung: 0, title: null, nemesis: null, bitten: 0, feats: blankFeats() });
       this.#revive(p, 0);
       p.shieldUntil = 0;
     }
+    this.bitten = 0;
     if (this.mode === 'zombies') { for (const p of this.players.values()) p.side = 'human'; this.#infect(this.#pick(this.#all())); }
     if (this.mode === 'wanted') { for (const p of this.players.values()) this.#hunter(p); this.#wanted(this.#pick(this.#all())); }
     this.live.clear();
@@ -165,6 +172,7 @@ export class Game {
   backToLobby() {
     if (this.phase !== 'ended') return false;
     this.phase = 'lobby';
+    if (this.night.cup.length) this.night = { no: this.night.no + 1, played: 0, table: new Map(), cup: [] };
     for (const [id, p] of this.players) if (!p.online) this.players.delete(id);
     return true;
   }
@@ -175,7 +183,7 @@ export class Game {
     const armed = this.mode !== 'duel' && p.side !== 'zombie';
     Object.assign(p, { alive: true, hp: p.maxHp, grenades: armed ? GRENADE.perLife : 0, ammoUntil: 0, doubleUntil: 0, shieldUntil: now + RULES.shieldMs });
   }
-  #infect(p) { Object.assign(p, { side: 'zombie', maxHp: RULES.zombieHp, hp: RULES.zombieHp, grenades: 0 }); }
+  #infect(p) { Object.assign(p, { side: 'zombie', maxHp: RULES.zombieHp, hp: RULES.zombieHp, grenades: 0, bitten: ++this.bitten }); }
   #wanted(p) { Object.assign(p, { side: 'wanted', maxHp: RULES.wantedHp, hp: RULES.wantedHp }); this.emit({ e: 'wanted', to: p.id }); }
   #hunter(p) { Object.assign(p, { side: 'hunter', maxHp: RULES.maxHp, hp: Math.min(p.hp, RULES.maxHp) }); }
 
@@ -232,6 +240,7 @@ export class Game {
     }
     if (now < a.doubleUntil) dmg *= 2;
     t.hp = Math.max(0, t.hp - dmg);
+    t.feats.taken++;
     this.emit({ e: 'hit', by: a.id, to, dmg, head, weapon });
     if (t.hp === 0) this.#kill(a, t, weapon, head, now);
     return true;
@@ -242,15 +251,29 @@ export class Game {
     t.deaths++;
     t.respawnAt = now + RULES.respawnMs;
     a.kills++;
-    const points = (this.mode === 'wanted' && t.side === 'wanted' ? 2 : 1) + (WEAPONS[weapon]?.bonus ?? 0);
+    // Εκδίκηση: ο επόμενος που ρίχνεις είναι αυτός που σε σκότωσε. Με δύο παίκτες θα ήταν κάθε kill, οπότε δεν μετράει.
+    const revenge = a.nemesis === t.id && this.mode !== 'zombies' && this.players.size > 2;
+    a.nemesis = null;
+    t.nemesis = a.id;
+    this.#feat(a, t, weapon, head);
+    if (revenge) a.feats.revenge++;
+    const points = (this.mode === 'wanted' && t.side === 'wanted' ? 2 : 1) + (WEAPONS[weapon]?.bonus ?? 0) + (revenge ? 1 : 0);
     a.score += points;
-    this.emit({ e: 'kill', by: a.id, to: t.id, head, weapon, points });
+    this.emit({ e: 'kill', by: a.id, to: t.id, head, weapon, points, revenge });
     if (this.mode === 'zombies' && t.side === 'human') {
       this.#infect(t);
       this.emit({ e: 'infected', to: t.id });
       if (!this.#online().some((p) => p.side === 'human')) this.#end({ side: 'zombie' });
     }
     if (this.mode === 'wanted' && t.side === 'wanted') { this.#hunter(t); this.#wanted(a); }
+  }
+
+  #feat(a, t, weapon, head) {
+    const f = a.feats;
+    f.best = Math.max(f.best, ++f.run);
+    if (head) f.heads++;
+    f.guns[weapon] = (f.guns[weapon] ?? 0) + 1;
+    t.feats.run = 0;
   }
 
   // ---------- Σταθμοί ----------
@@ -282,7 +305,7 @@ export class Game {
     p.hp = Math.max(0, p.hp - Math.min(DRONE.maxHit, dmg));
     this.emit({ e: 'hit', by: null, to: id, dmg: Math.min(DRONE.maxHit, dmg), head: false, weapon: 'drone' });
     if (p.hp === 0) { // κανείς δεν παίρνει πόντο, και κανείς δεν μολύνεται
-      p.alive = false; p.deaths++; p.respawnAt = now + RULES.respawnMs;
+      p.alive = false; p.deaths++; p.feats.run = 0; p.respawnAt = now + RULES.respawnMs;
       this.emit({ e: 'kill', by: null, to: id, head: false, weapon: 'drone' });
     }
     return true;
@@ -315,6 +338,7 @@ export class Game {
     const p = this.players.get(id), d = this.duel;
     if (this.phase !== 'playing' || !d || !p || p.out || (d.state !== 'wait' && d.state !== 'lower')) return false;
     p.out = true;
+    p.feats.fouls++;
     this.emit({ e: 'foul', by: id });
     const left = this.#online().filter((q) => !q.out);
     if (left.length <= 1) this.#duelDone(left[0] ?? null, null, 'foul', now);
@@ -335,7 +359,7 @@ export class Game {
     Object.assign(d, { state: 'done', at: now + 3600, last: { by: winner?.id ?? null, rt: hit?.rt ?? null, why } });
     if (!winner) return;
     winner.score++;
-    if (hit) { winner.kills++; hit.t.deaths++; this.emit({ e: 'kill', by: winner.id, to: hit.t.id, head: hit.head, weapon: 'pistol', rt: hit.rt }); }
+    if (hit) { winner.kills++; hit.t.deaths++; this.#feat(winner, hit.t, 'pistol', hit.head); winner.feats.rt = Math.min(winner.feats.rt || Infinity, hit.rt); this.emit({ e: 'kill', by: winner.id, to: hit.t.id, head: hit.head, weapon: 'pistol', rt: hit.rt }); }
     this.emit({ e: 'round', by: winner.id, why });
   }
 
@@ -360,8 +384,36 @@ export class Game {
   #end(winner) {
     this.phase = 'ended';
     this.winner = winner;
+    this.#score();
     this.emit({ e: 'end' });
   }
+
+  // Βαθμοί βραδιάς: 3 ο πρώτος, 2 ο δεύτερος, 1 οι άλλοι. Στις ομάδες 3 οι νικητές και 1 οι χαμένοι.
+  #gain(p) {
+    const w = this.winner, all = this.#all();
+    if (!p.online) return 0;
+    if (this.mode === 'teams') return !w ? 2 : w.side === p.side ? 3 : 1;
+    if (this.mode === 'zombies') {
+      if (w.side === 'human') return p.side === 'human' ? 3 : 1;
+      return p.bitten === 1 ? 3 : p.bitten === this.bitten ? 2 : 1; // ο πρώτος τους έπιασε όλους, ο τελευταίος άντεξε πιο πολύ
+    }
+    const ahead = all.filter((q) => q.score > p.score || (q.score === p.score && q.deaths < p.deaths)).length;
+    return Math.max(1, 3 - ahead);
+  }
+  #score() {
+    const { table } = this.night, titles = giveTitles(this.#all());
+    for (const row of table.values()) row.gain = 0;
+    for (const p of this.players.values()) {
+      p.title = titles[p.id];
+      const row = table.get(p.id) ?? { points: 0, wins: 0 }, gain = this.#gain(p);
+      table.set(p.id, { name: p.name, points: row.points + gain, wins: row.wins + (gain === 3 ? 1 : 0), gain });
+    }
+    if (++this.night.played < RULES.nightGames) return;
+    const [first] = this.#standings();
+    this.night.cup = this.#standings().filter((r) => r.points === first.points && r.wins === first.wins).map((r) => r.id);
+    for (const id of this.night.cup) { const p = this.players.get(id); if (p) p.cups++; }
+  }
+  #standings() { return [...this.night.table].map(([id, r]) => ({ id, ...r })).sort((x, y) => y.points - x.points || y.wins - x.wins); }
 
   tick(now) {
     if (this.phase === 'countdown' && now >= this.startsAt) {
@@ -399,10 +451,11 @@ export class Game {
       left: this.mode === 'duel' ? 0 : rest(this.endsAt),
       canStart: this.canStart(), missing: this.phase === 'lobby' ? this.missing() : null, winner: this.winner,
       wait: Object.fromEntries(Object.entries(this.ready).filter(([, t]) => t > now).map(([k, t]) => [k, t - now])),
+      night: { no: this.night.no, played: this.night.played, total: RULES.nightGames, table: this.#standings(), cup: this.night.cup },
       duel: this.duel && this.phase === 'playing' ? { state: this.duel.state, round: this.duel.round, last: this.duel.last } : null,
       players: this.ranking().map((p) => ({
         id: p.id, name: p.name, look: p.look, online: p.online, ready: p.ready, team: p.team, side: p.side, hp: p.hp, maxHp: p.maxHp, alive: p.alive,
-        kills: p.kills, deaths: p.deaths, score: p.score, grenades: p.grenades, out: p.out, raised: p.raised,
+        kills: p.kills, deaths: p.deaths, score: p.score, grenades: p.grenades, cups: p.cups, title: p.title, out: p.out, raised: p.raised,
         respawnIn: p.alive ? 0 : rest(p.respawnAt), shield: now < p.shieldUntil, ammoFor: rest(p.ammoUntil), doubleFor: rest(p.doubleUntil),
       })),
     };

@@ -8,7 +8,7 @@ import { say, warmVoice, voiceOn, setVoice } from './voice.js';
 import { Drones, viewFrom } from './drones.js';
 import { Arsenal } from './arsenal.js';
 import { BodyFx } from './bodyfx.js';
-import { Tally, readStats, saveDrones } from './stats.js';
+import { Tally, readStats, saveCup, saveDrones } from './stats.js';
 import { capture, keep, photos, clearPhotos, sharePhoto, lastStill } from './shots.js';
 import { testing, setTesting, misses, tallyMisses, clearMisses, reason, keepMiss, shareMisses, speed, WHY } from './blackbox.js';
 
@@ -139,7 +139,7 @@ async function joinRoom(name) {
     onStatus: (s, reason) => {
       if (s === 'lost') toast('Χάθηκε η σύνδεση. Προσπαθώ ξανά…', 0);
       else if (s === 'refused') { toast(''); $('homeError').textContent = explain({ type: reason }); show('home'); }
-      else { toast(''); if (visionState === 1) send({ t: 'ready' }); }
+      else { toast(''); if (visionState === 1) send({ t: 'ready', cups: readStats().cups }); }
     },
   });
   await client.open();
@@ -156,7 +156,7 @@ $('testmode').checked = testing();
 $('testmode').onchange = (e) => setTesting(e.target.checked);
 $('openStats').onclick = () => {
   const s = readStats(), top = Object.entries(s.guns).sort((x, y) => y[1] - x[1])[0]?.[0], pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '–');
-  const rows = [['Αγώνες', s.games], ['Νίκες', `${s.wins} (${pct(s.wins, s.games)})`], ['Kills', s.kills], ['Θάνατοι', s.deaths], ['Headshot', s.heads], ['Ευστοχία', pct(Math.min(s.hits, s.shots), s.shots)], ['Kills στη σειρά', s.streak],
+  const rows = [['Κούπες', s.cups], ['Αγώνες', s.games], ['Νίκες', `${s.wins} (${pct(s.wins, s.games)})`], ['Kills', s.kills], ['Θάνατοι', s.deaths], ['Headshot', s.heads], ['Ευστοχία', pct(Math.min(s.hits, s.shots), s.shots)], ['Kills στη σειρά', s.streak],
     ['Αγαπημένο όπλο', top ? (top === 'grenade' ? 'Χειροβομβίδα' : WEAPONS[top]?.name) : '–'], ['Πιο γρήγορη μονομαχία', s.reaction ? `${(s.reaction / 1000).toFixed(2).replace('.', ',')}″` : '–'], ['Ρεκόρ με drones', s.drones || '–']];
   $('statRows').replaceChildren(...rows.map(([k, v]) => { const tr = document.createElement('tr'); tr.append(cell(k), cell(v)); return tr; }));
   show('stats');
@@ -175,11 +175,11 @@ $('install').onclick = async () => {
 if (navigator.serviceWorker && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch((e) => console.warn('sw', e));
 
 async function loadVision() {
-  if (visionState === 1) { send({ t: 'ready' }); return; }
+  if (visionState === 1) { send({ t: 'ready', cups: readStats().cups }); return; }
   try {
     await vision.load((p) => { visionState = Math.min(0.99, p); renderLobby(); });
     visionState = 1;
-    send({ t: 'ready' });
+    send({ t: 'ready', cups: readStats().cups });
     vision.start();
     renderLobby();
   } catch (e) {
@@ -194,7 +194,7 @@ function send(m) { if (solo) { if (m.t === 'throw') solo.grenades--; } else if (
 
 function handle(pid, m) { // τρέχει μόνο στο κινητό που έφτιαξε το δωμάτιο
   const now = Date.now();
-  if (m.t === 'ready') game.setReady(pid);
+  if (m.t === 'ready') game.setReady(pid, m.cups);
   else if (m.t === 'look') game.setLook(m.id, m.look);
   else if (m.t === 'shot') game.shot(pid, m.to, m.w, m.zone, now, m.dist, m.rt);
   else if (m.t === 'throw') game.throwGrenade(pid, now);
@@ -248,6 +248,7 @@ function openLobby() {
   renderLobby();
 }
 
+const cups = (n) => `${n} ${n === 1 ? 'κούπα' : 'κούπες'}`;
 function renderLobby() {
   if (!state || document.body.dataset.screen !== 'lobby') return;
   $('players').replaceChildren(...state.players.map((p) => {
@@ -259,6 +260,7 @@ function renderLobby() {
     small.textContent = !p.ready
       ? (p.id === me ? (visionState < 0 ? 'Η αναγνώριση δεν φόρτωσε' : `Φορτώνει ${Math.round(visionState * 100)}%`) : 'Φορτώνει…')
       : !p.look ? 'Θέλει σκανάρισμα' : `Έτοιμος, ${lookName(p.look)}`;
+    if (p.cups) small.textContent += ` · ${cups(p.cups)}`;
     text.append(b, small);
     li.append(box, text);
     if (state.mode === 'teams') {
@@ -279,6 +281,8 @@ function renderLobby() {
   }));
   for (const b of $('modes').children) { b.setAttribute('aria-pressed', b.dataset.mode === state.mode); b.disabled = !game; }
   $('modeInfo').textContent = MODES[state.mode].info;
+  const { played, total, table } = state.night;
+  $('night').textContent = played ? `Βραδιά, αγώνας ${played + 1} από ${total}: ${table.map((r) => `${r.name} ${r.points}`).join(', ')}` : `Σε ${total} αγώνες, όποιος μαζέψει τους περισσότερους βαθμούς παίρνει την κούπα.`;
   $('stationsRow').hidden = state.mode === 'duel';
   $('stations').checked = state.stations; $('stations').disabled = !game;
   $('dronesRow').hidden = state.mode === 'duel';
@@ -662,7 +666,7 @@ function feed(text) {
 }
 
 function onKill(ev, mine, onMe) {
-  feed(`${nameOf(ev.by)} → ${nameOf(ev.to)} ${ev.head ? 'με headshot' : HOW[ev.weapon] ?? ''}`);
+  feed(`${nameOf(ev.by)} → ${nameOf(ev.to)} ${ev.revenge ? 'για εκδίκηση' : ev.head ? 'με headshot' : HOW[ev.weapon] ?? ''}`);
   const first = !firstBlood;
   firstBlood = true;
   if (mine) {
@@ -673,8 +677,8 @@ function onKill(ev, mine, onMe) {
     if (ev.weapon === 'pistol' && state.mode === 'duel') tally.hits++;
     play('kill');
     vision.cutout().then((c) => c && body.dissolve(ev.to, c.still, c.mask, c.crop, ev.head)).catch((e) => console.warn('dissolve', e));
-    if (ev.points > 1) toast(`+${ev.points} πόντοι`, 1800);
-    say(ev.weapon === 'knife' ? 'Μαχαιριά! Τρεις πόντοι!' : chain >= 4 ? 'Ασταμάτητος!' : chain === 3 ? 'Τριπλό!' : chain === 2 ? 'Διπλό!' : ev.head ? 'Χέντσοτ!' : first ? 'Πρώτο αίμα!' : 'Τον έφαγες!', true);
+    if (ev.points > 1) toast(`${ev.revenge ? 'Εκδίκηση! ' : ''}+${ev.points} πόντοι`, 1800);
+    say(ev.revenge ? 'Εκδίκηση!' : ev.weapon === 'knife' ? 'Μαχαιριά! Τρεις πόντοι!' : chain >= 4 ? 'Ασταμάτητος!' : chain === 3 ? 'Τριπλό!' : chain === 2 ? 'Διπλό!' : ev.head ? 'Χέντσοτ!' : first ? 'Πρώτο αίμα!' : 'Τον έφαγες!', true);
     const me_ = self()?.name ?? '', dist = aimedDist ? `, ${aimedDist.toFixed(0)} μ.` : '';
     keep({ title: `${me_} → ${player(ev.to)?.name ?? ''}`, line: `${ev.head ? 'Headshot, ' : ''}${ev.weapon === 'grenade' ? 'Χειροβομβίδα' : WEAPONS[ev.weapon].name}${ev.rt ? `, ${(ev.rt / 1000).toFixed(2).replace('.', ',')}″` : dist}`, gun: ev.weapon !== weapon || weapon === 'claw' ? null : arsenal.ready ? arsenal.picture() : weapon === 'knife' ? $('gunback') : $('gunimg'), layer: $('body'), weapon: ev.weapon, head: ev.head }).catch((e) => console.warn('photo', e));
   }
@@ -903,6 +907,7 @@ function showResults() {
     if (q.id === me) tr.className = 'me';
     i.style.background = shirt(q.look);
     n.append(i, q.name);
+    if (q.title) { const s = document.createElement('small'); s.append(Object.assign(document.createElement('b'), { textContent: q.title.name }), `, ${q.title.why}`); n.append(s); }
     tr.append(n, cell(q.score), cell(q.kills), cell(q.deaths));
     return tr;
   }));
@@ -911,8 +916,31 @@ function showResults() {
   tally.save(won);
   play('kill');
   say(!w ? 'Ισοπαλία!' : won ? 'Νίκη!' : 'Έχασες. Πάμε ξανά!', true);
+  showNight();
   show('end');
   setTimeout(renderGallery, 350); // η τελευταία φωτογραφία ετοιμάζεται ακόμα
+}
+
+// Η κούπα γράφεται μία φορά, ακόμα κι αν η σελίδα ανοίξει ξανά σε αυτή την οθόνη.
+function showNight() {
+  const { no, played, total, table, cup } = state.night, last = cup.length > 0, most = Math.max(1, ...table.map((r) => r.points));
+  $('end').classList.toggle('last', last);
+  $('nightTitle').textContent = !last ? `Βραδιά, αγώνας ${played} από ${total}` : cup.includes(me) ? (cup.length > 1 ? 'Μοιράζεσαι την κούπα!' : 'Πήρες την κούπα!') : `Η κούπα: ${cup.map((id) => table.find((r) => r.id === id).name).join(' και ')}`;
+  $('standings').replaceChildren(...table.map((r) => {
+    const li = document.createElement('li'), name = document.createElement('span'), bar = document.createElement('i'), gain = document.createElement('small'), points = document.createElement('b');
+    li.className = `${r.id === me ? 'me' : ''} ${cup.includes(r.id) ? 'cup' : ''}`;
+    name.textContent = r.name; points.textContent = r.points; gain.textContent = r.gain ? `+${r.gain}` : '';
+    bar.style.setProperty('--w', r.points / most);
+    li.append(name, bar, gain, points);
+    return li;
+  }));
+  $('again').textContent = last ? 'Νέα βραδιά' : 'Επόμενος αγώνας';
+  const key = `${code}-${no}`;
+  if (!last || !cup.includes(me) || sessionStorage.cup === key) return;
+  sessionStorage.cup = key;
+  saveCup();
+  play('go');
+  say('Πήρες την κούπα!', true);
 }
 
 function renderMisses() {

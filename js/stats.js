@@ -1,5 +1,5 @@
 // Στατιστικά που μένουν σε αυτό το κινητό.
-const EMPTY = { games: 0, wins: 0, kills: 0, deaths: 0, heads: 0, shots: 0, hits: 0, streak: 0, reaction: 0, drones: 0, guns: {} };
+const EMPTY = { games: 0, wins: 0, kills: 0, deaths: 0, heads: 0, shots: 0, hits: 0, streak: 0, reaction: 0, drones: 0, cups: 0, guns: {} };
 
 export function readStats() {
   try { return { ...EMPTY, ...JSON.parse(localStorage.stats ?? '{}') }; } catch { return { ...EMPTY }; }
@@ -27,4 +27,5 @@ export class Tally {
     write(s);
   }
 }
+export function saveCup() { const s = readStats(); s.cups++; write(s); }
 export function saveDrones(score) { const s = readStats(), record = score > s.drones; if (record) { s.drones = score; write(s); } return record; }
