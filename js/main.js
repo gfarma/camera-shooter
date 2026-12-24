@@ -64,7 +64,7 @@ const body = new BodyFx({
 const player = (id) => state?.players.find((p) => p.id === id);
 const self = () => player(me);
 const nameOf = (id) => (id === null ? 'drone' : id === me ? L`εσύ` : player(id)?.name ?? '?');
-vision.roster = () => (state?.players ?? []).map((p) => ({ id: p.id, looks: p.look ? [p.look, ...(myLooks.has(p.id) ? [myLooks.get(p.id)] : [])] : [] }));
+vision.roster = () => (state?.players ?? []).map((p) => ({ id: p.id, self: p.id === me, looks: p.look ? [p.look, ...(myLooks.has(p.id) ? [myLooks.get(p.id)] : [])] : [] }));
 
 let toastTimer;
 function toast(text, ms = 3000) {
@@ -205,7 +205,7 @@ function handle(pid, m) { // τρέχει μόνο στο κινητό που έ
   const now = Date.now();
   if (m.t === 'ready') game.setReady(pid, m.cups);
   else if (m.t === 'look') game.setLook(m.id, m.look);
-  else if (m.t === 'shot') game.shot(pid, m.to, m.w, m.zone, now, m.dist, m.rt);
+  else if (m.t === 'shot') game.shot(pid, m.to, m.w, m.zone, now, m.dist, m.rt, m.ago);
   else if (m.t === 'throw') game.throwGrenade(pid, now);
   else if (m.t === 'boom') game.explode(pid, m.hits, now);
   else if (m.t === 'take') game.take(pid, m.kind, now);
@@ -584,11 +584,11 @@ const under = (pass, w) => (WEAPONS[w].spread ? pellets(pass, WEAPONS[w].spread)
 // Η σφαίρα κρίνεται στην εικόνα τη στιγμή που πάτησες. Αν το πάτημα κούνησε το κινητό, μετρά και η αμέσως προηγούμενη.
 async function judge(w, rt, holes) {
   let look;
-  const still = testing() ? lastStill() : null, zoom = scoped ? WEAPONS[w].zoom : 1;
+  const at = performance.now(), still = testing() ? lastStill() : null, zoom = scoped ? WEAPONS[w].zoom : 1;
   try { look = await vision.look(); } catch { return; }
   const h = [look.now, look.prev].map((p) => p && under(p, w)).find(isEnemy);
   if (h || under(look.now, w)) marks.remove(holes); // βρήκε άνθρωπο και όχι τοίχο
-  if (h) send({ t: 'shot', to: h.id, w, zone: h.zone, dist: h.dist, rt });
+  if (h) send({ t: 'shot', to: h.id, w, zone: h.zone, dist: h.dist, rt, ago: Math.round(performance.now() - at) });
   const short = !!h && !shotDamage(WEAPONS[w], h.dist);
   if (still && (!h || short)) keepMiss({ still, pass: look.now, why: reason(look.now, short), weapon: WEAPONS[w].name, zoom, video: $('cam'), stage: $('stage'), roster: vision.roster(), names: nameOf }).catch((e) => console.warn('miss', e));
 }

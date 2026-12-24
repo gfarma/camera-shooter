@@ -119,3 +119,15 @@ test('sniper: 80 στο σώμα από όσο μακριά κι αν είναι
   assert.ok(g.shot('a', 'c', 'sniper', 'head', t + 1500, 25));
   assert.equal(g.players.get('c').alive, false);
 });
+
+test('η σφαίρα που έφυγε πριν πεθάνεις μετράει, όποια έφυγε μετά όχι', () => {
+  const dead = () => { const m = match(); m.g.shot('a', 'b', 'sniper', 'head', m.t); return m; };
+  let { g, t } = dead();
+  assert.equal(g.players.get('b').alive, false);
+  assert.equal(g.shot('b', 'a', 'pistol', 'body', t + 200, 3, undefined, 150), false);
+  assert.ok(g.shot('b', 'a', 'pistol', 'body', t + 200, 3, undefined, 300));
+  assert.equal(g.players.get('a').hp, 80);
+  ({ g, t } = dead());
+  assert.equal(g.shot('b', 'a', 'pistol', 'body', t + 3000, 3, undefined, 9999), false);
+  for (const bad of ['x', NaN, -500, null]) assert.equal(g.shot('b', 'a', 'pistol', 'body', t + 10, 3, undefined, bad), false);
+});

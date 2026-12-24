@@ -133,8 +133,8 @@ export class Vision {
   }
 
   // ---------- Αναγνώριση ----------
-  async #examine(shots, all, at, codes = false) {
-    const { videoWidth: W, videoHeight: H } = this.#video, longSide = Math.max(W, H), aim = { x: W / 2, y: H / 2 };
+  async #examine(shots, all, at, codes = false, zoom = this.zoom) {
+    const { videoWidth: W, videoHeight: H } = this.#video, longSide = Math.max(W, H), aim = { x: W / 2, y: H / 2 }, slack = (longSide * SLACK) / zoom; // στη διόπτρα όλα φαίνονται μεγαλύτερα, άρα και η βοήθεια μικραίνει
     const targets = [];
     let aimed = null, code;
     for (const { c, img } of shots) {
@@ -142,9 +142,9 @@ export class Vision {
       code ??= seen.code;
       const found = this.#memory.apply(targetsFrom(seen.people, c, longSide, this.roster()), at);
       targets.push(...found);
-      const a = aimAt(found, aim, longSide * SLACK);
-      if (a && (!aimed || (!aimed.id && a.id))) aimed = a;
-      if (aimed?.id && !all) break;
+      const a = aimAt(found, aim, slack);
+      if (a && (!aimed || (!aimed.id && a.id) || (!aimed.posed && a.posed && a.id === aimed.id))) aimed = a;
+      if (aimed?.id && aimed.posed && !all) break; // χωρίς αρθρώσεις κοιτά και το άλλο καρέ, για να μη χαθεί headshot
     }
     return { at, targets, aimed, code, aim, longSide, ms: performance.now() - at };
   }
@@ -155,7 +155,7 @@ export class Vision {
     const waiting = !all && this.#jobs.find((j) => !j.all);
     if (waiting) return waiting.promise; // στη ριπή, όσες βολές προλάβουν μοιράζονται την ίδια εικόνα
     const at = performance.now();
-    const job = { all, at, shots: (all ? [this.#whole(), this.#square(0.4)] : this.#near()).map((c) => this.#grab(c)) };
+    const job = { all, at, zoom: this.zoom, shots: (all ? [this.#whole(), this.#square(0.4)] : this.#near()).map((c) => this.#grab(c)) };
     const prev = this.#last && at - this.#last.at < 300 ? this.#last : null;
     job.promise = new Promise((ok, no) => { job.ok = (now) => ok({ now, prev }); job.no = no; });
     this.#jobs.push(job); this.#wake?.();
@@ -188,7 +188,7 @@ export class Vision {
       if (job || (this.wanted() && fresh)) {
         try {
           if (job?.cut) job.ok((await this.#detect(job.cut, false, false, true)).mask);
-          else if (job) job.ok(await this.#examine(job.shots, job.all, job.at));
+          else if (job) job.ok(await this.#examine(job.shots, job.all, job.at, false, job.zoom));
           else { last = v.currentTime; await this.#idle(); }
           fails = 0;
         } catch (e) {

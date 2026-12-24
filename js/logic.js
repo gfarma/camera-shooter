@@ -10,6 +10,7 @@ export const RULES = {
   maxHp: 100,
   respawnMs: 5000,
   shieldMs: 2000,
+  lateMs: 800,
   headshot: 2,
   zombieHp: 70,
   wantedHp: 300,
@@ -113,7 +114,7 @@ export class Game {
     this.players.set(id, {
       id, name: cleanName(name), look: null, online: true, ready: false, team: side, side: null,
       hp: RULES.maxHp, maxHp: RULES.maxHp, alive: true, kills: 0, deaths: 0, score: 0, grenades: GRENADE.perLife,
-      respawnAt: 0, shieldUntil: 0, lastShot: 0, ammoUntil: 0, doubleUntil: 0, raised: false, out: false, downed: 0, stung: 0,
+      respawnAt: 0, diedAt: -Infinity, shieldUntil: 0, lastShot: 0, ammoUntil: 0, doubleUntil: 0, raised: false, out: false, downed: 0, stung: 0,
       cups: 0, title: null, nemesis: null, bitten: 0, feats: blankFeats(),
     });
     return { ok: true };
@@ -157,7 +158,7 @@ export class Game {
   start(now) {
     if (!this.canStart()) return false;
     for (const p of this.players.values()) {
-      Object.assign(p, { side: this.mode === 'teams' ? p.team : null, kills: 0, deaths: 0, score: 0, respawnAt: 0, lastShot: 0, raised: false, out: false, downed: 0, stung: 0, crates: 0, crateAt: -Infinity, title: null, nemesis: null, bitten: 0, feats: blankFeats() });
+      Object.assign(p, { side: this.mode === 'teams' ? p.team : null, kills: 0, deaths: 0, score: 0, respawnAt: 0, diedAt: -Infinity, lastShot: 0, raised: false, out: false, downed: 0, stung: 0, crates: 0, crateAt: -Infinity, title: null, nemesis: null, bitten: 0, feats: blankFeats() });
       this.#revive(p, 0);
       p.shieldUntil = 0;
     }
@@ -194,9 +195,11 @@ export class Game {
 
   // ---------- Βολές ----------
   // Μια σφαίρα που βρήκε στόχο. Τις άστοχες δεν τις στέλνει κανείς. rt: χρόνος αντίδρασης στη μονομαχία.
-  shot(from, to, weapon, zone, now, dist, rt) {
+  // ago: πριν από πόσα ms πατήθηκε η σκανδάλη. Η αναγνώριση θέλει χρόνο, και όποιος έριξε πριν πεθάνει δεν χάνει τη σφαίρα του.
+  shot(from, to, weapon, zone, now, dist, rt, ago = 0) {
     const a = this.players.get(from);
-    if (this.phase !== 'playing' || !a || !a.alive || !weaponsFor(this.mode, a.side).includes(weapon)) return false;
+    const late = Number.isFinite(ago) ? Math.max(0, Math.min(RULES.lateMs, ago)) : 0;
+    if (this.phase !== 'playing' || !a || !(a.alive || now - late < a.diedAt) || !weaponsFor(this.mode, a.side).includes(weapon)) return false;
     if (this.mode === 'duel') return this.#duelHit(a, to, rt, zone === 'head', now);
     const w = WEAPONS[weapon];
     // Όριο ρυθμού βολής με ανοχή: ένα αργό κινητό στέλνει δύο-τρεις σφαίρες μαζί.
@@ -253,6 +256,7 @@ export class Game {
 
   #kill(a, t, weapon, head, now) {
     t.alive = false;
+    t.diedAt = now;
     t.deaths++;
     t.respawnAt = now + RULES.respawnMs;
     a.kills++;
@@ -310,7 +314,7 @@ export class Game {
     p.hp = Math.max(0, p.hp - Math.min(DRONE.maxHit, dmg));
     this.emit({ e: 'hit', by: null, to: id, dmg: Math.min(DRONE.maxHit, dmg), head: false, weapon: 'drone' });
     if (p.hp === 0) { // κανείς δεν παίρνει πόντο, και κανείς δεν μολύνεται
-      p.alive = false; p.deaths++; p.feats.run = 0; p.respawnAt = now + RULES.respawnMs;
+      p.alive = false; p.diedAt = now; p.deaths++; p.feats.run = 0; p.respawnAt = now + RULES.respawnMs;
       this.emit({ e: 'kill', by: null, to: id, head: false, weapon: 'drone' });
     }
     return true;

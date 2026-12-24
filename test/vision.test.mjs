@@ -94,3 +94,41 @@ test('η πανοπλία χάνει πλάκες όσο πέφτει η ζωή'
   const n = [100, 60, 20, 0].map((hp) => platesLeft(hp, 100));
   assert.ok(n[0] > n[1] && n[1] > n[2] && n[2] > 0 && n[3] === 0, n.join());
 });
+
+test('αντίπαλος που μοιάζει και με μένα είναι ο αντίπαλος, εκτός αν είμαι καθαρά εγώ σε καθρέφτη', () => {
+  const blue = [25, 70, 200], me = { ...wears('me', 27, 72, 198), self: true };
+  assert.equal(identify(cloth(...blue), [wears('foe', ...blue), me]), 'foe');
+  assert.equal(identify(cloth(...blue), [wears('foe', 210, 25, 20), me]), 'me');
+});
+test('δύο άνθρωποι δεν παίρνουν το ίδιο όνομα: το κρατά ο πιο όμοιος', () => {
+  const at = (x, colors) => ({ box: { x, y: 0.1, w: 0.2, h: 0.6 }, pts: null, colors }), c = { x: 0, y: 0, w: 400, h: 400 };
+  const ids = targetsFrom([at(0.1, cloth(45, 85, 185)), at(0.7, cloth(25, 70, 200))], c, 1280, team).map((t) => t.id);
+  assert.deepEqual(ids, [null, 'blue']);
+});
+test('δύο παίκτες που διασταυρώνονται κρατούν ο καθένας το όνομά του', () => {
+  const m = new Memory(), at = (id, x) => ({ id, center: { x, y: 300 }, size: 60 });
+  for (let i = 0; i <= 10; i++) {
+    const pair = [at('blue', 100 + i * 30), at('red', 390 - i * 30)], got = m.apply(i % 2 ? pair.reverse() : pair, i * 100).map((t) => t.id);
+    assert.deepEqual(got, i % 2 ? ['red', 'blue'] : ['blue', 'red'], `εικόνα ${i}`);
+  }
+});
+test('δίπλα στο κεφάλι ή κάτω από απλωμένο χέρι είναι αέρας, αλλά τα πόδια που δεν βρέθηκαν μετράνε', () => {
+  const pts = person(500, 400, 100); // χέρια ανοιχτά στο πλάι
+  for (const [i, x] of [[13, 590], [15, 640], [14, 410], [16, 360]]) pts[i] = { x, y: 400, visibility: 0.9 };
+  const box = { x: 350, y: 330, w: 300, h: 350 }, t = (p) => { const body = bodyFrom(p, 1280); return [{ id: 'red', body, box, dist: body.dist }]; };
+  assert.equal(aimAt(t(pts), { x: 590, y: 345 }, 5), null);
+  assert.equal(aimAt(t(pts), { x: 600, y: 520 }, 5), null);
+  assert.equal(aimAt(t(pts), { x: 610, y: 400 }, 5).zone, 'body');
+  for (let i = 25; i < 29; i++) pts[i] = { ...pts[i], visibility: 0.1 };
+  assert.equal(aimAt(t(pts), { x: 500, y: 640 }, 5).zone, 'body');
+});
+test('ο ίδιος άνθρωπος βρέθηκε δύο φορές: μετρά εκείνη που ξέρει ποιος είναι', () => {
+  const box = { x: 450, y: 300, w: 100, h: 300 }, t = (id, dist) => ({ id, box, dist, center: { x: 500, y: 420 }, size: 90 });
+  assert.equal(aimAt([t(null, 4), t('red', 4.2)], { x: 500, y: 420 }, 0).id, 'red');
+  assert.equal(aimAt([t(null, 2), { ...t('red', 6), size: 30 }], { x: 500, y: 420 }, 0).id, null); // άλλος, πιο πίσω
+});
+test('όποιος σκύβει δεν φαίνεται πιο μακριά', () => {
+  const up = person(500, 400, 240), bent = person(500, 400, 240);
+  for (const i of [23, 24]) bent[i] = { ...bent[i], y: 400 + 110 };
+  assert.ok(Math.abs(bodyFrom(bent, 1280).dist - bodyFrom(up, 1280).dist) < 0.25);
+});

@@ -27,7 +27,7 @@ export const lookName = (look) => [...new Set([...look].sort((x, y) => y[3] - x[
 // ---------- Εμφάνιση μπλούζας ----------
 // look: έως 4 χρώματα [r, g, b, μερίδιο], όλα 0 έως 1. Πιάνει και μαύρες, άσπρες, γκρι ή με στάμπα.
 // Οι τιμές βγήκαν από δοκιμή σε φωτογραφίες ανθρώπων με κανονικά ρούχα.
-const SPREAD = 0.1, OUTLIER = 0.01, ENOUGH = -2.6, MARGIN = 0.12;
+const SPREAD = 0.1, OUTLIER = 0.01, ENOUGH = -2.6, MARGIN = 0.12, MIRROR = 0.35;
 
 function toRgb({ h, s, v }) {
   const f = (n) => { const k = (n + h / 60) % 6; return v * (1 - s * Math.max(0, Math.min(k, 4 - k, 1))); };
@@ -119,15 +119,18 @@ function likeness(points, look) {
 export function compare(colors, players) {
   const step = Math.max(1, Math.floor(colors.length / 47)), points = colors.filter((_, i) => i % step === 0).map((c) => ({ f: feature(c), rgb: toRgb(c) }));
   return players.filter((p) => p.looks?.length)
-    .map((p) => ({ id: p.id, ...p.looks.map((l) => likeness(points, l)).reduce((x, y) => (y.score > x.score ? y : x)) }))
+    .map((p) => ({ id: p.id, self: !!p.self, ...p.looks.map((l) => likeness(points, l)).reduce((x, y) => (y.score > x.score ? y : x)) }))
     .sort((x, y) => y.score - x.score);
 }
 
-export function identify(colors, players) {
+// Η κάμερά μου δεν βλέπει εμένα, εκτός από καθρέφτη. Αν λοιπόν κάποιος μοιάζει και με μένα (self) και με αντίπαλο, είναι ο αντίπαλος.
+function match(colors, players) {
   if (!colors.length) return null;
-  const [first, second] = compare(colors, players);
-  return !first || first.shape < ENOUGH || (second && first.score - second.score < MARGIN) ? null : first.id;
+  const all = compare(colors, players), [first, second] = all.filter((p) => !p.self), mine = all.find((p) => p.self);
+  if (mine && mine.shape >= ENOUGH && (!first || mine.score - first.score >= MIRROR)) return mine;
+  return !first || first.shape < ENOUGH || (second && first.score - second.score < MARGIN) ? null : first;
 }
+export const identify = (colors, players) => match(colors, players)?.id ?? null;
 
 // ---------- Σώμα ----------
 const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
@@ -140,6 +143,7 @@ function segDist(p, a, b) {
 }
 
 const TORSO_M = 0.5;       // ώμοι έως γοφοί, μέσος ενήλικας
+const SHOULDERS_M = 0.36;  // ώμος με ώμο
 const FOCAL = 0.77;        // εστιακή απόσταση κύριας κάμερας ως μέρος της μεγάλης πλευράς
 
 // pts: 33 σημεία του MediaPipe σε pixel του βίντεο.
@@ -147,18 +151,19 @@ export function bodyFrom(pts, longSide) {
   const vis = (i) => pts[i].visibility ?? 1;
   if (Math.max(vis(11), vis(12)) < 0.5) return null;
   const sh = mid(pts[11], pts[12]), hip = mid(pts[23], pts[24]);
-  const torso = len(sh, hip);
+  const torso = len(sh, hip), wide = len(pts[11], pts[12]);
   if (torso < 8) return null;
   const ears = mid(pts[7], pts[8]);
-  const parts = [{ a: sh, b: hip, r: Math.max(len(pts[11], pts[12]) * 0.55, torso * 0.24) }];
+  const parts = [{ a: sh, b: hip, r: Math.max(wide * 0.55, torso * 0.24) }];
   const limb = (i, j, r) => { if (vis(i) > 0.4 && vis(j) > 0.4) parts.push({ a: pts[i], b: pts[j], r: torso * r }); };
   limb(23, 25, 0.16); limb(24, 26, 0.16); limb(25, 27, 0.12); limb(26, 28, 0.12);
   limb(11, 13, 0.11); limb(12, 14, 0.11); limb(13, 15, 0.09); limb(14, 16, 0.09);
   return {
-    pts, torso,
+    pts, torso, legs: vis(25) > 0.4 || vis(26) > 0.4,
     head: { x: (ears.x * 2 + pts[0].x) / 3, y: (ears.y * 2 + pts[0].y) / 3, r: torso * 0.27 },
     parts, quad: [pts[11], pts[12], pts[24], pts[23]],
-    dist: (TORSO_M * FOCAL * longSide) / torso,
+    // Όποιος σκύβει ή γυρνάει στο πλάι φαίνεται πιο μικρός, ποτέ πιο μεγάλος. Μετρά όποιο από τα δύο φαίνεται ολόκληρο.
+    dist: (FOCAL * longSide) / Math.max(torso / TORSO_M, wide / SHOULDERS_M),
   };
 }
 
@@ -167,6 +172,7 @@ export function hitZone(body, aim, slack = 0) {
   return body.parts.some((p) => segDist(aim, p.a, p.b) <= p.r + slack) ? 'body' : null;
 }
 
+const LOOSE = 0.08; // φαρδιά ρούχα και μικρά λάθη στις αρθρώσεις
 const EDGE = 0.12; // το πλαίσιο ανθρώπου έχει λίγο φόντο στα πλάγια
 
 // Χωρίς αρθρώσεις, απόσταση από το πλαίσιο: όρθιος 1,7 μ., σκυφτός ή κομμένος ανάλογα με το σχήμα.
@@ -182,26 +188,38 @@ export function targetsFrom(people, c, longSide, roster) {
     const box = p.box ? { ...px(p.box), w: p.box.w * c.w, h: p.box.h * c.h } : null;
     const center = body ? mid(body.quad[0], body.quad[2]) : { x: box.x + box.w / 2, y: box.y + box.h * 0.4 };
     const size = body ? body.torso : box.h * 0.3;
-    out.push({ body, box, center, size, colors: p.colors, id: identify(p.colors, roster), dist: body ? body.dist : boxDist(box, longSide) });
+    const who = match(p.colors, roster);
+    out.push({ body, box, center, size, colors: p.colors, id: who?.id ?? null, score: who?.score ?? -99, dist: body ? body.dist : boxDist(box, longSide) });
   }
+  // Κανείς δεν είναι σε δύο μέρη μαζί: το όνομα το κρατά όποιος του μοιάζει πιο πολύ.
+  for (const t of out) if (t.id && out.some((o) => o !== t && o.id === t.id && o.score > t.score && !samePerson(o, t))) t.lost = true;
+  for (const t of out) if (t.lost) t.id = null;
   return out;
+}
+
+// Ο ίδιος άνθρωπος, που βρέθηκε δύο φορές ή σε δύο καρέ.
+function samePerson(a, b) {
+  if (!a.center || !b.center) return false;
+  const big = Math.max(a.size, b.size);
+  return Math.min(a.size, b.size) > big * 0.55 && len(a.center, b.center) < big * 0.6;
 }
 
 function targetZone(t, aim, slack) {
   const zone = t.body && hitZone(t.body, aim, slack);
   if (zone || !t.box) return zone;
+  // Όταν φαίνονται οι αρθρώσεις, το κενό δίπλα στο κεφάλι ή κάτω από ένα απλωμένο χέρι είναι αέρας. Το πλαίσιο μετρά μόνο για πόδια που δεν βρέθηκαν.
+  if (t.body && (t.body.legs || aim.y < mid(t.body.quad[2], t.body.quad[3]).y)) return hitZone(t.body, aim, slack + t.body.torso * LOOSE) && 'body';
   const { x, y, w, h } = t.box;
   return aim.x > x + w * EDGE - slack && aim.x < x + w * (1 - EDGE) + slack && aim.y > y - slack && aim.y < y + h + slack ? 'body' : null;
 }
 
 // Ο πιο κοντινός άνθρωπος κάτω από το στόχαστρο.
 export function aimAt(targets, aim, slack) {
-  let best = null;
-  for (const t of targets) {
-    const zone = targetZone(t, aim, slack);
-    if (zone && (!best || t.dist < best.dist)) best = { id: t.id, zone, dist: t.dist };
-  }
-  return best;
+  const under = targets.map((t) => ({ t, zone: targetZone(t, aim, slack) })).filter((h) => h.zone).sort((a, b) => a.t.dist - b.t.dist);
+  if (!under.length) return null;
+  // Αν ο ίδιος άνθρωπος βρέθηκε δύο φορές, κρατά εκείνη που ξέρει ποιος είναι.
+  const { t, zone } = under[0].t.id ? under[0] : under.find((h) => h.t.id && samePerson(h.t, under[0].t)) ?? under[0];
+  return { id: t.id, zone, dist: t.dist, posed: !!t.body };
 }
 
 // Θυμάται ποιος ήταν ο καθένας στις προηγούμενες εικόνες, για όταν το χρώμα δεν φαίνεται για μια στιγμή.
@@ -209,19 +227,22 @@ export class Memory {
   #tracks = [];
   apply(targets, now) {
     this.#tracks = this.#tracks.filter((k) => now - k.at < 700);
-    const free = new Set(this.#tracks);
+    // Πρώτα τα πιο σίγουρα ζευγάρια. Άλλο χρώμα από αυτό που θυμάται σημαίνει μάλλον άλλος άνθρωπος, π.χ. όταν διασταυρώνονται δύο.
+    const pairs = [], found = new Map(), taken = new Set();
+    for (const t of targets) for (const k of this.#tracks) {
+      const ratio = k.size / t.size, cost = Math.hypot(k.x - t.center.x, k.y - t.center.y) / t.size + (t.id && k.id && t.id !== k.id ? 0.9 : 0);
+      if (cost < 1.6 && ratio > 0.5 && ratio < 2) pairs.push({ t, k, cost });
+    }
+    for (const { t, k } of pairs.sort((a, b) => a.cost - b.cost)) if (!found.has(t) && !taken.has(k)) { found.set(t, k); taken.add(k); }
     for (const t of targets) {
-      let k = null, near = t.size * 1.6;
-      for (const o of free) {
-        const d = Math.hypot(o.x - t.center.x, o.y - t.center.y), ratio = o.size / t.size;
-        if (d < near && ratio > 0.5 && ratio < 2) { near = d; k = o; }
-      }
-      if (k) free.delete(k); else this.#tracks.push((k = { votes: new Map() }));
+      let k = found.get(t);
+      if (!k) this.#tracks.push((k = { votes: new Map() }));
       for (const [id, v] of k.votes) k.votes.set(id, v * 0.75);
       if (t.id) k.votes.set(t.id, (k.votes.get(t.id) ?? 0) + 1);
       Object.assign(k, { x: t.center.x, y: t.center.y, size: t.size, at: now });
       const [top] = [...k.votes].sort((x, y) => y[1] - x[1]);
-      if (top && top[1] > 0.6) t.id = top[0];
+      k.id = top && top[1] > 0.6 ? top[0] : null;
+      if (k.id) t.id = k.id;
     }
     return targets;
   }
