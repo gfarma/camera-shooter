@@ -20,7 +20,7 @@ translatePage();
 $('lang').textContent = english ? 'Ελληνικά' : 'English';
 $('lang').lang = english ? 'el' : 'en';
 $('lang').onclick = () => { if (busy) return; try { localStorage.name = $('name').value.trim(); } catch { /* ιδιωτική περιήγηση */ } setLang(english ? 'el' : 'en'); };
-const show = (screen) => { document.body.dataset.screen = screen; };
+const show = (screen) => { if (document.body.dataset.screen === screen) return; document.body.dataset.screen = screen; $('leave').close(); scrollTo(0, 0); };
 // Δείγμα μπλούζας με τα χρώματά της στις πραγματικές αναλογίες.
 function shirt(look) {
   if (!look) return 'none';
@@ -86,6 +86,7 @@ function explain(e) {
     NotFoundError: L`Δεν βρέθηκε κάμερα σε αυτή τη συσκευή.`,
     NotReadableError: L`Κάποια άλλη εφαρμογή χρησιμοποιεί την κάμερα. Κλείσε την και δοκίμασε ξανά.`,
     'peer-unavailable': L`Δεν υπάρχει δωμάτιο με αυτόν τον κωδικό. Έλεγξε τον, κάντε και οι δύο ανανέωση στη σελίδα και δοκίμασε ξανά.`,
+    closed: L`Το δωμάτιο έκλεισε.`,
     full: L`Το δωμάτιο έχει ήδη 4 παίκτες.`,
     started: L`Το παιχνίδι έχει ξεκινήσει. Μπες μόλις τελειώσει ο γύρος.`,
     unreachable: L`Το δωμάτιο βρέθηκε, αλλά τα δύο κινητά δεν μπορούν να συνδεθούν. Μπείτε στο ίδιο Wi-Fi ή hotspot και δοκίμασε ξανά.`,
@@ -120,6 +121,7 @@ async function enter(connect, button) {
   busy = false;
 }
 
+let beat = null;
 async function createRoom(name) {
   game = new Game((ev) => { host.broadcast({ t: 'ev', ev }); onEvent(ev); });
   host = new Host({
@@ -130,7 +132,7 @@ async function createRoom(name) {
   code = await host.open();
   game.join(me, name);
   document.body.classList.add('host');
-  setInterval(() => {
+  beat = setInterval(() => {
     const before = game.phase;
     game.tick(Date.now());
     if (game.phase !== before || Date.now() - stateAt > 500) sync();
@@ -144,10 +146,10 @@ async function joinRoom(name) {
   if (code.length !== 5) throw { type: 'peer-unavailable' };
   client = new Client({
     code, pid: me, name,
-    onMessage: (m) => { if (m.t === 'state') onState(m.s); else if (m.t === 'ev') onEvent(m.ev); },
+    onMessage: (m) => { if (m.t === 'state') onState(m.s); else if (m.t === 'ev') onEvent(m.ev); else if (m.t === 'closed') goHome(explain({ type: 'closed' })); },
     onStatus: (s, reason) => {
       if (s === 'lost') toast(L`Χάθηκε η σύνδεση. Προσπαθώ ξανά…`, 0);
-      else if (s === 'refused') { toast(''); $('homeError').textContent = explain({ type: reason }); show('home'); }
+      else if (s === 'refused') goHome(explain({ type: reason }));
       else { toast(''); if (visionState === 1) send({ t: 'ready', cups: readStats().cups }); }
     },
   });
@@ -157,6 +159,43 @@ async function joinRoom(name) {
 
 $('create').onclick = () => enter(createRoom, $('create'));
 $('joinForm').onsubmit = (e) => { e.preventDefault(); enter(joinRoom, $('join')); };
+
+// ---------- Έξοδος ----------
+function leaveGame() { release(); setScope(false); arsenal.stop(); body.stop(); stopSwarm(); marks.clear(); noCrate(); }
+
+// Πίσω στην αρχική. Ο κωδικός μένει γραμμένος, για να ξαναμπείς με ένα πάτημα.
+function goHome(error = '') {
+  leaveGame();
+  $('code').value = client && !error ? code : '';
+  client?.close({ t: 'quit' });
+  clearInterval(beat);
+  host?.close({ t: 'closed' });
+  client = host = game = state = null;
+  scanning = null; photo = null; vision.scan = false;
+  document.body.classList.remove('host');
+  wakeLock?.release().catch(() => {}); wakeLock = null;
+  toast('');
+  $('homeError').textContent = error;
+  show('home');
+}
+
+// Ρωτάει πρώτα, για να μη φεύγει κανείς κατά λάθος. Το μεγάλο κουμπί είναι να μείνεις.
+function askLeave() {
+  if (solo) { endDrones(); return; }
+  if (!state) return;
+  release();
+  const inMatch = document.body.dataset.screen === 'game', others = state.players.filter((p) => p.online && p.id !== me).length;
+  if (!inMatch && !(game && others)) { goHome(); return; }
+  $('leaveTitle').textContent = !inMatch ? L`Κλείνει το δωμάτιο;` : game ? L`Τέλος του αγώνα;` : L`Φεύγεις από τον αγώνα;`;
+  $('leaveInfo').textContent = !inMatch ? L`Το έφτιαξες εσύ, οπότε θα βγουν και οι άλλοι.` : game ? L`Σταματά για όλους και γυρνάτε στο δωμάτιο. Αυτό το σκορ δεν μετράει.` : others > 1 ? L`Οι άλλοι συνεχίζουν. Ξαναμπαίνεις με τον ίδιο κωδικό.` : L`Ο αγώνας σταματά και αυτό το σκορ δεν μετράει.`;
+  $('stay').textContent = inMatch ? L`Συνέχισε` : L`Μείνε`;
+  $('goAway').textContent = !inMatch ? L`Κλείσε το` : game ? L`Πίσω στο δωμάτιο` : L`Φύγε`;
+  $('goAway').onclick = () => { if (inMatch && game) { if (game.abort()) sync(); $('leave').close(); } else goHome(); };
+  $('leave').showModal();
+}
+$('stay').onclick = () => $('leave').close();
+$('quit').onclick = askLeave;
+for (const b of document.querySelectorAll('.leave')) b.onclick = askLeave;
 
 // ---------- Στατιστικά, εκφωνητής, εγκατάσταση ----------
 $('voice').checked = voiceOn();
@@ -171,6 +210,10 @@ $('openStats').onclick = () => {
   show('stats');
 };
 $('closeStats').onclick = () => show('home');
+$('openHelp').onclick = () => show('help');
+$('openSettings').onclick = () => show('settings');
+for (const b of document.querySelectorAll('.back')) b.onclick = () => show('home');
+addEventListener('click', (e) => { if (e.target.closest('.page button')) play('empty'); }); // μόνο αφού ξεκλειδώσει ο ήχος, για να μην κόβει τη μουσική σου από την αρχική
 
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -202,6 +245,7 @@ async function loadVision() {
 function send(m) { if (solo) { if (m.t === 'throw') solo.grenades--; } else if (game) handle(me, m); else client?.send(m); }
 
 function handle(pid, m) { // τρέχει μόνο στο κινητό που έφτιαξε το δωμάτιο
+  if (!game) return;
   const now = Date.now();
   if (m.t === 'ready') game.setReady(pid, m.cups);
   else if (m.t === 'look') game.setLook(m.id, m.look);
@@ -212,6 +256,7 @@ function handle(pid, m) { // τρέχει μόνο στο κινητό που έ
   else if (m.t === 'sting') game.droneHit(pid, m.dmg, now);
   else if (m.t === 'downed') game.droneDown(pid);
   else if (m.t === 'crate') game.crate(pid, now);
+  else if (m.t === 'quit') game.quit(pid);
   else if (m.t === 'early') game.early(pid, now);
   else if (m.t === 'raised') game.setRaised(pid, m.on);
   else if (m.t === 'team') game.switchTeam(m.id);
@@ -236,7 +281,7 @@ function onState(s) {
   if (s.phase !== prev) {
     if (s.phase === 'countdown' || (s.phase === 'playing' && prev !== 'countdown')) beginMatch();
     else if (s.phase === 'ended') showResults();
-    else if (s.phase === 'lobby' && prev) openLobby();
+    else if (s.phase === 'lobby' && prev) { leaveGame(); openLobby(); }
   }
   if (s.phase === 'lobby') renderLobby(); else if (s.phase !== 'ended') renderHud();
 }
@@ -288,7 +333,7 @@ function renderLobby() {
       li.append(btn);
     }
     return li;
-  }));
+  }), ...Array.from({ length: RULES.maxPlayers - state.players.length }, () => Object.assign(document.createElement('li'), { className: 'empty', textContent: L`Ελεύθερη θέση` })));
   for (const b of $('modes').children) { b.setAttribute('aria-pressed', b.dataset.mode === state.mode); b.disabled = !game; }
   $('modeInfo').textContent = MODES[state.mode].info;
   const { played, total, table } = state.night;
@@ -307,9 +352,18 @@ function renderLobby() {
   }[state.missing] ?? (game ? L`Όλοι έτοιμοι.` : L`Όλοι έτοιμοι. Ξεκινά όποιος έφτιαξε το δωμάτιο.`);
 }
 
+// Εικονίδια των παιχνιδιών: στόχαστρο, σπαθιά, δύο μπλούζες, νύχια, αστέρι.
+const SHIRT = 'M8 4 3 6.5l1.4 4L6 10v9h8v-9l1.6.5 1.4-4L12 4c-.8 1.4-3.2 1.4-4 0z';
+const ICON = {
+  ffa: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/>',
+  duel: '<path d="M4 4l14 14M20 4 6 18M3 15.5 8.5 21M21 15.5 15.5 21"/>',
+  teams: `<path d="${SHIRT}" transform="translate(-1.5 0)"/><path d="M16.5 5.2 21.5 7l-1.4 4-1.6-.500V19H15"/>`,
+  zombies: '<path d="M4 4c.5 7 2.5 12 6 16M10 3.500c.5 7 2.8 12.5 6.5 16.500M16 4c.4 5.5 2 10 4.5 13"/>',
+  wanted: '<path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.100L6.4 20l1.2-6.200L3 9.500l6.3-.8z"/>',
+};
 $('modes').append(...Object.entries(MODES).map(([k, m]) => {
   const b = document.createElement('button');
-  b.dataset.mode = k; b.textContent = m.name;
+  b.dataset.mode = k; b.innerHTML = `<svg class="line" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`; b.append(m.name);
   b.onclick = () => send({ t: 'mode', mode: k });
   return b;
 }));
@@ -458,7 +512,6 @@ function dressDeck() {
   for (const b of $('arms').children) b.hidden = !can.includes(b.dataset.w);
   $('play').dataset.side = side ?? '';
   $('play').classList.toggle('noarms', can.length === 1);
-  $('quit').hidden = !solo;
   $('throw').hidden = state?.mode === 'duel' || side === 'zombie';
 }
 
@@ -773,6 +826,8 @@ function onEvent(ev) {
     if (ev.point) play('took');
   } else if (ev.e === 'denied' && onMe) { play('denied'); toast(ev.why === 'full' ? L`Είσαι ήδη γεμάτος` : L`Ξαναγεμίζει σε ${Math.ceil(ev.wait / 1000)}″`, 1400); }
   else if (ev.e === 'draw') { drawAt = performance.now(); play('draw'); navigator.vibrate?.(250); renderHud(); }
+  else if (ev.e === 'quit') feed(L`Έφυγε: ${nameOf(ev.by)}`);
+  else if (ev.e === 'stopped') toast(ev.by ? L`Σταμάτησε ο αγώνας, έφυγε: ${nameOf(ev.by)}` : L`Ο αγώνας σταμάτησε`, 3500);
   else if (ev.e === 'foul') { play('denied'); if (mine) say(L`Βιάστηκες!`, true); }
 }
 function clearWarning(id) { warnings.delete(id); if (!warnings.size) $('warn').classList.remove('on'); }
@@ -966,12 +1021,11 @@ function endDrones() {
 $('drones').onclick = startDrones;
 $('droneAgain').onclick = startDrones;
 $('droneHome').onclick = () => show('home');
-$('quit').addEventListener('pointerdown', () => { if (solo) endDrones(); });
 
 function cell(text, tag = 'td') { const el = document.createElement(tag); el.textContent = text; return el; }
 
 function showResults() {
-  release(); setScope(false); arsenal.stop(); body.stop(); stopSwarm(); marks.clear(); noCrate();
+  leaveGame();
   const w = state.winner, p = self();
   const won = !!w && (w.id === me || (w.side && w.side === p?.side));
   $('winner').textContent = !w ? L`Ισοπαλία` : won ? L`Νίκησες!` : w.id ? L`Νικητής: ${player(w.id)?.name ?? ''}` : { a: L`Νίκησε η ομάδα Α`, b: L`Νίκησε η ομάδα Β`, zombie: L`Νίκησαν τα ζόμπι`, human: L`Οι άνθρωποι άντεξαν` }[w.side];

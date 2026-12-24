@@ -131,6 +131,28 @@ export class Game {
     }
   }
 
+  // Έφυγε επίτηδες. Αν δεν μένει αντίπαλος, οι άλλοι γυρίζουν στο δωμάτιο, αλλιώς συνεχίζουν χωρίς αυτόν.
+  quit(id) {
+    const p = this.players.get(id);
+    if (!p) return;
+    if (this.phase === 'countdown' || this.phase === 'playing') {
+      const rest = this.#online().filter((q) => q !== p), has = (side) => rest.some((q) => q.side === side);
+      if (rest.length < 2 || (this.mode === 'teams' && !(has('a') && has('b'))) || (this.mode === 'zombies' && !has('zombie'))) { p.online = false; this.abort(id); return; }
+      this.emit({ e: 'quit', by: id });
+    }
+    this.leave(id);
+  }
+  // Ο αγώνας σταματά στη μέση, χωρίς νικητή και χωρίς βαθμούς.
+  abort(by = null) {
+    if (this.phase !== 'countdown' && this.phase !== 'playing') return false;
+    this.emit({ e: 'stopped', by });
+    this.phase = 'lobby';
+    this.duel = null;
+    this.live.clear();
+    for (const [id, p] of this.players) if (!p.online) this.players.delete(id);
+    return true;
+  }
+
   setLook(id, look) {
     const p = this.players.get(id);
     if (!p || this.phase !== 'lobby' || !validLook(look)) return false;

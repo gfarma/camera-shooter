@@ -114,3 +114,26 @@ test('drones: δύο μόνο σε όποιον προηγείται, ποτέ �
   const z = match('zombies', 3, { drones: true }); assert.equal(z.g.droneHit('a', 10, z.t), false); assert.ok(z.g.droneHit('b', 10, z.t)); assert.equal(z.p('b').side, 'human');
   const d = match('duel', 2, { drones: true }); assert.equal(d.g.droneHit('a', 10, d.t), false);
 });
+
+test('έξοδος: ο host σταματά τον αγώνα για όλους, χωρίς νικητή και χωρίς βαθμούς', () => {
+  const g = new Game();
+  for (const id of 'abc') { g.join(id, id); g.setLook(id, [[0, 0, 0, 1]]); g.setReady(id); }
+  assert.equal(g.abort(), false);
+  assert.ok(g.start(0)); g.tick(RULES.countdownMs + 1); g.leave('c');
+  assert.equal(g.abort(), true);
+  assert.equal(g.phase, 'lobby'); assert.equal(g.night.played, 0); assert.equal(g.winner, null);
+  assert.deepEqual([...g.players.keys()], ['a', 'b']);
+  assert.ok(g.start(1e6), 'ξαναξεκινά με τις ίδιες μπλούζες');
+});
+test('έξοδος: όσο μένουν αντίπαλοι ο αγώνας συνεχίζει, αλλιώς γυρίζουν στο δωμάτιο', () => {
+  const make = (mode, ids) => { const g = new Game(); for (const id of ids) { g.join(id, id); g.setLook(id, [[0, 0, 0, 1]]); g.setReady(id); } g.setMode(mode); assert.ok(g.start(0)); g.tick(RULES.countdownMs + 1); return g; };
+  const g = make('ffa', 'abc');
+  g.quit('c'); assert.equal(g.phase, 'playing'); assert.ok(g.join('c', 'c').ok, 'ξαναμπαίνει στον ίδιο αγώνα');
+  g.quit('c'); g.quit('b'); assert.equal(g.phase, 'lobby'); assert.deepEqual([...g.players.keys()], ['a']);
+  const t = make('teams', 'abc'), alone = [...t.players.values()].find((p, _, all) => all.filter((q) => q.side === p.side).length === 1);
+  t.quit(alone.id); assert.equal(t.phase, 'lobby');
+  const z = make('zombies', 'abcd'); z.quit([...z.players.values()].find((p) => p.side === 'zombie').id); assert.equal(z.phase, 'lobby');
+  const w = make('wanted', 'abc'); w.quit([...w.players.values()].find((p) => p.side === 'wanted').id);
+  assert.equal(w.phase, 'playing'); assert.equal([...w.players.values()].filter((p) => p.online && p.side === 'wanted').length, 1);
+  const d = make('duel', 'ab'); d.quit('b'); assert.equal(d.phase, 'lobby'); d.tick(9e5); assert.equal(d.phase, 'lobby');
+});

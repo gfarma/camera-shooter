@@ -49,6 +49,15 @@ export const EN = {
   'Δεν έγινε σύνδεση. Έλεγξε το internet και δοκίμασε ξανά.': 'Could not connect. Check your internet and try again.',
   'Χάθηκε η σύνδεση. Προσπαθώ ξανά…': 'Connection lost. Trying again…',
 
+  'Οδηγίες': 'How to play', 'Ρυθμίσεις': 'Settings', 'Κρατά τις χαμένες βολές, για να δεις τι πήγε στραβά.': 'Keeps your missed shots, so you can see what went wrong.',
+  'Ένας πατά «Νέο δωμάτιο». Οι άλλοι μπαίνουν με το QR ή τον κωδικό.': 'One player taps "New room". The others join with the QR or the code.',
+
+  // Έξοδος
+  'Φύγε από το δωμάτιο': 'Leave the room', 'Το δωμάτιο έκλεισε.': 'The room was closed.', 'Κλείνει το δωμάτιο;': 'Close the room?', 'Το έφτιαξες εσύ, οπότε θα βγουν και οι άλλοι.': 'You made it, so everyone else will leave too.', 'Μείνε': 'Stay', 'Κλείσε το': 'Close it',
+  'Τέλος του αγώνα;': 'End the match?', 'Σταματά για όλους και γυρνάτε στο δωμάτιο. Αυτό το σκορ δεν μετράει.': 'It stops for everyone and you all go back to the room. This score will not count.', 'Πίσω στο δωμάτιο': 'Back to the room',
+  'Φεύγεις από τον αγώνα;': 'Leave the match?', 'Οι άλλοι συνεχίζουν. Ξαναμπαίνεις με τον ίδιο κωδικό.': 'The others keep playing. You can come back with the same code.', 'Ο αγώνας σταματά και αυτό το σκορ δεν μετράει.': 'The match stops and this score will not count.', 'Συνέχισε': 'Keep playing', 'Φύγε': 'Leave',
+  'Έφυγε: {0}': '{0} left', 'Σταμάτησε ο αγώνας, έφυγε: {0}': 'The match stopped, {0} left', 'Ο αγώνας σταμάτησε': 'The match was stopped', 'Ελεύθερη θέση': 'Open slot',
+
   // Στατιστικά
   'Έτοιμος!': 'Ready!', 'Κούπες': 'Cups', 'Αγώνες': 'Matches', 'Νίκες': 'Wins', 'Θάνατοι': 'Deaths', 'Ευστοχία': 'Accuracy', 'Kills στη σειρά': 'Kill streak', 'Αγαπημένο όπλο': 'Favourite weapon',
   'Πιο γρήγορη μονομαχία': 'Fastest duel', 'Ρεκόρ με drones': 'Drone record', 'Κρατιούνται μόνο σε αυτό το κινητό.': 'Kept only on this phone.', 'Πίσω': 'Back',

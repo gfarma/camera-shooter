@@ -1,6 +1,6 @@
 // Σύνδεση κινητό με κινητό (WebRTC μέσω PeerJS). Αστέρι: όλοι μιλούν με όποιον έφτιαξε το δωμάτιο.
 /* global Peer */
-const PREFIX = 'camshooter-v7-';
+const PREFIX = 'camshooter-v9-';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const SILENCE_MS = 7000;
 const options = () => ({ debug: 1, ...(globalThis.PEER_OPTIONS ?? {}) });
@@ -45,7 +45,7 @@ export class Host {
   #accept(c) {
     let pid = null;
     c.on('data', (m) => {
-      if (!m || typeof m !== 'object') return;
+      if (this.closed || !m || typeof m !== 'object') return;
       c.seen = Date.now();
       if (pid) {
         if (this.conns.get(pid) === c && m.t !== 'ping') this.onMessage(pid, m);
@@ -67,7 +67,16 @@ export class Host {
     if (this.conns.get(pid) !== c) return;
     this.conns.delete(pid);
     c.close();
+    if (this.closed) return;
     this.onLeave(pid);
+  }
+
+  // Το last φεύγει πρώτα, και η σύνδεση κλείνει λίγο μετά για να προλάβει να φτάσει.
+  close(last) {
+    this.closed = true;
+    clearInterval(this.timer);
+    if (last) this.broadcast(last);
+    setTimeout(() => { this.peer?.destroy(); this.conns.clear(); }, last ? 400 : 0);
   }
 
   broadcast(m) { for (const c of this.conns.values()) if (c.open) c.send(m); }
@@ -112,6 +121,7 @@ export class Client {
       this.peer.on('error', fail);
       c.on('open', () => c.send({ t: 'join', pid: this.pid, name: this.name }));
       c.on('data', (m) => {
+        if (this.closed) return;
         this.seen = Date.now();
         if (m.t === 'welcome') {
           clearTimeout(t); this.peer.off('error', fail);
@@ -131,11 +141,18 @@ export class Client {
     const old = this.conn; this.conn = null; old?.close();
     while (!this.closed) {
       try { await this.#connect(); break; } catch (e) {
-        if (this.closed) this.onStatus('refused', e.type);
+        if (this.closed) { if (e.message === 'refused') this.onStatus('refused', e.type); }
         else await new Promise((r) => setTimeout(r, 2000));
       }
     }
     this.retrying = false;
+  }
+
+  close(last) {
+    this.closed = true;
+    clearInterval(this.timer);
+    if (last) this.send(last);
+    setTimeout(() => { this.conn = null; this.peer?.destroy(); }, last ? 400 : 0);
   }
 
   send(m) { if (this.conn?.open) this.conn.send(m); }
