@@ -16,7 +16,7 @@ const MISSIONS = {
   run: { text: 'Κάνε 3 kills χωρίς να πεθάνεις', need: 3, now: (p) => p.feats.run },
   guns: { text: 'Κάνε kill με 3 διαφορετικά όπλα', need: 3, now: (p) => Object.keys(p.feats.guns).length },
   low: { text: 'Κάνε ένα kill με 30 ζωή ή κάτω', need: 1, kill: (e) => e.by.hp > 0 && e.by.hp <= 30 },
-  drones: { text: 'Ρίξε 4 drones', need: 4, drones: true, now: (p) => p.downed },
+  drones: { text: 'Ρίξε 4 εχθρούς του υπολογιστή', need: 4, drones: true, now: (p) => p.downed },
   revenge: { text: 'Πάρε εκδίκηση από όποιον σε σκότωσε', need: 1, foes: 2, now: (p) => p.feats.revenge },
   leader: { text: 'Χτύπα στο κεφάλι όποιον είναι πρώτος', need: 1, foes: 2, ffa: true, hit: (e) => e.head && e.first },
   face: { text: 'Χτύπα στο κεφάλι τον παίκτη {0}', need: 1, foes: 2, target: true, hit: (e, m) => e.head && e.to.id === m.who },

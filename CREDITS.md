@@ -21,6 +21,10 @@
 
 Το drone βγήκε με το `tools/render_drone.py`, βαμμένο σε σκούρο χρώμα και με έλικες σε κίνηση.
 
+### Εχθροί
+
+Σκύλος, λύκος, τανκ και ένοπλος από τον [Quaternius](https://quaternius.com), με άδεια CC0: [Ultimate Animated Animals](https://quaternius.com/packs/ultimateanimatedanimals.html), [Animated Tanks](https://quaternius.com/packs/animatedtanks.html), [Ultimate Modular Men](https://quaternius.com/packs/ultimatemodularcharacters.html). Αλλαγές: γούνα, νέα χρώματα, κουκούλα, όπλο, πόζες και φωτισμός (`tools/render_foes.py`, `tools/pack_foes.py`).
+
 Φωτισμός: [Kloofendal 43d Clear (Pure Sky)](https://polyhaven.com/a/kloofendal_43d_clear_puresky) από το Poly Haven, CC0.
 
 ## Ήχοι
@@ -34,3 +38,5 @@
 Η έκρηξη είναι οι ίδιες εγγραφές βολών, σε αργή ταχύτητα. Τα υπόλοιπα (χτυπήματα, ειδοποιήσεις) είναι δικά μας.
 
 Οι σφαίρες στον τοίχο και οι εξοστρακισμοί βγήκαν με το `tools/make_impacts.py`, επίσης από εγγραφές CC0: [Rifle ricochets](https://freesound.org/people/craigsmith/sounds/675955/) και [Bullets flying overhead and hitting objects](https://freesound.org/people/craigsmith/sounds/675946/) του craigsmith, [Bullet Hits](https://freesound.org/s/161001/) και [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx).
+
+Γάβγισμα, γρύλισμα και πέσιμο βγήκαν με το `tools/make_foe_sounds.py` από εγγραφές CC0 του OpenGameArt, μέσα από το πακέτο [game-sound-effects](https://www.npmjs.com/package/game-sound-effects).
