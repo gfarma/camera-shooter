@@ -23,7 +23,14 @@
 
 ### Εχθροί
 
-Σκύλος, λύκος, τανκ και ένοπλος από τον [Quaternius](https://quaternius.com), με άδεια CC0: [Ultimate Animated Animals](https://quaternius.com/packs/ultimateanimatedanimals.html), [Animated Tanks](https://quaternius.com/packs/animatedtanks.html), [Ultimate Modular Men](https://quaternius.com/packs/ultimatemodularcharacters.html). Αλλαγές: γούνα, νέα χρώματα, κουκούλα, όπλο, πόζες και φωτισμός (`tools/render_foes.py`, `tools/pack_foes.py`).
+| Εχθρός | Μοντέλο | Δημιουργός | Άδεια |
+|---|---|---|---|
+| Ένοπλος | [Rocketbox Military_Male_01](https://github.com/microsoft/Microsoft-Rocketbox) | Microsoft | MIT |
+| Το τουφέκι του | [fps animated carbine](https://sketchfab.com/3d-models/fps-animated-carbine-62977bb4c53047a185b9f3a0cdf56b87) | DJMaesen | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Λύκος, σκύλος | [Λύκος του 0 A.D.](https://github.com/0ad/0ad) | Wildfire Games | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| Τανκ (σκάφος, ερπύστριες) | [M113 του Project Chrono](https://github.com/projectchrono/chrono) | Project Chrono Development Team | BSD 3-Clause |
+
+Αλλαγές: γούνα, μάτια, νέα χρώματα στη στολή, κουκούλα, πόζες, πύργος και βάψιμο στο τανκ, φωτισμός (`tools/foes/`). Οι εικόνες `img/foe-wolf.webp` και `img/foe-dog.webp` δίνονται κι αυτές με CC BY-SA 3.0. Τα κείμενα των αδειών MIT και BSD είναι στο [licenses/foes.txt](licenses/foes.txt).
 
 Φωτισμός: [Kloofendal 43d Clear (Pure Sky)](https://polyhaven.com/a/kloofendal_43d_clear_puresky) από το Poly Haven, CC0.
 
