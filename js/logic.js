@@ -53,7 +53,7 @@ export const STATION_WAIT = 40000;
 export const CRATE = { below: 30, heal: 40, perMatch: 2, everyMs: 40000, lifeMs: 10000, holdMs: 1000 };
 const crateFor = (mode, p) => mode !== 'duel' && !!p?.alive && p.side !== 'zombie' && p.side !== 'wanted'; // ο καταζητούμενος έχει ήδη τριπλή ζωή
 export const crateDue = (mode, p, used, since) => crateFor(mode, p) && p.hp <= CRATE.below && used < CRATE.perMatch && since >= CRATE.everyMs;
-export const DRONE = { heal: 15, perPoint: 3, maxHit: 18 }; // drones, ζώα, ένοπλοι και τανκ μέσα στον αγώνα
+export const DRONE = { heal: 15, perPoint: 3, maxHit: 18, everyMs: 3000, tankMs: 9000, slackMs: 9000 }; // drones, ζώα, ένοπλοι και τανκ μέσα στον αγώνα
 
 // Γεμάτο έως fullRange, πέφτει σταδιακά, μηδέν μετά το zeroRange.
 function falloff(dist, max, min, fullRange, zeroRange) {
@@ -76,10 +76,11 @@ export function allies(mode, a, b) {
   return mode === 'wanted' && a.side === 'hunter' && b.side === 'hunter';
 }
 
-const cleanName = (n) => String(n ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14) || L`Παίκτης`;
-const validLook = (l) => Array.isArray(l) && l.length >= 1 && l.length <= 4 && l.every((c) => Array.isArray(c) && c.length === 4 && c.every((x) => typeof x === 'number' && x >= 0 && x <= 1));
+// Χωρίς αόρατους χαρακτήρες και χωρίς όσους γυρίζουν ανάποδα το κείμενο γύρω τους.
+const cleanName = (n) => (typeof n === 'string' ? n : '').replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff<>]/g, '').trim().slice(0, 14) || L`Παίκτης`;
+export const validLook = (l) => Array.isArray(l) && l.length >= 1 && l.length <= 4 && l.every((c) => Array.isArray(c) && c.length === 4 && c.every((x) => typeof x === 'number' && x >= 0 && x <= 1));
 
-const TIMES = ['respawnAt', 'diedAt', 'shieldUntil', 'lastShot', 'ammoUntil', 'doubleUntil', 'stung', 'crateAt'];
+const TIMES = ['respawnAt', 'diedAt', 'shieldUntil', 'lastShot', 'ammoUntil', 'doubleUntil', 'stung', 'crateAt', 'preyAt'];
 
 export class Game {
   constructor(emit = () => {}, random = Math.random) {
@@ -117,7 +118,7 @@ export class Game {
     this.players.set(id, {
       id, name: cleanName(name), look: null, online: true, ready: false, team: side, side: null,
       hp: RULES.maxHp, maxHp: RULES.maxHp, alive: true, kills: 0, deaths: 0, score: 0, grenades: GRENADE.perLife,
-      respawnAt: 0, diedAt: -Infinity, shieldUntil: 0, lastShot: 0, ammoUntil: 0, doubleUntil: 0, raised: false, out: false, downed: 0, stung: 0,
+      respawnAt: 0, diedAt: -Infinity, shieldUntil: 0, lastShot: 0, ammoUntil: 0, doubleUntil: 0, raised: false, out: false, downed: 0, stung: 0, preyAt: 0,
       cups: 0, title: null, nemesis: null, bitten: 0, feats: blankFeats(), mission: null,
     });
     return { ok: true };
@@ -185,7 +186,7 @@ export class Game {
   start(now) {
     if (!this.canStart()) return false;
     for (const p of this.players.values()) {
-      Object.assign(p, { side: this.mode === 'teams' ? p.team : null, kills: 0, deaths: 0, score: 0, respawnAt: 0, diedAt: -Infinity, lastShot: 0, raised: false, out: false, downed: 0, stung: 0, crates: 0, crateAt: -Infinity, title: null, nemesis: null, bitten: 0, feats: blankFeats() });
+      Object.assign(p, { side: this.mode === 'teams' ? p.team : null, kills: 0, deaths: 0, score: 0, respawnAt: 0, diedAt: -Infinity, lastShot: 0, raised: false, out: false, downed: 0, stung: 0, preyAt: 0, crates: 0, crateAt: -Infinity, title: null, nemesis: null, bitten: 0, feats: blankFeats() });
       this.#revive(p, 0);
       p.shieldUntil = 0;
     }
@@ -364,9 +365,10 @@ export class Game {
     }
     return true;
   }
-  droneDown(id, foe = 'drone') {
+  droneDown(id, foe, now) {
     const p = this.#droneTarget(id);
-    if (!p) return false;
+    if (!p || p.preyAt - now > DRONE.slackMs) return false; // τόσοι εχθροί δεν έρχονται ποτέ τόσο γρήγορα
+    p.preyAt = Math.max(p.preyAt, now) + (foe === 'tank' ? DRONE.tankMs : DRONE.everyMs);
     p.downed++;
     p.hp = Math.min(p.maxHp, p.hp + DRONE.heal);
     const point = foe === 'tank' || p.downed % DRONE.perPoint === 0; // το τανκ δίνει πόντο μόνο του

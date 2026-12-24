@@ -8,7 +8,7 @@ export const dec = english ? '.' : ','; // υποδιαστολή
 // L`Γύρος ${3}` ή L('Γύρος {0}', 3)
 export function L(text, ...args) {
   const key = Array.isArray(text) ? text.reduce((s, p, i) => `${s}{${i - 1}}${p}`) : String(text);
-  return ((english && EN[key]) || key).replace(/\{(\d)\}/g, (_, i) => args[i]);
+  return ((english && Object.hasOwn(EN, key) && EN[key]) || key).replace(/\{(\d)\}/g, (_, i) => args[i]);
 }
 
 export function setLang(to) { try { localStorage.lang = to; } catch { return; } location.reload(); }

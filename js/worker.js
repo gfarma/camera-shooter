@@ -5,6 +5,10 @@ import { Detector } from './detector.js';
 // Χωρίς αυτό το δεύτερο μοντέλο αποτυγχάνει και η αναγνώριση καταλήγει στην κύρια σελίδα, όπου παγώνει την εικόνα.
 self.import = async (url) => { self.ModuleFactory = (await import(url)).default; };
 
+// Το MediaPipe στέλνει στατιστικά χρήσης στη Google κάθε λεπτό. Από εδώ δεν φεύγει τίποτα: επιτρέπονται μόνο τα δικά μας αρχεία.
+const ownFetch = self.fetch.bind(self);
+self.fetch = (what, how) => (new URL(what?.url ?? what, self.location.href).origin === self.location.origin ? ownFetch(what, how) : Promise.reject(new TypeError('blocked')));
+
 const detector = new Detector();
 self.onmessage = async ({ data: m }) => {
   try {

@@ -1,7 +1,8 @@
 import { L, english, dec, setLang, translatePage } from './lang.js';
 import { Game, DRONE, WEAPONS, GUNS, GRENADE, RULES, MODES, STATIONS, CRATE, crateDue, shotDamage, weaponsFor, allies } from './logic.js';
 import { MISSION } from './missions.js';
-import { Host, Client, cleanCode } from './net.js';
+import { Host, Client, cleanCode, newKey, isKey, idOf } from './net.js';
+import { validState, validEvent } from './guard.js';
 import { Vision, openCamera, keepCamera } from './vision.js';
 import { TOO_DARK, learnLook, lookName, compare, twins, ALIKE, aimAt, boxQuad } from './vision-math.js';
 import { unlock, play, hush, hum } from './sound.js';
@@ -32,7 +33,10 @@ function shirt(look) {
   const stops = [...look].sort((x, y) => y[3] - x[3]).map(([r, g, b, w]) => `rgb(${[r, g, b].map((x) => Math.round(x * 255)).join(' ')}) ${at}% ${(at += (100 * w) / total)}%`);
   return `linear-gradient(${stops.join(', ')})`;
 }
-const me = sessionStorage.pid ||= Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => n.toString(16).padStart(2, '0')).join('');
+if (!isKey(sessionStorage.key)) sessionStorage.key = newKey();
+const key = sessionStorage.key;                 // το ξέρει μόνο αυτό το κινητό και όποιο τρέχει το παιχνίδι
+let me = '';                                    // το αποτύπωμα του κλειδιού, που το βλέπουν όλοι
+const known = globalThis.crypto?.subtle ? idOf(key).then((id) => { me = id; }) : Promise.resolve(); // χωρίς https δεν ανοίγει ούτε η κάμερα
 
 let game = null, host = null, client = null;   // game και host υπάρχουν μόνο σε όποιον έφτιαξε το δωμάτιο
 let code = '', state = null, stateAt = 0, visionState = 0, busy = false;
@@ -119,6 +123,7 @@ async function enter(connect, button) {
   button.textContent = L`Σύνδεση…`;
   try {
     if (!$('cam').srcObject) { await openCamera($('cam')); keepCamera($('cam')); }
+    await known;
     await connect(name);
     loadVision();
   } catch (e) {
@@ -146,7 +151,7 @@ function backUp() {
 
 async function startHost(load, roomCode, epoch) {
   const h = new Host({
-    onJoin: (pid, n) => { const r = game.join(pid, n); if (r.ok) setTimeout(() => { sync(); if (game) backUp(); }, 0); return r; },
+    onJoin: (pid, n) => { if (pid === me) return { ok: false, reason: 'self' }; const r = game.join(pid, n); if (r.ok) setTimeout(() => { sync(); if (game) backUp(); }, 0); return r; },
     onLeave: (pid) => { game.leave(pid); sync(); },
     onMessage: handle,
     onYield: (next) => { stopHost(); follow(next).resume(); },
@@ -176,8 +181,8 @@ function stopHost() {
 
 function follow(epoch) {
   client = new Client({
-    code, epoch, pid: me, name: $('name').value.trim(),
-    onMessage: (m) => { if (m.t === 'state') onState(m.s); else if (m.t === 'ev') onEvent(m.ev); else if (m.t === 'save') { saved = m.g; remember(client.epoch); } else if (m.t === 'closed') goHome(explain({ type: 'closed' })); },
+    code, epoch, key, name: $('name').value.trim(),
+    onMessage: (m) => { if (m.t === 'state') { if (validState(m.s)) onState(m.s); } else if (m.t === 'ev') { if (validEvent(m.ev)) onEvent(m.ev); } else if (m.t === 'save') { saved = m.g; remember(client.epoch); } else if (m.t === 'closed') goHome(explain({ type: 'closed' })); },
     onStatus: (st, reason) => {
       if (st === 'lost') toast(L`Χάθηκε η σύνδεση. Προσπαθώ ξανά…`, 0);
       else if (st === 'refused') goHome(explain({ type: reason }));
@@ -332,6 +337,7 @@ async function loadVision() {
 // ---------- Μηνύματα ----------
 function send(m) { if (solo) { if (m.t === 'throw') solo.grenades--; } else if (game) handle(me, m); else client?.send(m); }
 
+const foeOf = (foe) => (typeof foe === 'string' && Object.hasOwn(FOES, foe) ? foe : 'drone');
 function handle(pid, m) { // τρέχει μόνο στο κινητό που έφτιαξε το δωμάτιο
   if (!game) return;
   const now = Date.now();
@@ -341,13 +347,13 @@ function handle(pid, m) { // τρέχει μόνο στο κινητό που έ
   else if (m.t === 'throw') game.throwGrenade(pid, now);
   else if (m.t === 'boom') game.explode(pid, m.hits, now);
   else if (m.t === 'take') game.take(pid, m.kind, now);
-  else if (m.t === 'sting') game.droneHit(pid, m.dmg, now, FOES[m.foe] ? m.foe : 'drone');
-  else if (m.t === 'downed') game.droneDown(pid, m.foe);
+  else if (m.t === 'sting') game.droneHit(pid, m.dmg, now, foeOf(m.foe));
+  else if (m.t === 'downed') game.droneDown(pid, foeOf(m.foe), now);
   else if (m.t === 'crate') game.crate(pid, now);
   else if (m.t === 'quit') { game.quit(pid); backUp(); }
   else if (m.t === 'early') game.early(pid, now);
   else if (m.t === 'raised') game.setRaised(pid, m.on);
-  else if (m.t === 'team') game.switchTeam(m.id);
+  else if (m.t === 'team' && (m.id === pid || pid === me)) game.switchTeam(m.id);
   else if (m.t === 'mode' && pid === me) game.setMode(m.mode);
   else if (m.t === 'stations' && pid === me) game.setStations(m.on);
   else if (m.t === 'drones' && pid === me) game.setDrones(m.on);
@@ -701,7 +707,7 @@ function shoot() {
 
 // Η λάμψη φωτίζει τον χώρο, πιο πολύ στο σκοτάδι. Ποτέ πάνω από τρεις φορές το δευτερόλεπτο: περισσότερες ενοχλούν και είναι επικίνδυνες για όποιον έχει φωτοευαισθησία.
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let flashAt = -1e4;
+let flashAt = -1e4, blastAt = -1e4;
 function flash(w) {
   const now = performance.now();
   if (calm || now - flashAt < 340) return;
@@ -944,7 +950,7 @@ function onEvent(ev) {
     clearWarning(ev.by);
     play(mine ? 'boom' : 'boom-far');
     fx.explosion(mine ? 0.85 : 0.3, mine);
-    if (mine) $('blast').animate([{ opacity: 0.9 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
+    if (mine && performance.now() - blastAt > 340) { blastAt = performance.now(); $('blast').animate([{ opacity: 0.9 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' }); }
   } else if (ev.e === 'infected') {
     play('infected');
     feed(L`${onMe ? L`Έγινες` : L`${nameOf(ev.to)} έγινε`} ζόμπι`);
@@ -1114,6 +1120,7 @@ async function startDrones() {
   try {
     if (!$('cam').srcObject) { await openCamera($('cam')); keepCamera($('cam')); }
     const allowed = await sensors;
+    await known;
     state = { phase: 'playing', mode: 'drones', stations: false, players: [{ id: me, name: L`Εσύ`, look: null, online: true, side: null, hp: 100, maxHp: 100, alive: true, score: 0, kills: 0, deaths: 0, grenades: 2, ammoFor: 0, doubleFor: 0 }] };
     stateAt = Date.now();
     solo = new Drones({

@@ -2,6 +2,7 @@
 <html lang="el">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Σταθμοί, Camera Shooter</title>
 <link rel="icon" href="img/icon-192.png">
@@ -25,23 +26,10 @@ article p { font-size: 32px; font-weight: 700; }
 <header>
   <h1>Σταθμοί για τους τοίχους</h1>
   <p>Τύπωσε τις τέσσερις σελίδες και κόλλησέ τις στο ύψος του στήθους, μακριά τη μία από την άλλη. Στο παιχνίδι στάσου έως 1,5 μέτρο, σημάδεψε το σχέδιο και πάτα «Πάρε». Κάθε σταθμός ξαναγεμίζει σε 40 δευτερόλεπτα, για όλους μαζί.</p>
-  <button onclick="print()">Τύπωσε</button>
+  <button>Τύπωσε</button>
 </header>
 <main></main>
 <script src="vendor/qrcode.js"></script>
-<script type="module">
-import { STATIONS } from './js/logic.js';
-import { translatePage } from './js/lang.js';
-translatePage();
-document.querySelector('main').append(...Object.entries(STATIONS).map(([kind, s]) => {
-  const q = qrcode(1, 'M');
-  q.addData(`CS-${kind.toUpperCase()}`, 'Alphanumeric'); q.make();
-  const a = document.createElement('article');
-  a.innerHTML = `<h2></h2>${q.createSvgTag({ cellSize: 8, margin: 16, scalable: true })}<p></p>`;
-  a.querySelector('h2').textContent = s.name;
-  a.querySelector('p').textContent = s.gives;
-  return a;
-}));
-</script>
+<script type="module" src="js/stations.js"></script>
 </body>
 </html>

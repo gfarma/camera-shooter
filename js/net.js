@@ -1,7 +1,7 @@
 // Σύνδεση κινητό με κινητό (WebRTC μέσω PeerJS). Αστέρι: όλοι μιλούν με ένα κινητό, τον host.
 // Αν ο host χαθεί, συνεχίζει άλλο κινητό με τον ίδιο κωδικό και επόμενο αριθμό (epoch), γιατί το παλιό όνομα μένει πιασμένο ως ένα λεπτό.
 /* global Peer */
-const PREFIX = 'camshooter-v15-';
+const PREFIX = 'camshooter-v16-';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const SILENCE_MS = 7000, HOST_SILENCE_MS = 4000; // ο host μιλά κάθε μισό δευτερόλεπτο, άρα η σιωπή του φαίνεται πιο γρήγορα
 const options = () => ({ debug: 1, ...(globalThis.PEER_OPTIONS ?? {}) });
@@ -12,6 +12,19 @@ export const cleanCode = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]
 // Αν κόλλησε αυτό το κινητό, σιωπούσαν όλοι μόνο γι' αυτό: δεν φταίει η σύνδεση. Λέει πόσα ms χάθηκαν από την προηγούμενη κλήση.
 const STALL_MS = 2500;
 function stallMeter() { let last = Date.now(); return () => { const gap = Date.now() - last; last += gap; return gap > STALL_MS ? gap : 0; }; }
+
+// Κάθε κινητό έχει ένα μυστικό κλειδί. Οι άλλοι παίκτες βλέπουν μόνο το αποτύπωμά του.
+const hex = (bytes) => Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('');
+export const newKey = () => hex(crypto.getRandomValues(new Uint8Array(16)));
+export const isKey = (k) => typeof k === 'string' && /^[0-9a-f]{32}$/.test(k);
+export const idOf = async (key) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))).slice(0, 16);
+
+// Πόσα μηνύματα δέχεται από μία σύνδεση: ως 40 το δευτερόλεπτο, με περιθώριο για όσα έρχονται μαζεμένα μετά από κόλλημα.
+export function meter(perSecond = 40, burst = 400) {
+  let left = burst, at = Date.now();
+  return () => { const now = Date.now(); left = Math.min(burst, left + ((now - at) / 1000) * perSecond) - 1; at = now; return left < -5 * burst ? 'cut' : left < 0 ? 'skip' : 'ok'; };
+}
+const MAX_WAITING = 30, JOIN_MS = 20000; // συνδέσεις που δεν έχουν μπει ακόμα στο δωμάτιο
 
 const address = (code, epoch) => PREFIX + code + (epoch ? `-${epoch}` : '');
 
@@ -71,6 +84,7 @@ export class Host {
   constructor({ onMessage, onJoin, onLeave, onYield }) {
     Object.assign(this, { onMessage, onJoin, onLeave, onYield });
     this.conns = new Map();
+    this.waiting = new Set();
     this.closed = false;
     this.aloneAt = 0; // πότε έμεινε χωρίς κανέναν, 0 αν δεν είχε ποτέ παίκτες ή έχει τώρα
   }
@@ -110,26 +124,36 @@ export class Host {
   }
 
   #accept(c) {
-    let pid = null;
-    c.on('data', (m) => {
+    if (c.serialization !== 'json' || this.waiting.size >= MAX_WAITING) { c.close(); return; }
+    let pid = null, joining = false;
+    const count = meter(), late = setTimeout(() => { if (!pid) c.close(); }, JOIN_MS);
+    this.waiting.add(c);
+    c.on('data', async (m) => {
       if (this.closed || !m || typeof m !== 'object') return;
+      const load = count();
+      if (load !== 'ok') { if (load === 'cut') c.close(); return; }
       c.seen = Date.now();
       if (pid) {
         if (this.conns.get(pid) === c && m.t !== 'ping') this.onMessage(pid, m);
         return;
       }
       if (m.t === 'probe') { c.send({ t: 'here', others: this.conns.size }); return; }
-      if (m.t !== 'join' || typeof m.pid !== 'string' || !/^[a-z0-9]{8,24}$/.test(m.pid)) return;
-      const r = this.onJoin(m.pid, m.name);
+      if (m.t !== 'join' || joining || !isKey(m.key)) return;
+      joining = true;
+      const id = await idOf(m.key);
+      if (this.closed || !c.open) return;
+      c.seen = Date.now();
+      const r = this.onJoin(id, m.name);
       if (!r.ok) { c.send({ t: 'refused', reason: r.reason }); setTimeout(() => c.close(), 800); return; }
-      pid = m.pid;
+      pid = id;
+      this.waiting.delete(c); clearTimeout(late);
       const old = this.conns.get(pid);
       this.conns.set(pid, c);
       this.aloneAt = 0;
       if (old && old !== c) old.close();
       c.send({ t: 'welcome' });
     });
-    c.on('close', () => { if (pid) this.#drop(pid, c); });
+    c.on('close', () => { this.waiting.delete(c); clearTimeout(late); if (pid) this.#drop(pid, c); });
   }
 
   #drop(pid, c) {
@@ -158,8 +182,8 @@ export class Host {
 export class Client {
   // onMessage(msg), onStatus('ok' | 'lost' | 'refused', reason)
   // onLead(tries): ο host δεν απαντά μετά από τόσες προσπάθειες. Αν επιστρέψει true, αναλαμβάνει αυτό το κινητό.
-  constructor({ code, epoch = 0, pid, name, onMessage, onStatus, onLead }) {
-    Object.assign(this, { code, epoch, pid, name, onMessage, onStatus, onLead });
+  constructor({ code, epoch = 0, key, name, onMessage, onStatus, onLead }) {
+    Object.assign(this, { code, epoch, key, name, onMessage, onStatus, onLead });
     this.closed = false;
     this.seen = 0;
   }
@@ -197,7 +221,7 @@ export class Client {
       const fail = (e) => { clearTimeout(t); c.close(); no(e); };
       const t = setTimeout(() => fail(Object.assign(new Error('timeout'), { type: 'unreachable' })), 6000);
       c.on('data', (m) => {
-        if (this.closed) return;
+        if (this.closed || !m || typeof m !== 'object') return;
         this.seen = Date.now();
         if (m.t === 'welcome') {
           clearTimeout(t);
@@ -207,7 +231,7 @@ export class Client {
         } else if (m.t !== 'here') this.onMessage(m);
       });
       c.on('close', () => { if (this.conn === c) this.#retry(); });
-      c.send({ t: 'join', pid: this.pid, name: this.name });
+      c.send({ t: 'join', key: this.key, name: this.name });
     });
   }
 

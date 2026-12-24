@@ -103,8 +103,8 @@ test('drones στον αγώνα: χτυπούν, σκοτώνουν χωρίς 
   assert.ok(g.droneHit('a', 10, t)); assert.equal(p('a').hp, 90);
   assert.equal(g.droneHit('a', 10, t + 100), false);
   assert.ok(g.droneHit('a', 9999, t + 1000)); assert.equal(p('a').hp, 72);
-  g.droneDown('a'); assert.equal(p('a').hp, 87); g.droneDown('a'); assert.deepEqual([p('a').hp, p('a').score], [100, 0]);
-  g.droneDown('a'); assert.deepEqual([p('a').score, events.at(-1).point], [1, true]);
+  g.droneDown('a', 'drone', t); assert.equal(p('a').hp, 87); g.droneDown('a', 'drone', t); assert.deepEqual([p('a').hp, p('a').score], [100, 0]);
+  g.droneDown('a', 'drone', t); assert.deepEqual([p('a').score, events.at(-1).point], [1, true]);
   for (let i = 0; i < 8; i++) g.droneHit('b', 18, t + 5000 + i * 1000);
   assert.deepEqual([p('b').alive, p('b').deaths, p('a').score, events.at(-1).by], [false, 1, 1, null]);
   assert.equal(match('ffa', 2).g.droneHit('a', 10, t), false);

@@ -68,8 +68,8 @@ test('αποστολές: drones μόνο όταν υπάρχουν στον α�
   const pick = (drones) => { const seen = new Set(); for (let i = 0; i < 300; i++) seen.add(pickMission({ mode: 'ffa', drones, foes: [{ id: 'b', name: 'b' }], taken: [], random: Math.random }).id); return seen; };
   assert.ok(pick(true).has('drones')); assert.ok(!pick(false).has('drones'));
   for (const id of ['leader', 'face', 'hunt', 'revenge']) assert.ok(!pick(true).has(id), `${id} με δύο παίκτες`);
-  const { g, give, p, won } = match('ffa', 2, true); give('a', 'drones');
-  for (let i = 0; i < 4; i++) g.droneDown('a');
+  const { g, give, p, won, t } = match('ffa', 2, true); give('a', 'drones');
+  for (let i = 0; i < 4; i++) g.droneDown('a', 'drone', t);
   assert.equal(won('a'), 1); assert.equal(p('a').score, Math.floor(4 / DRONE.perPoint) + MISSION.points);
 });
 test('αποστολές: αν φύγει ο στόχος, βγαίνει άλλη, εκτός αν είχε ήδη πετύχει', () => {

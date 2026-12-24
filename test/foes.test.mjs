@@ -20,8 +20,8 @@ test('ο αγώνας λέει ποιος σε σκότωσε, και το τα�
   g.setDrones(true); assert.ok(g.start(0)); for (const p of g.players.values()) p.mission = null; g.tick(RULES.countdownMs);
   const t = RULES.countdownMs + 10000, a = g.players.get('a');
   g.droneHit('b', 14, t, 'wolf'); assert.equal(events.at(-1).foe, 'wolf');
-  g.droneDown('a', 'dog'); assert.equal(a.score, 0);
-  g.droneDown('a', 'tank'); assert.equal(a.score, 1); assert.ok(events.some((e) => e.e === 'downed' && e.point)); assert.equal(DRONE.perPoint, 3);
+  g.droneDown('a', 'dog', t); assert.equal(a.score, 0);
+  g.droneDown('a', 'tank', t); assert.equal(a.score, 1); assert.ok(events.some((e) => e.e === 'downed' && e.point)); assert.equal(DRONE.perPoint, 3);
 });
 
 // Τρέχει η αληθινή κίνηση, με ψεύτικη οθόνη και ρολόι.
