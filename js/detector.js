@@ -1,5 +1,5 @@
 // Το βαρύ κομμάτι της αναγνώρισης. Τρέχει σε worker, ή στην κύρια σελίδα αν ο browser δεν το υποστηρίζει.
-import { torsoColors, boxQuad } from './vision-math.js';
+import { torsoColors, boxQuad, brightness, relight } from './vision-math.js';
 
 async function fetchWithProgress(url, type, onBytes) {
   const res = await fetch(url);
@@ -91,12 +91,14 @@ export class Detector {
         p.pts = pts.filter((l) => inside(p.box, center(l))).sort((a, b) => Math.abs(center(a).x - p.box.x - p.box.w / 2) - Math.abs(center(b).x - p.box.x - p.box.w / 2))[0] ?? null;
       }
     }
+    const light = brightness(img);
     for (const p of people) {
       const px = (q) => ({ x: q.x * W, y: q.y * H });
       p.colors = torsoColors(img, (p.pts ? [p.pts[11], p.pts[12], p.pts[24], p.pts[23]] : boxQuad(p.box)).map(px));
       if (p.colors.length < 50 && p.box) p.colors = torsoColors(img, boxQuad(p.box).map(px)); // κορμός σχεδόν εκτός εικόνας
+      p.colors = relight(p.colors, light);
     }
-    return people.filter((p) => p.colors.length >= 50);
+    return Object.assign(people.filter((p) => p.colors.length >= 50), { light });
   }
 }
 

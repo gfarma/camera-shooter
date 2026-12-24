@@ -174,6 +174,7 @@ export class Arsenal {
 
   #tick(now) {
     this.#raf = requestAnimationFrame((t) => this.#tick(t));
+    if (now - this.#last < 10.5) return; // οθόνες 120 Hz: τα μισά καρέ φτάνουν
     const gap = now - this.#last, dt = Math.min(0.05, gap / 1000);
     this.#last = now;
     if (!this.#now || !this.ready) return;

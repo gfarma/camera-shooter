@@ -29,6 +29,7 @@ export const hasMissions = (mode) => mode === 'ffa' || mode === 'teams' || mode 
 // foes: οι αντίπαλοί του. taken: αποστολές που δεν πρέπει να ξαναβγούν (των άλλων, και η προηγούμενη δική του).
 export function pickMission({ mode, drones, foes, taken, random }) {
   const fits = Object.entries(MISSIONS).filter(([id, d]) => !taken.includes(id) && foes.length >= (d.foes ?? 1) && (mode !== 'wanted' || d.wanted) && (!d.ffa || mode === 'ffa') && (!d.drones || drones));
+  if (!fits.length) return null; // έμεινε μόνος του
   const [id, d] = fits[Math.floor(random() * fits.length)];
   const who = d.target ? foes[Math.floor(random() * foes.length)] : null;
   return { id, text: d.text, args: who ? [who.name] : [], who: who?.id ?? null, n: 0, need: d.need, done: false };

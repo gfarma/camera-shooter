@@ -260,6 +260,18 @@ function sample(img, x, y) {
   return rgbToHsv(r / 9, g / 9, b / 9);
 }
 
+// Πόσο φωτεινή είναι η εικόνα, 0 έως 1.
+export function brightness({ data }) {
+  let sum = 0, n = 0;
+  for (let i = 0; i < data.length; i += 116, n++) sum += data[i] * 2 + data[i + 1] * 5 + data[i + 2];
+  return sum / n / 8 / 255;
+}
+// Στο σκοτάδι όλες οι μπλούζες μοιάζουν μαύρες, και η βολή πήγαινε σε λάθος παίκτη. Τα χρώματα φωτίζονται όσο λείπει από την εικόνα.
+// Τα όρια βγήκαν από φωτογραφίες που σκοτείνιασαν τεχνητά, με θόρυβο κάμερας. Σε κανονικό φως δεν αλλάζει τίποτα.
+const DIM = 0.2, LIT = 0.3;
+export const TOO_DARK = 0.05; // από εδώ και κάτω δεν ξεχωρίζουν ούτε έτσι
+export const relight = (colors, light) => (light >= DIM ? colors : colors.map((c) => ({ ...c, v: Math.min(1, c.v * Math.min(6, LIT / Math.max(light, 0.001))) })));
+
 // quad σε pixel της img: ώμος, ώμος, γοφός, γοφός.
 export function torsoColors(img, [ls, rs, rh, lh]) {
   const out = [];

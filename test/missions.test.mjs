@@ -78,3 +78,9 @@ test('αποστολές: αν φύγει ο στόχος, βγαίνει άλλ
   g.leave('b');
   assert.notEqual(p('a').mission.who, 'b'); assert.equal(p('a').mission.n, 0); assert.equal(p('c').mission.who, 'b'); assert.equal(p('d').mission.who, 'a');
 });
+test('αποστολές: αν φύγουν όλοι οι άλλοι, το παιχνίδι δεν σπάει', () => {
+  const { g, p, give } = match('ffa', 3);
+  give('a', 'hunt', 'c'); g.leave('b'); g.leave('c');
+  assert.equal(p('a').mission, null); assert.equal(g.missionOf('a'), null);
+  g.join('c', 'c'); assert.ok(g.shot('a', 'c', 'pistol', 'body', RULES.countdownMs + 9000));
+});

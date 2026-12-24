@@ -1,45 +1,112 @@
-// Σύνδεση κινητό με κινητό (WebRTC μέσω PeerJS). Αστέρι: όλοι μιλούν με όποιον έφτιαξε το δωμάτιο.
+// Σύνδεση κινητό με κινητό (WebRTC μέσω PeerJS). Αστέρι: όλοι μιλούν με ένα κινητό, τον host.
+// Αν ο host χαθεί, συνεχίζει άλλο κινητό με τον ίδιο κωδικό και επόμενο αριθμό (epoch), γιατί το παλιό όνομα μένει πιασμένο ως ένα λεπτό.
 /* global Peer */
-const PREFIX = 'camshooter-v11-';
+const PREFIX = 'camshooter-v13-';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const SILENCE_MS = 7000;
+const SILENCE_MS = 7000, HOST_SILENCE_MS = 4000; // ο host μιλά κάθε μισό δευτερόλεπτο, άρα η σιωπή του φαίνεται πιο γρήγορα
 const options = () => ({ debug: 1, ...(globalThis.PEER_OPTIONS ?? {}) });
 
 const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(5)), (n) => LETTERS[n % LETTERS.length]).join('');
 export const cleanCode = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+
+// Αν κόλλησε αυτό το κινητό, σιωπούσαν όλοι μόνο γι' αυτό: δεν φταίει η σύνδεση. Λέει πόσα ms χάθηκαν από την προηγούμενη κλήση.
+const STALL_MS = 2500;
+function stallMeter() { let last = Date.now(); return () => { const gap = Date.now() - last; last += gap; return gap > STALL_MS ? gap : 0; }; }
+
+const address = (code, epoch) => PREFIX + code + (epoch ? `-${epoch}` : '');
+
+function openPeer(id) {
+  return new Promise((ok, no) => {
+    const p = id ? new Peer(id, options()) : new Peer(options());
+    const t = setTimeout(() => { p.destroy(); no(Object.assign(new Error('timeout'), { type: 'network' })); }, 12000);
+    p.on('open', () => { clearTimeout(t); ok(p); });
+    p.on('error', (e) => { clearTimeout(t); no(e); });
+  });
+}
+
+// Δύο κινητά μπορεί να νομίζουν ότι είναι host. Κερδίζει όποιο έχει παίκτες, αλλιώς το πιο καινούργιο.
+export const better = (a, b) => (!!a.others !== !!b.others ? !!a.others : a.epoch > b.epoch);
+export const epochsNear = (epoch) => Array.from({ length: 6 }, (_, i) => Math.max(0, epoch - 2) + i);
+
+// Ρωτά όλες τις πιθανές διευθύνσεις μαζί, γιατί μια νεκρή αργεί 5 δευτερόλεπτα να απαντήσει. Επιστρέφει { c, epoch, others }.
+function seek(peer, code, epochs, ms) {
+  return new Promise((ok, no) => {
+    const conns = [], dead = new Set();
+    let best = null, grace = null, done = false;
+    const finish = (error) => {
+      if (done) return;
+      done = true; clearTimeout(t); clearTimeout(grace); peer.off('error', onError);
+      for (const c of conns) if (c !== best?.c) c.close();
+      if (best) ok(best); else no(error);
+    };
+    const gone = (epoch) => { dead.add(epoch); if (dead.size === epochs.length) finish(Object.assign(new Error('nobody there'), { type: 'peer-unavailable' })); };
+    const onError = (e) => {
+      if (e.type !== 'peer-unavailable') { finish(e); return; }
+      const epoch = epochs.find((n) => String(e.message).endsWith(` ${address(code, n)}`));
+      if (epoch !== undefined) gone(epoch);
+    };
+    const t = setTimeout(() => finish(Object.assign(new Error('timeout'), { type: 'unreachable' })), ms);
+    peer.on('error', onError);
+    for (const epoch of epochs) {
+      const c = peer.connect(address(code, epoch), { reliable: true, serialization: 'json' });
+      if (!c) { finish(Object.assign(new Error('signalling lost'), { type: 'network' })); return; }
+      conns.push(c);
+      c.on('open', () => c.send({ t: 'probe' }));
+      c.on('data', (m) => {
+        if (done || m?.t !== 'here') return;
+        const found = { c, epoch, others: m.others };
+        if (!best || better(found, best)) best = found;
+        if (found.others) finish(); else grace ??= setTimeout(finish, 400); // μόνος του: μήπως υπάρχει και άλλος με παίκτες
+      });
+    }
+  });
+}
 
 function keepSignalling(peer) {
   peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500));
 }
 
 export class Host {
-  // onMessage(pid, msg), onJoin(pid, name) → { ok, reason }, onLeave(pid)
-  constructor({ onMessage, onJoin, onLeave }) {
-    Object.assign(this, { onMessage, onJoin, onLeave });
+  // onMessage(pid, msg), onJoin(pid, name) → { ok, reason }, onLeave(pid), onYield(epoch): άλλο κινητό έχει ήδη συνεχίσει τον αγώνα
+  constructor({ onMessage, onJoin, onLeave, onYield }) {
+    Object.assign(this, { onMessage, onJoin, onLeave, onYield });
     this.conns = new Map();
+    this.closed = false;
+    this.aloneAt = 0; // πότε έμεινε χωρίς κανέναν, 0 αν δεν είχε ποτέ παίκτες ή έχει τώρα
   }
 
-  async open() {
-    for (let i = 0; i < 5; i++) {
-      const code = newCode();
-      try {
-        this.peer = await new Promise((ok, no) => {
-          const p = new Peer(PREFIX + code, options());
-          const t = setTimeout(() => { p.destroy(); no(Object.assign(new Error('timeout'), { type: 'network' })); }, 12000);
-          p.on('open', () => { clearTimeout(t); ok(p); });
-          p.on('error', (e) => { clearTimeout(t); no(e); });
-        });
-        this.code = code;
-        break;
-      } catch (e) { if (e.type !== 'unavailable-id') throw e; }
+  // Χωρίς code φτιάχνει νέο δωμάτιο, αλλιώς συνεχίζει ένα που υπάρχει.
+  async open(code = null, epoch = 0) {
+    this.epoch = epoch;
+    for (let i = 0; i < 5 && !this.peer; i++) {
+      this.code = code ?? newCode();
+      try { this.peer = await openPeer(address(this.code, epoch)); } catch (e) { if (code || e.type !== 'unavailable-id') throw e; }
     }
     if (!this.peer) throw new Error('no free code');
+    if (this.closed) { this.peer.destroy(); return this.code; }
     keepSignalling(this.peer);
     this.peer.on('connection', (c) => this.#accept(c));
+    if (code) this.aloneAt = Date.now();
+    const stalled = stallMeter();
     this.timer = setInterval(() => {
+      const lost = stalled();
+      if (lost) for (const c of this.conns.values()) c.seen += lost;
       for (const [pid, c] of this.conns) if (Date.now() - c.seen > SILENCE_MS) this.#drop(pid, c);
+      if (this.aloneAt && Date.now() - this.aloneAt < 120000) this.#look();
     }, 1000);
     return this.code;
+  }
+
+  // Έμεινε μόνος: ίσως οι άλλοι συνεχίζουν σε άλλο κινητό, όσο αυτό ήταν σε κλήση ή χωρίς δίκτυο.
+  async #look() {
+    if (this.looking || !this.peer.open) return;
+    this.looking = true;
+    try {
+      const { c, epoch, others } = await seek(this.peer, this.code, epochsNear(this.epoch).filter((n) => n !== this.epoch), 6000);
+      c.close();
+      if (!this.closed && !this.conns.size && better({ epoch, others }, { epoch: this.epoch, others: 0 })) { this.onYield(epoch); return; }
+    } catch { /* δεν υπάρχει άλλος */ }
+    this.looking = false;
   }
 
   #accept(c) {
@@ -51,12 +118,14 @@ export class Host {
         if (this.conns.get(pid) === c && m.t !== 'ping') this.onMessage(pid, m);
         return;
       }
+      if (m.t === 'probe') { c.send({ t: 'here', others: this.conns.size }); return; }
       if (m.t !== 'join' || typeof m.pid !== 'string' || !/^[a-z0-9]{8,24}$/.test(m.pid)) return;
       const r = this.onJoin(m.pid, m.name);
       if (!r.ok) { c.send({ t: 'refused', reason: r.reason }); setTimeout(() => c.close(), 800); return; }
       pid = m.pid;
       const old = this.conns.get(pid);
       this.conns.set(pid, c);
+      this.aloneAt = 0;
       if (old && old !== c) old.close();
       c.send({ t: 'welcome' });
     });
@@ -68,6 +137,7 @@ export class Host {
     this.conns.delete(pid);
     c.close();
     if (this.closed) return;
+    if (!this.conns.size) this.aloneAt = Date.now();
     this.onLeave(pid);
   }
 
@@ -76,7 +146,8 @@ export class Host {
     this.closed = true;
     clearInterval(this.timer);
     if (last) this.broadcast(last);
-    setTimeout(() => { this.peer?.destroy(); this.conns.clear(); }, last ? 400 : 0);
+    const end = () => { this.peer?.destroy(); this.conns.clear(); };
+    if (last) setTimeout(end, 400); else end();
   }
 
   broadcast(m) { for (const c of this.conns.values()) if (c.open) c.send(m); }
@@ -86,53 +157,57 @@ export class Host {
 
 export class Client {
   // onMessage(msg), onStatus('ok' | 'lost' | 'refused', reason)
-  constructor({ code, pid, name, onMessage, onStatus }) {
-    Object.assign(this, { code, pid, name, onMessage, onStatus });
+  // onLead(tries): ο host δεν απαντά μετά από τόσες προσπάθειες. Αν επιστρέψει true, αναλαμβάνει αυτό το κινητό.
+  constructor({ code, epoch = 0, pid, name, onMessage, onStatus, onLead }) {
+    Object.assign(this, { code, epoch, pid, name, onMessage, onStatus, onLead });
     this.closed = false;
     this.seen = 0;
   }
 
   // Λύνεται όταν μπούμε στο δωμάτιο. Αν μετά πέσει η σύνδεση, ξαναπροσπαθεί μόνο του.
   async open() {
-    await this.#connect();
+    await this.#connect(12000);
+    this.#watch();
+  }
+  // Για όποιον ήταν ήδη μέσα: δεν περιμένει, προσπαθεί μέχρι να τα καταφέρει.
+  resume() { this.#watch(); this.#retry(); }
+
+  #watch() {
+    const stalled = stallMeter();
     this.timer = setInterval(() => {
+      const lost = stalled();
+      if (lost) { this.seen += lost; this.stalledAt = Date.now(); }
       this.send({ t: 'ping' });
-      if (!this.retrying && Date.now() - this.seen > SILENCE_MS) this.#retry();
-    }, 2000);
+      if (!this.retrying && Date.now() - this.seen > HOST_SILENCE_MS) this.#retry();
+    }, 1000);
   }
 
   // Αν έπεσε και ο server γνωριμίας (π.χ. αλλαγή από Wi-Fi σε 4G), ξεκινά από την αρχή.
   async #signalling() {
     if (this.peer?.open) return;
     this.peer?.destroy();
-    this.peer = await new Promise((ok, no) => {
-      const p = new Peer(options());
-      const t = setTimeout(() => { p.destroy(); no(Object.assign(new Error('timeout'), { type: 'network' })); }, 12000);
-      p.on('open', () => { clearTimeout(t); ok(p); });
-      p.on('error', (e) => { clearTimeout(t); no(e); });
-    });
+    this.peer = await openPeer();
+    if (this.closed) this.peer.destroy();
   }
 
-  async #connect() {
+  async #connect(ms) {
     await this.#signalling();
+    const { c, epoch } = await seek(this.peer, this.code, epochsNear(this.epoch), ms);
     await new Promise((ok, no) => {
-      const c = this.peer.connect(PREFIX + this.code, { reliable: true, serialization: 'json' });
-      if (!c) { no(new Error('signalling lost')); return; }
-      const fail = (e) => { clearTimeout(t); this.peer.off('error', fail); c.close(); no(e); };
-      const t = setTimeout(() => fail(Object.assign(new Error('timeout'), { type: 'unreachable' })), 12000);
-      this.peer.on('error', fail);
-      c.on('open', () => c.send({ t: 'join', pid: this.pid, name: this.name }));
+      const fail = (e) => { clearTimeout(t); c.close(); no(e); };
+      const t = setTimeout(() => fail(Object.assign(new Error('timeout'), { type: 'unreachable' })), 6000);
       c.on('data', (m) => {
         if (this.closed) return;
         this.seen = Date.now();
         if (m.t === 'welcome') {
-          clearTimeout(t); this.peer.off('error', fail);
-          this.conn = c; this.onStatus('ok'); ok();
+          clearTimeout(t);
+          this.conn = c; this.epoch = epoch; this.onStatus('ok'); ok();
         } else if (m.t === 'refused') {
           this.closed = true; fail(Object.assign(new Error('refused'), { type: m.reason }));
-        } else this.onMessage(m);
+        } else if (m.t !== 'here') this.onMessage(m);
       });
       c.on('close', () => { if (this.conn === c) this.#retry(); });
+      c.send({ t: 'join', pid: this.pid, name: this.name });
     });
   }
 
@@ -141,10 +216,15 @@ export class Client {
     this.retrying = true;
     this.onStatus('lost');
     const old = this.conn; this.conn = null; old?.close();
+    let tries = 0;
     while (!this.closed) {
-      try { await this.#connect(); break; } catch (e) {
-        if (this.closed) { if (e.message === 'refused') this.onStatus('refused', e.type); }
-        else await new Promise((r) => setTimeout(r, 2000));
+      const from = Date.now();
+      try { await this.#connect(6000); break; } catch (e) {
+        if (this.closed) { if (e.message === 'refused') this.onStatus('refused', e.type); break; }
+        const mine = Date.now() - from > 6000 + STALL_MS || this.stalledAt >= from;
+        if (!mine && (e.type === 'peer-unavailable' || e.type === 'unreachable')) tries++; // χωρίς δικό μας internet δεν φταίει ο host
+        if (tries && this.onLead?.(tries)) return;
+        await new Promise((r) => setTimeout(r, 1000));
       }
     }
     this.retrying = false;
@@ -154,7 +234,8 @@ export class Client {
     this.closed = true;
     clearInterval(this.timer);
     if (last) this.send(last);
-    setTimeout(() => { this.conn = null; this.peer?.destroy(); }, last ? 400 : 0);
+    const end = () => { this.conn = null; this.peer?.destroy(); };
+    if (last) setTimeout(end, 400); else end();
   }
 
   send(m) { if (this.conn?.open) this.conn.send(m); }

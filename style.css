@@ -25,6 +25,7 @@ h2 { font-weight: 800; font-size: 28px; }
 body.invited .choices { direction: ltr; } body.invited #joinForm { order: -1; }
 body.invited #join { background: var(--tracer); border-color: var(--tracer); color: #1a0d03; }
 body.invited #create { background: var(--panel); border-color: var(--line); color: inherit; font-size: 21px; font-weight: 700; min-height: 52px; }
+#resume:not([hidden]) + .choices #create { background: var(--panel); border-color: var(--line); color: inherit; font-size: 21px; font-weight: 700; min-height: 52px; }
 .error:empty { display: none; } .error { font-size: 20px; background: #46120e; border-left: 4px solid var(--blood); padding: 10px 12px; color: #ffdcd6; }
 #play { position: fixed; inset: 0; flex-direction: column; }
 #stage { position: relative; flex: 1; min-height: 0; min-width: 0; overflow: hidden; background: #000; }

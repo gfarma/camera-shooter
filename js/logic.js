@@ -79,6 +79,8 @@ export function allies(mode, a, b) {
 const cleanName = (n) => String(n ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14) || L`Παίκτης`;
 const validLook = (l) => Array.isArray(l) && l.length >= 1 && l.length <= 4 && l.every((c) => Array.isArray(c) && c.length === 4 && c.every((x) => typeof x === 'number' && x >= 0 && x <= 1));
 
+const TIMES = ['respawnAt', 'diedAt', 'shieldUntil', 'lastShot', 'ammoUntil', 'doubleUntil', 'stung', 'crateAt'];
+
 export class Game {
   constructor(emit = () => {}, random = Math.random) {
     this.emit = emit;
@@ -503,6 +505,46 @@ export class Game {
     return y && x.score === y.score && x.deaths === y.deaths ? null : { id: x.id };
   }
   ranking() { return this.#all().sort((x, y) => y.score - x.score || x.deaths - y.deaths); }
+
+  // ---------- Συνέχεια σε άλλο κινητό ----------
+  // Όλη η κατάσταση ως απλά δεδομένα, με τους χρόνους ως υπόλοιπα. host: ποιο κινητό τρέχει τώρα το παιχνίδι.
+  save(now, host) {
+    const rest = (t) => (Number.isFinite(t) ? t - now : null), d = this.duel;
+    return {
+      host, phase: this.phase, mode: this.mode, stations: this.stations, drones: this.drones, winner: this.winner, bitten: this.bitten,
+      startsAt: rest(this.startsAt), endsAt: rest(this.endsAt),
+      ready: Object.fromEntries(Object.entries(this.ready).map(([k, t]) => [k, rest(t)])),
+      duel: d && { state: d.state, round: d.round, last: d.last, at: rest(d.at) },
+      night: { ...this.night, table: [...this.night.table] },
+      players: this.#all().map((p) => ({ ...p, ...Object.fromEntries(TIMES.map((k) => [k, rest(p[k])])) })),
+    };
+  }
+
+  // Οι χειροβομβίδες στον αέρα χάνονται, και ο γύρος της μονομαχίας ξαναπαίζεται.
+  static load(s, now, emit, random) {
+    const g = new Game(emit, random), when = (t) => (t === null || t === undefined ? -Infinity : now + t);
+    for (const k of ['phase', 'mode', 'stations', 'drones', 'winner', 'bitten']) g[k] = s[k];
+    g.startsAt = when(s.startsAt); g.endsAt = when(s.endsAt);
+    for (const [k, t] of Object.entries(s.ready)) g.ready[k] = when(t);
+    g.night = { ...s.night, table: new Map(s.night.table) };
+    for (const p of s.players) g.players.set(p.id, { ...p, ...Object.fromEntries(TIMES.map((k) => [k, when(p[k])])) });
+    if (s.duel && s.phase === 'playing') {
+      g.duel = { round: s.duel.round - 1 };
+      if (s.duel.state === 'done') g.duel = { ...s.duel, at: when(s.duel.at), since: now, hits: [] }; else g.#duelRound(now);
+    }
+    return g;
+  }
+  // Σειρά για το ποιος συνεχίζει αν χαθεί ο host: 0 ο πρώτος, -1 κανένας.
+  static heir(s, id) { return s.players.filter((p) => p.online && p.id !== s.host).findIndex((p) => p.id === id); }
+
+  // Το κινητό κοιμήθηκε (κλήση, άλλη εφαρμογή): ο αγώνας συνεχίζει από εκεί που έμεινε, δεν τρέχει ο χρόνος στα κρυφά.
+  shift(ms) {
+    this.startsAt += ms; this.endsAt += ms;
+    for (const k of Object.keys(this.ready)) this.ready[k] += ms;
+    if (this.duel) this.duel.at += ms;
+    for (const list of this.live.values()) list.forEach((t, i) => { list[i] = t + ms; });
+    for (const p of this.players.values()) for (const k of TIMES) p[k] += ms;
+  }
 
   // Χρόνοι ως υπόλοιπα: τα ρολόγια των κινητών δεν συμφωνούν μεταξύ τους.
   snapshot(now) {

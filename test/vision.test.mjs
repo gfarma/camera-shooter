@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { anchor, follow, platesLeft } from '../js/bodyfx.js';
-import { rgbToHsv, learnLook, lookName, compare, identify, bodyFrom, hitZone, aimAt, targetsFrom, Memory } from '../js/vision-math.js';
+import { rgbToHsv, learnLook, lookName, compare, identify, bodyFrom, hitZone, aimAt, targetsFrom, Memory, brightness, relight } from '../js/vision-math.js';
 
 const cloth = (r, g, b, n = 100) => Array.from({ length: n }, (_, i) => { const k = 0.6 + (i % 5) * 0.1; return rgbToHsv(r * k, g * k, b * k); });
 const wears = (id, ...c) => ({ id, looks: [learnLook(cloth(...c))] });
@@ -131,4 +131,14 @@ test('όποιος σκύβει δεν φαίνεται πιο μακριά', ()
   const up = person(500, 400, 240), bent = person(500, 400, 240);
   for (const i of [23, 24]) bent[i] = { ...bent[i], y: 400 + 110 };
   assert.ok(Math.abs(bodyFrom(bent, 1280).dist - bodyFrom(up, 1280).dist) < 0.25);
+});
+
+test('σε λίγο φως οι μπλούζες δεν γίνονται όλες μαύρες, σε κανονικό δεν αλλάζει τίποτα', () => {
+  const roster = [...team, wears('black', 18, 18, 20)], dim = (c, k) => cloth(...c.map((x) => x * k));
+  assert.equal(identify(relight(dim([210, 25, 20], 0.15), 0.06), roster), 'red');
+  assert.equal(identify(relight(dim([25, 70, 200], 0.15), 0.06), roster), 'blue');
+  const c = cloth(210, 25, 20);
+  assert.equal(relight(c, 0.4), c);
+  const img = (v) => ({ data: new Uint8ClampedArray(64 * 64 * 4).fill(v) });
+  assert.ok(Math.abs(brightness(img(255)) - 1) < 1e-6 && brightness(img(0)) === 0);
 });
