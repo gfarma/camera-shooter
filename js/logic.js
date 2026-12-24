@@ -1,6 +1,7 @@
 // Κανόνες παιχνιδιού. Τρέχουν μόνο στο κινητό που έφτιαξε το δωμάτιο.
 // Χωρίς κάμερα, δίκτυο ή DOM, ώστε να ελέγχονται με node --test.
 import { blankFeats, giveTitles } from './titles.js';
+import { MISSION, hasMissions, pickMission, advance } from './missions.js';
 import { L } from './lang.js';
 
 export const RULES = {
@@ -115,7 +116,7 @@ export class Game {
       id, name: cleanName(name), look: null, online: true, ready: false, team: side, side: null,
       hp: RULES.maxHp, maxHp: RULES.maxHp, alive: true, kills: 0, deaths: 0, score: 0, grenades: GRENADE.perLife,
       respawnAt: 0, diedAt: -Infinity, shieldUntil: 0, lastShot: 0, ammoUntil: 0, doubleUntil: 0, raised: false, out: false, downed: 0, stung: 0,
-      cups: 0, title: null, nemesis: null, bitten: 0, feats: blankFeats(),
+      cups: 0, title: null, nemesis: null, bitten: 0, feats: blankFeats(), mission: null,
     });
     return { ok: true };
   }
@@ -128,6 +129,8 @@ export class Game {
       p.online = false; // μπορεί να ξανασυνδεθεί χωρίς να χάσει το σκορ
       p.raised = false;
       if (this.mode === 'wanted' && p.side === 'wanted') { const next = this.#pick(this.#online()); if (next) { this.#hunter(p); this.#wanted(next); } }
+      // Όποιος είχε αποστολή με αυτόν για στόχο παίρνει άλλη, αλλιώς δεν θα έβγαινε ποτέ.
+      for (const q of this.players.values()) if (q.mission?.who === id && !q.mission.done) this.#brief(q);
     }
   }
 
@@ -187,6 +190,7 @@ export class Game {
     this.bitten = 0;
     if (this.mode === 'zombies') { for (const p of this.players.values()) p.side = 'human'; this.#infect(this.#pick(this.#all())); }
     if (this.mode === 'wanted') { for (const p of this.players.values()) this.#hunter(p); this.#wanted(this.#pick(this.#all())); }
+    for (const p of this.players.values()) this.#brief(p);
     this.live.clear();
     this.ready = {};
     this.winner = null;
@@ -214,6 +218,21 @@ export class Game {
   #infect(p) { Object.assign(p, { side: 'zombie', maxHp: RULES.zombieHp, hp: RULES.zombieHp, grenades: 0, bitten: ++this.bitten }); }
   #wanted(p) { Object.assign(p, { side: 'wanted', maxHp: RULES.wantedHp, hp: RULES.wantedHp }); this.emit({ e: 'wanted', to: p.id }); }
   #hunter(p) { Object.assign(p, { side: 'hunter', maxHp: RULES.maxHp, hp: Math.min(p.hp, RULES.maxHp) }); }
+
+  // ---------- Μυστικές αποστολές ----------
+  #brief(p) {
+    if (!hasMissions(this.mode)) { p.mission = null; return; }
+    const others = this.#all().filter((q) => q !== p), foes = others.filter((q) => q.online && !(this.mode === 'teams' && allies(this.mode, p, q)));
+    // Στην αρχή του αγώνα οι άλλοι έχουν ακόμα την προηγούμενη αποστολή τους, οπότε αποφεύγεται κι αυτή.
+    p.mission = pickMission({ mode: this.mode, drones: this.drones, foes, taken: [p, ...others].map((q) => q.mission?.id), random: this.random });
+  }
+  #mission(p, e) {
+    if (!advance(p.mission, p, e)) return;
+    p.score += MISSION.points;
+    this.emit({ e: 'mission', by: p.id });
+  }
+  // Στη διάρκεια του αγώνα τη μαθαίνει μόνο το κινητό του.
+  missionOf(id) { const m = this.phase === 'countdown' || this.phase === 'playing' ? this.players.get(id)?.mission : null; return m ? { text: m.text, args: m.args, n: m.n, need: m.need, done: m.done } : null; }
 
   // ---------- Βολές ----------
   // Μια σφαίρα που βρήκε στόχο. Τις άστοχες δεν τις στέλνει κανείς. rt: χρόνος αντίδρασης στη μονομαχία.
@@ -272,6 +291,7 @@ export class Game {
     t.hp = Math.max(0, t.hp - dmg);
     t.feats.taken++;
     this.emit({ e: 'hit', by: a.id, to, dmg, head, weapon });
+    this.#mission(a, { type: 'hit', by: a, to: t, head, first: t.score > 0 && this.#all().every((q) => q.score <= t.score) });
     if (t.hp === 0) this.#kill(a, t, weapon, head, now);
     return true;
   }
@@ -291,6 +311,7 @@ export class Game {
     const points = (this.mode === 'wanted' && t.side === 'wanted' ? 2 : 1) + (WEAPONS[weapon]?.bonus ?? 0) + (revenge ? 1 : 0);
     a.score += points;
     this.emit({ e: 'kill', by: a.id, to: t.id, head, weapon, points, revenge });
+    this.#mission(a, { type: 'kill', by: a, to: t, head });
     if (this.mode === 'zombies' && t.side === 'human') {
       this.#infect(t);
       this.emit({ e: 'infected', to: t.id });
@@ -349,6 +370,7 @@ export class Game {
     const point = p.downed % DRONE.perPoint === 0;
     if (point) p.score++;
     this.emit({ e: 'downed', by: id, point, left: DRONE.perPoint - (p.downed % DRONE.perPoint) });
+    this.#mission(p, { type: 'drone', by: p });
     return true;
   }
   // Το κουτί το βλέπει μόνο το κινητό του, αλλά τα όρια τα κρατά ο host.
@@ -495,7 +517,7 @@ export class Game {
       duel: this.duel && this.phase === 'playing' ? { state: this.duel.state, round: this.duel.round, last: this.duel.last } : null,
       players: this.ranking().map((p) => ({
         id: p.id, name: p.name, look: p.look, online: p.online, ready: p.ready, team: p.team, side: p.side, hp: p.hp, maxHp: p.maxHp, alive: p.alive,
-        kills: p.kills, deaths: p.deaths, score: p.score, grenades: p.grenades, cups: p.cups, crates: p.crates ?? 0, title: p.title, out: p.out, raised: p.raised,
+        kills: p.kills, deaths: p.deaths, score: p.score, grenades: p.grenades, cups: p.cups, crates: p.crates ?? 0, title: p.title, mission: this.phase === 'ended' && p.mission ? { text: p.mission.text, args: p.mission.args, done: p.mission.done } : null, out: p.out, raised: p.raised,
         respawnIn: p.alive ? 0 : rest(p.respawnAt), shield: now < p.shieldUntil, ammoFor: rest(p.ammoUntil), doubleFor: rest(p.doubleUntil),
       })),
     };

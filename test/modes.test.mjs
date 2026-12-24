@@ -8,6 +8,7 @@ function match(mode, n = 3, { random = () => 0, stations = false, drones = false
   g.setStations(stations); g.setDrones(drones);
   assert.ok(g.setMode(mode));
   assert.ok(g.start(0), g.missing());
+  for (const p of g.players.values()) p.mission = null; // οι πόντοι τους έχουν δικό τους τεστ
   g.tick(RULES.countdownMs);
   return { g, events, p: (id) => g.players.get(id), t: RULES.countdownMs + 3000 };
 }

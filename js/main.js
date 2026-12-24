@@ -1,5 +1,6 @@
 import { L, english, dec, setLang, translatePage } from './lang.js';
 import { Game, DRONE, WEAPONS, GUNS, GRENADE, RULES, MODES, STATIONS, CRATE, crateDue, shotDamage, weaponsFor, allies } from './logic.js';
+import { MISSION } from './missions.js';
 import { Host, Client, cleanCode } from './net.js';
 import { Vision, openCamera, keepCamera } from './vision.js';
 import { learnLook, lookName, compare, aimAt, boxQuad } from './vision-math.js';
@@ -270,12 +271,13 @@ function handle(pid, m) { // τρέχει μόνο στο κινητό που έ
 function sync() {
   if (!game) return;
   const s = game.snapshot(Date.now());
-  host.broadcast({ t: 'state', s });
-  onState(s);
+  const own = (pid) => ({ ...s, mission: game.missionOf(pid) }); // η αποστολή του καθενός πάει μόνο στο κινητό του
+  host.each((pid) => ({ t: 'state', s: own(pid) }));
+  onState(own(me));
 }
 
 function onState(s) {
-  const prev = state?.phase;
+  const prev = state?.phase, order = state?.mission && orders(state.mission);
   state = s;
   stateAt = Date.now();
   if (s.phase !== prev) {
@@ -283,8 +285,11 @@ function onState(s) {
     else if (s.phase === 'ended') showResults();
     else if (s.phase === 'lobby' && prev) { leaveGame(); openLobby(); }
   }
+  if (order && s.mission && prev === 'playing' && orders(s.mission) !== order) { play('took'); toast(L`Νέα μυστική αποστολή: ${orders(s.mission)}`, 5000); }
   if (s.phase === 'lobby') renderLobby(); else if (s.phase !== 'ended') renderHud();
 }
+
+const orders = (m) => L(m.text, ...m.args);
 
 // ---------- Δωμάτιο ----------
 function openLobby() {
@@ -476,7 +481,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 addEventListener('beforeunload', (e) => { if (state && !solo && state.phase !== 'ended' && (host?.conns.size || client)) e.preventDefault(); });
 
 function beginMatch() {
-  scanning = null; vision.scan = false; blast = false; lastBeep = null;
+  toast(''); scanning = null; vision.scan = false; blast = false; lastBeep = null;
   tally = new Tally(); firstBlood = false; chain = 0; said = new Set(); killer = ''; drawAt = null; raised = false; station = null;
   clearPhotos(); clearMisses();
   $('feed').replaceChildren(); $('warn').classList.remove('on'); $('take').hidden = true;
@@ -824,6 +829,7 @@ function onEvent(ev) {
   } else if (ev.e === 'downed' && mine) {
     toast(ev.point ? L`+1 πόντος` : L`+${DRONE.heal} ζωή, ακόμα ${ev.left} για πόντο`, 1500);
     if (ev.point) play('took');
+  } else if (ev.e === 'mission' && mine) { play('go'); toast(L`Η αποστολή πέτυχε! +${MISSION.points} πόντοι`, 2600); say(L`Η αποστολή πέτυχε!`, true);
   } else if (ev.e === 'denied' && onMe) { play('denied'); toast(ev.why === 'full' ? L`Είσαι ήδη γεμάτος` : L`Ξαναγεμίζει σε ${Math.ceil(ev.wait / 1000)}″`, 1400); }
   else if (ev.e === 'draw') { drawAt = performance.now(); play('draw'); navigator.vibrate?.(250); renderHud(); }
   else if (ev.e === 'quit') feed(L`Έφυγε: ${nameOf(ev.by)}`);
@@ -867,6 +873,12 @@ function renderHud() {
     li.append(i, n, b);
     return li;
   }));
+
+  // Μεγάλη πριν ξεκινήσει ο αγώνας και όσο είσαι εκτός, μικρή κάτω από το ρολόι όσο παίζεις.
+  const m = state.mission, big = !!m && (state.phase === 'countdown' || !p.alive);
+  $('secret').hidden = !big;
+  if (big) { $('secret').classList.toggle('done', m.done); $('secretText').textContent = orders(m); $('secretInfo').textContent = m.done ? L`Πέτυχε!` : L`+${MISSION.points} πόντοι, μην το πεις`; }
+  $('order').textContent = m && !m.done && !big ? `${orders(m)}${m.need > 1 ? ` ${m.n}/${m.need}` : ''}` : '';
 
   const cover = $('cover');
   if (state.phase === 'countdown') {
@@ -990,7 +1002,7 @@ function droneHud(p) {
   Object.assign(p, { hp: solo.hp, score: Math.round(solo.score), grenades: solo.grenades });
   $('clock').textContent = solo.wave ? L`Κύμα ${solo.wave}` : L`Έτοιμος;`;
   $('clock').classList.remove('late');
-  $('role').textContent = L`${p.score} πόντοι`;
+  $('role').textContent = L`${p.score} πόντοι`; $('order').textContent = ''; $('secret').hidden = true;
   $('ranks').replaceChildren();
   $('cover').className = '';
   $('hp').textContent = p.hp;
@@ -1035,6 +1047,7 @@ function showResults() {
     i.style.background = shirt(q.look);
     n.append(i, q.name);
     if (q.title) { const s = document.createElement('small'); s.append(Object.assign(document.createElement('b'), { textContent: L(q.title.name) }), `, ${L(...q.title.why).replace(/(\d)\.(\d)/, `$1${dec}$2`)}`); n.append(s); }
+    if (q.mission) n.append(Object.assign(document.createElement('small'), { className: `mission ${q.mission.done ? 'done' : ''}`, textContent: q.mission.done ? L`Αποστολή: ${orders(q.mission)}, +${MISSION.points}` : L`Αποστολή: ${orders(q.mission)}, δεν πέτυχε` }));
     tr.append(n, cell(q.score), cell(q.kills), cell(q.deaths));
     return tr;
   }));
