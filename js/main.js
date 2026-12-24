@@ -3,7 +3,7 @@ import { Game, DRONE, WEAPONS, GUNS, GRENADE, RULES, MODES, STATIONS, CRATE, cra
 import { MISSION } from './missions.js';
 import { Host, Client, cleanCode } from './net.js';
 import { Vision, openCamera, keepCamera } from './vision.js';
-import { TOO_DARK, learnLook, lookName, compare, aimAt, boxQuad } from './vision-math.js';
+import { TOO_DARK, learnLook, lookName, compare, twins, ALIKE, aimAt, boxQuad } from './vision-math.js';
 import { unlock, play, hush, hum } from './sound.js';
 import { Effects } from './fx.js';
 import { say, warmVoice, voiceOn, setVoice } from './voice.js';
@@ -87,7 +87,7 @@ function explain(e) {
     NotFoundError: L`Δεν βρέθηκε κάμερα σε αυτή τη συσκευή.`,
     NotReadableError: L`Κάποια άλλη εφαρμογή χρησιμοποιεί την κάμερα. Κλείσε την και δοκίμασε ξανά.`,
     'peer-unavailable': L`Δεν υπάρχει δωμάτιο με αυτόν τον κωδικό. Έλεγξε τον, κάντε και οι δύο ανανέωση στη σελίδα και δοκίμασε ξανά.`,
-    full: L`Το δωμάτιο έχει ήδη 4 παίκτες.`,
+    full: L`Το δωμάτιο έχει ήδη 6 παίκτες.`,
     started: L`Το παιχνίδι έχει ξεκινήσει. Μπες μόλις τελειώσει ο γύρος.`,
     unreachable: L`Το δωμάτιο βρέθηκε, αλλά τα δύο κινητά δεν μπορούν να συνδεθούν. Μπείτε στο ίδιο Wi-Fi ή hotspot και δοκίμασε ξανά.`,
   }[type] ?? L`Δεν έγινε σύνδεση. Έλεγξε το internet και δοκίμασε ξανά.`;
@@ -174,7 +174,7 @@ function follow(epoch) {
     // Ο πρώτος στη σειρά αναλαμβάνει μετά από μία αποτυχία, οι επόμενοι περιμένουν μήπως πρόλαβε εκείνος.
     onLead: (tries) => {
       const turn = saved ? Game.heir(saved, me) : -1;
-      if (turn < 0 || tries < 1 + turn * 2 || document.visibilityState !== 'visible') return false;
+      if (turn < 0 || tries < 1 + Math.min(turn, 2) * 2 || document.visibilityState !== 'visible') return false;
       takeOver(saved, client.epoch + 1);
       return true;
     },
@@ -291,10 +291,13 @@ function handle(pid, m) { // τρέχει μόνο στο κινητό που έ
   else if (m.t === 'stations' && pid === me) game.setStations(m.on);
   else if (m.t === 'drones' && pid === me) game.setDrones(m.on);
   else return;
-  sync();
+  syncing ||= setTimeout(sync, 80);
 }
 
+// Με 6 παίκτες σε ριπή έρχονται ως 50 μηνύματα το δευτερόλεπτο. Η κατάσταση φεύγει μαζεμένη, τα χτυπήματα και τα kills φεύγουν αμέσως.
+let syncing = 0;
 function sync() {
+  clearTimeout(syncing); syncing = 0;
   if (!game) return;
   const s = game.snapshot(Date.now());
   const own = (pid) => ({ ...s, mission: game.missionOf(pid) }); // η αποστολή του καθενός πάει μόνο στο κινητό του
@@ -382,6 +385,16 @@ function renderLobby() {
     loading: L`Περιμένουμε να φορτώσουν όλοι.`,
     teams: L`Χρειάζεται τουλάχιστον ένας σε κάθε ομάδα.`,
   }[state.missing] ?? (game ? L`Όλοι έτοιμοι.` : L`Όλοι έτοιμοι. Ξεκινά όποιος έφτιαξε το δωμάτιο.`);
+  const alike = lookalikes();
+  if (alike) $('lobbyHint').textContent += ` ${L`Μοιάζουν πολύ οι μπλούζες: ${alike[0]} και ${alike[1]}. Καλύτερα να αλλάξει ο ένας.`}`;
+}
+
+// Όσο περισσότεροι παίζουν, τόσο πιο εύκολα βρίσκονται δύο ίδιες μπλούζες. Το βλέπουν όλοι πριν ξεκινήσει ο αγώνας.
+let alikeKey = '', alikePair = null;
+function lookalikes() {
+  const key = JSON.stringify(state.players.map((p) => [p.id, p.look]));
+  if (key !== alikeKey) { alikeKey = key; alikePair = twins(state.players); }
+  return alikePair?.map((id) => player(id).name);
 }
 
 $('modes').append(...Object.entries(MODES).map(([k, m]) => {
@@ -457,7 +470,7 @@ async function takePhoto() {
   $('scanShot').hidden = true;
   $('found').firstElementChild.style.background = shirt(look);
   $('found').lastElementChild.textContent = name[0].toUpperCase() + name.slice(1);
-  $('scanInfo').textContent = twin && mine - twin.score < 0.35
+  $('scanInfo').textContent = twin && mine - twin.score < ALIKE
     ? L`Μοιάζει πολύ με τη μπλούζα: ${player(twin.id)?.name}. Καλύτερα να αλλάξει ο ένας, αλλιώς θα τους μπερδεύει.`
     : L`Αυτή είναι η μπλούζα; Αν το πλαίσιο δεν έπεσε πάνω της, βγάλε άλλη.`;
 }

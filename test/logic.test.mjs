@@ -21,7 +21,7 @@ test('δεν ξεκινά χωρίς χρώμα, με έναν παίκτη ή �
   assert.equal(g.start(0), true);
 });
 
-test('έως 4 παίκτες, κανένας νέος μέσα στον αγώνα, επιστροφή με το σκορ του', () => {
+test('έως 6 παίκτες, κανένας νέος μέσα στον αγώνα, επιστροφή με το σκορ του', () => {
   const { g, t } = match(4);
   assert.equal(g.join('e', 'E').reason, 'started');
   g.shot('a', 'b', 'rifle', 'body', t);
@@ -30,8 +30,9 @@ test('έως 4 παίκτες, κανένας νέος μέσα στον αγώ�
   assert.ok(g.join('b', 'b').ok);
   assert.equal(g.players.get('b').hp, 88);
   const h = new Game();
-  for (const id of 'abcd') h.join(id, id);
-  assert.equal(h.join('e', 'e').reason, 'full');
+  for (const id of 'abcdef') assert.ok(h.join(id, id).ok);
+  assert.equal(h.join('g', 'g').reason, 'full');
+  assert.equal([...h.players.values()].filter((p) => p.team === 'a').length, 3);
 });
 
 test('damage πιστολιού, τουφεκιού και διπλό στο κεφάλι', () => {

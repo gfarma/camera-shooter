@@ -5,7 +5,7 @@ import { MISSION, hasMissions, pickMission, advance } from './missions.js';
 import { L } from './lang.js';
 
 export const RULES = {
-  maxPlayers: 4,
+  maxPlayers: 6,
   matchMs: 5 * 60 * 1000,
   countdownMs: 5000,
   maxHp: 100,

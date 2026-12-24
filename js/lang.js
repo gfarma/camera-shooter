@@ -25,8 +25,8 @@ export function translatePage() {
 
 export const EN = {
   // Αρχική
-  'Laser tag με την κάμερα του κινητού, για 2 έως 4 παίκτες στον ίδιο χώρο.': 'Laser tag with your phone camera, for 2 to 4 players in the same place.',
-  'Laser tag με την κάμερα του κινητού. 2 έως 4 παίκτες, στον ίδιο χώρο.': 'Laser tag with your phone camera. 2 to 4 players, in the same place.',
+  'Laser tag με την κάμερα του κινητού, για 2 έως 6 παίκτες στον ίδιο χώρο.': 'Laser tag with your phone camera, for 2 to 6 players in the same place.',
+  'Laser tag με την κάμερα του κινητού. 2 έως 6 παίκτες, στον ίδιο χώρο.': 'Laser tag with your phone camera. 2 to 6 players, in the same place.',
   'Το όνομά σου': 'Your name', 'Νέο δωμάτιο': 'New room', 'Κωδικός': 'Code', 'Κωδικός δωματίου': 'Room code', 'Μπες': 'Join',
   'Προπόνηση με drones': 'Drone training', 'Μόνος σου, χωρίς δωμάτιο': 'On your own, no room needed',
   'Στατιστικά': 'Stats', "Βάλ' το στην οθόνη": 'Add to home screen', 'Εκφωνητής': 'Announcer', 'Λειτουργία δοκιμής': 'Test mode',
@@ -43,7 +43,7 @@ export const EN = {
   'Δεν βρέθηκε κάμερα σε αυτή τη συσκευή.': 'No camera was found on this device.',
   'Κάποια άλλη εφαρμογή χρησιμοποιεί την κάμερα. Κλείσε την και δοκίμασε ξανά.': 'Another app is using the camera. Close it and try again.',
   'Δεν υπάρχει δωμάτιο με αυτόν τον κωδικό. Έλεγξε τον, κάντε και οι δύο ανανέωση στη σελίδα και δοκίμασε ξανά.': 'There is no room with this code. Check it, refresh the page on both phones and try again.',
-  'Το δωμάτιο έχει ήδη 4 παίκτες.': 'The room already has 4 players.',
+  'Το δωμάτιο έχει ήδη 6 παίκτες.': 'The room already has 6 players.', 'Μοιάζουν πολύ οι μπλούζες: {0} και {1}. Καλύτερα να αλλάξει ο ένας.': 'These shirts look very alike: {0} and {1}. Better if one of them changes.',
   'Το παιχνίδι έχει ξεκινήσει. Μπες μόλις τελειώσει ο γύρος.': 'The game has started. Join when the match ends.',
   'Το δωμάτιο βρέθηκε, αλλά τα δύο κινητά δεν μπορούν να συνδεθούν. Μπείτε στο ίδιο Wi-Fi ή hotspot και δοκίμασε ξανά.': 'The room was found, but the two phones cannot connect. Join the same Wi-Fi or hotspot and try again.',
   'Δεν έγινε σύνδεση. Έλεγξε το internet και δοκίμασε ξανά.': 'Could not connect. Check your internet and try again.',

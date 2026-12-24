@@ -37,7 +37,7 @@ export class Detector {
     const make = async (delegate) => {
       this.#finder = await ObjectDetector.createFromOptions(fileset, {
         baseOptions: { modelAssetBuffer: await bytes(people), delegate: finderOn ?? delegate },
-        runningMode: 'IMAGE', scoreThreshold: 0.3, maxResults: 6, categoryAllowlist: ['person'],
+        runningMode: 'IMAGE', scoreThreshold: 0.3, maxResults: 8, categoryAllowlist: ['person'],
       });
       this.#pose = await PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetBuffer: await bytes(model), delegate },
