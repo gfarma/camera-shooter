@@ -2,7 +2,7 @@ import { L, english, dec, setLang, translatePage } from './lang.js';
 import { Game, DRONE, WEAPONS, GUNS, GRENADE, RULES, MODES, STATIONS, CRATE, crateDue, shotDamage, weaponsFor, allies } from './logic.js';
 import { Host, Client, cleanCode } from './net.js';
 import { Vision, openCamera, keepCamera } from './vision.js';
-import { learnLook, lookName, compare, aimAt, boxQuad } from './vision-math.js';
+import { TOO_DARK, learnLook, lookName, compare, aimAt, boxQuad } from './vision-math.js';
 import { unlock, play, hush, hum } from './sound.js';
 import { Effects } from './fx.js';
 import { say, warmVoice, voiceOn, setVoice } from './voice.js';
@@ -111,8 +111,7 @@ async function enter(connect, button) {
     loadVision();
   } catch (e) {
     console.warn('enter', e);
-    host?.peer?.destroy(); client?.peer?.destroy();
-    host = client = game = null;
+    stopHost(); client?.close(); client = null;
     $('homeError').textContent = explain(e);
     show('home');
   }
@@ -120,40 +119,112 @@ async function enter(connect, button) {
   busy = false;
 }
 
-async function createRoom(name) {
-  game = new Game((ev) => { host.broadcast({ t: 'ev', ev }); onEvent(ev); });
-  host = new Host({
-    onJoin: (pid, n) => { const r = game.join(pid, n); if (r.ok) setTimeout(sync, 0); return r; },
+// ---------- Ποιος τρέχει το παιχνίδι ----------
+// Ο host στέλνει σε όλους ό,τι χρειάζεται για να συνεχίσει άλλος αν χαθεί. Αλλάζει μόνο αυτό: ο κωδικός, το σκορ και ο χρόνος μένουν.
+let beat = null, saved = null, savedAt = 0;
+const RESUME_MS = 10 * 60 * 1000;
+function remember(epoch) { try { sessionStorage.room = JSON.stringify({ code, epoch, at: Date.now(), save: saved }); } catch { /* ιδιωτική περιήγηση */ } }
+function lastRoom() { try { const r = JSON.parse(sessionStorage.room ?? 'null'); return r && Date.now() - r.at < RESUME_MS ? r : null; } catch { return null; } }
+
+function backUp() {
+  saved = game.save(Date.now(), me); savedAt = Date.now();
+  host.broadcast({ t: 'save', g: saved });
+  remember(host.epoch);
+}
+
+async function startHost(load, roomCode, epoch) {
+  const h = new Host({
+    onJoin: (pid, n) => { const r = game.join(pid, n); if (r.ok) setTimeout(() => { sync(); if (game) backUp(); }, 0); return r; },
     onLeave: (pid) => { game.leave(pid); sync(); },
     onMessage: handle,
+    onYield: (next) => { stopHost(); follow(next).resume(); },
   });
-  code = await host.open();
-  game.join(me, name);
+  host = h;
+  try { code = await h.open(roomCode, epoch); } catch (e) { if (host === h) host = null; throw e; }
+  game = load((ev) => { host.broadcast({ t: 'ev', ev }); if (ev.e === 'kill') savedAt = 0; onEvent(ev); });
   document.body.classList.add('host');
-  setInterval(() => {
-    const before = game.phase;
-    game.tick(Date.now());
-    if (game.phase !== before || Date.now() - stateAt > 500) sync();
+  let last = Date.now();
+  beat = setInterval(() => {
+    const before = game.phase, now = Date.now();
+    if (now - last > 3000) game.shift(now - last);
+    last = now;
+    game.tick(now);
+    if (game.phase !== before || now - stateAt > 500) sync();
+    if (game.phase !== before || now - savedAt > 1000) backUp();
   }, 100);
+}
+
+function stopHost() {
+  clearInterval(beat);
+  host?.close();
+  host = game = null;
+  document.body.classList.remove('host');
+}
+
+function follow(epoch) {
+  client = new Client({
+    code, epoch, pid: me, name: $('name').value.trim(),
+    onMessage: (m) => { if (m.t === 'state') onState(m.s); else if (m.t === 'ev') onEvent(m.ev); else if (m.t === 'save') { saved = m.g; remember(client.epoch); } },
+    onStatus: (st, reason) => {
+      if (st === 'lost') toast(L`Χάθηκε η σύνδεση. Προσπαθώ ξανά…`, 0);
+      else if (st === 'refused') { toast(''); forget(); leaveGame(); $('homeError').textContent = explain({ type: reason }); show('home'); }
+      else { toast(''); if (visionState === 1) send({ t: 'ready', cups: readStats().cups }); }
+    },
+    // Ο πρώτος στη σειρά αναλαμβάνει μετά από μία αποτυχία, οι επόμενοι περιμένουν μήπως πρόλαβε εκείνος.
+    onLead: (tries) => {
+      const turn = saved ? Game.heir(saved, me) : -1;
+      if (turn < 0 || tries < 1 + turn * 2 || document.visibilityState !== 'visible') return false;
+      takeOver(saved, client.epoch + 1);
+      return true;
+    },
+  });
+  return client;
+}
+function forget() { saved = null; $('resume').hidden = true; try { delete sessionStorage.room; } catch { /* ιδιωτική περιήγηση */ } }
+
+async function takeOver(save, epoch) {
+  client?.close(); client = null;
+  try { await startHost((emit) => Game.load(save, Date.now(), emit), code, epoch); } catch (e) {
+    console.warn('take over', e);
+    follow(epoch).resume(); // πρόλαβε άλλος, ή δεν έχουμε internet
+    return;
+  }
+  game.join(me, $('name').value.trim());
+  if (visionState === 1) game.setReady(me, readStats().cups);
+  setTimeout(() => { if (!game) return; for (const p of [...game.players.keys()]) if (p !== me && !host.conns.has(p)) game.leave(p); sync(); }, 12000); // όσοι δεν ακολούθησαν
+  toast(L`Το παιχνίδι συνεχίζει από το δικό σου κινητό`, 2500);
+  sync(); backUp();
+}
+
+async function createRoom(name) {
+  forget();
+  await startHost((emit) => new Game(emit));
+  game.join(me, name);
   openLobby();
   sync();
 }
 
-async function joinRoom(name) {
+async function joinRoom(name, epoch = 0) {
   code = cleanCode($('code').value);
   if (code.length !== 5) throw { type: 'peer-unavailable' };
-  client = new Client({
-    code, pid: me, name,
-    onMessage: (m) => { if (m.t === 'state') onState(m.s); else if (m.t === 'ev') onEvent(m.ev); },
-    onStatus: (s, reason) => {
-      if (s === 'lost') toast(L`Χάθηκε η σύνδεση. Προσπαθώ ξανά…`, 0);
-      else if (s === 'refused') { toast(''); $('homeError').textContent = explain({ type: reason }); show('home'); }
-      else { toast(''); if (visionState === 1) send({ t: 'ready', cups: readStats().cups }); }
-    },
-  });
-  await client.open();
+  await follow(epoch).open();
   if (!state || state.phase === 'lobby') openLobby(); // αλλιώς γυρίζει κατευθείαν στον αγώνα
 }
+
+// Η σελίδα έκλεισε ή ανανεώθηκε στη μέση: πρώτα ψάχνει αν συνεχίζουν οι άλλοι, αλλιώς το ξανανοίγει από εκεί που έμεινε.
+async function resumeRoom(name) {
+  const r = lastRoom();
+  if (!r) throw { type: 'peer-unavailable' };
+  $('code').value = r.code;
+  try { await joinRoom(name, r.epoch); } catch (e) {
+    if (!r.save || !['peer-unavailable', 'unreachable'].includes(e.type)) throw e;
+    saved = r.save;
+    await takeOver(r.save, r.epoch + 1);
+    if (!state || state.phase === 'lobby') openLobby();
+  }
+}
+$('resume').hidden = !lastRoom() || !$('name').value;
+$('resume').onclick = () => enter(resumeRoom, $('resume'));
 
 $('create').onclick = () => enter(createRoom, $('create'));
 $('joinForm').onsubmit = (e) => { e.preventDefault(); enter(joinRoom, $('join')); };
@@ -231,6 +302,7 @@ function sync() {
 
 function onState(s) {
   const prev = state?.phase;
+  if (s.duel?.state === 'lower') drawAt = null; // νέος γύρος, ή ο ίδιος από την αρχή σε άλλο κινητό
   state = s;
   stateAt = Date.now();
   if (s.phase !== prev) {
@@ -321,7 +393,7 @@ $('again').onclick = () => { if (game.backToLobby()) sync(); };
 
 // ---------- Σκανάρισμα μπλούζας ----------
 let scanning = null, photo = null; // photo: null ζωντανή κάμερα, 'busy' εξετάζεται, αλλιώς η εμφάνιση που βρέθηκε
-vision.wanted = () => (scanning !== null && !photo) || (state?.phase === 'playing' && !solo);
+vision.wanted = () => (scanning !== null && !photo) || (state?.phase === 'playing' && !solo && !!self()?.alive); // νεκρός δεν ρίχνει, άρα το κινητό ξεκουράζεται
 
 function openScan(id) {
   scanning = id; vision.scan = true;
@@ -423,7 +495,7 @@ addEventListener('beforeunload', (e) => { if (state && !solo && state.phase !== 
 
 function beginMatch() {
   scanning = null; vision.scan = false; blast = false; lastBeep = null;
-  tally = new Tally(); firstBlood = false; chain = 0; said = new Set(); killer = ''; drawAt = null; raised = false; station = null;
+  tally = new Tally(); firstBlood = false; chain = 0; said = new Set(); killer = ''; told = []; darkFor = 0; darkSaid = false; drawAt = null; raised = false; station = null;
   clearPhotos(); clearMisses();
   $('feed').replaceChildren(); $('warn').classList.remove('on'); $('take').hidden = true;
   side = self()?.side ?? null;
@@ -535,7 +607,7 @@ function shoot() {
   const drone = !!(solo ?? swarm)?.aimed(weapon), wall = !drone && !melee(weapon) && !$('cross').classList.contains('enemy'), holes = wall ? marks.add(weapon, w.spread) : [];
   if (wall) { play('impact', 0.09); if (!w.spread && Math.random() < 0.14) play('ricochet', 0.12); }
   if (!melee(weapon)) flash(w);
-  if (solo || drone) { (solo ?? swarm).shoot(weapon); } else judge(weapon, duel ? now - drawAt : undefined, holes);
+  if (solo || drone) { (solo ?? swarm).shoot(weapon); } else { foretell(weapon); judge(weapon, duel ? now - drawAt : undefined, holes); }
   if (ammo[weapon] === 0) setTimeout(() => { if (ammo[weapon] === 0) reload(); }, Math.min(1150, w.cooldownMs)); // πρώτα η βολή και η όπλιση
 }
 
@@ -578,6 +650,30 @@ $('throw').addEventListener('pointerdown', () => {
   fx.throwGrenade(() => weapon);
 });
 
+// Το χτύπημα φαίνεται και ακούγεται αμέσως, όταν η τελευταία εικόνα έχει ήδη τον αντίπαλο στο στόχαστρο: το judge μετρά και εκείνη.
+// Ζωή, kills και πόντους τα λέει πάντα ο host. Εδώ θυμάται τι έδειξε, για να μην το δείξει δεύτερη φορά.
+let told = [];
+function foretell(w) {
+  if (!vision.last || performance.now() - vision.last.at > 250 || state.mode === 'duel') return;
+  const h = under(vision.last, w), p = isEnemy(h) && player(h.id), dmg = p ? shotDamage(WEAPONS[w], h.dist) : 0;
+  if (!dmg || !p.alive || p.shield || !p.online) return;
+  const head = h.zone === 'head' && !WEAPONS[w].noHead;
+  told.push({ to: h.id, head, at: performance.now() });
+  showHit(h.id, w, head, dmg * (head ? RULES.headshot : 1));
+}
+function foretold(id) {
+  const now = performance.now();
+  told = told.filter((t) => now - t.at < 1500);
+  const i = told.findIndex((t) => t.to === id);
+  return i < 0 ? null : told.splice(i, 1)[0];
+}
+function showHit(id, w, head, dmg) {
+  body.hit(id, { head, big: dmg >= 50 });
+  play(w === 'knife' ? 'stab' : head ? 'head' : 'hit');
+  $('mark').classList.toggle('head', head);
+  $('mark').animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], 320);
+}
+
 const isEnemy = (h) => !!h?.id && h.id !== me && !allies(state?.mode, self(), player(h.id));
 const under = (pass, w) => (WEAPONS[w].spread ? pellets(pass, WEAPONS[w].spread) : pass.aimed);
 
@@ -609,10 +705,13 @@ async function explode() {
   send({ t: 'boom', hits: [...hits].map(([id, dist]) => ({ id, dist })) });
 }
 
+let darkFor = 0, darkSaid = false; // μία φορά σε κάθε αγώνα
 vision.onPass = (pass) => {
   if (scanning) { scanPass(pass); return; }
   if (state?.phase !== 'playing') return;
   body.update(pass); marks.people(pass.targets); speed(pass.ms);
+  darkFor = pass.light < TOO_DARK ? darkFor + 1 : 0;
+  if (darkFor === 25 && !darkSaid) { darkSaid = true; toast(L`Πολύ σκοτεινά για να ξεχωρίσει μπλούζες. Ανάψτε ένα φως.`, 3500); }
   aimHint(under(pass, weapon));
   if (state.mode === 'duel') watchArm(!!pass.aimed);
   if (vision.codes) seeStation(pass.code);
@@ -732,10 +831,8 @@ function onEvent(ev) {
   else if (ev.e === 'hit') {
     if (mine) {
       if (ev.weapon !== 'grenade') tally.hits++;
-      body.hit(ev.to, { head: ev.head, big: ev.dmg >= 50 });
-      play(ev.weapon === 'knife' ? 'stab' : ev.head ? 'head' : 'hit');
-      $('mark').classList.toggle('head', ev.head);
-      $('mark').animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], 320);
+      const shown = ev.weapon !== 'grenade' && ev.weapon !== 'drone' && foretold(ev.to);
+      if (!shown || (ev.head && !shown.head)) showHit(ev.to, ev.weapon, ev.head, ev.dmg);
     }
     if (onMe) {
       play('hurt'); navigator.vibrate?.(ev.dmg > 30 ? 220 : 90);
@@ -970,8 +1067,10 @@ $('quit').addEventListener('pointerdown', () => { if (solo) endDrones(); });
 
 function cell(text, tag = 'td') { const el = document.createElement(tag); el.textContent = text; return el; }
 
+function leaveGame() { release(); setScope(false); arsenal.stop(); body.stop(); stopSwarm(); marks.clear(); noCrate(); }
+
 function showResults() {
-  release(); setScope(false); arsenal.stop(); body.stop(); stopSwarm(); marks.clear(); noCrate();
+  leaveGame();
   const w = state.winner, p = self();
   const won = !!w && (w.id === me || (w.side && w.side === p?.side));
   $('winner').textContent = !w ? L`Ισοπαλία` : won ? L`Νίκησες!` : w.id ? L`Νικητής: ${player(w.id)?.name ?? ''}` : { a: L`Νίκησε η ομάδα Α`, b: L`Νίκησε η ομάδα Β`, zombie: L`Νίκησαν τα ζόμπι`, human: L`Οι άνθρωποι άντεξαν` }[w.side];

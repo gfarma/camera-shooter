@@ -29,7 +29,7 @@ export function follow(pts, k) {
 const torso = (p) => Math.hypot((p[11].x + p[12].x - p[23].x - p[24].x) / 2, (p[11].y + p[12].y - p[23].y - p[24].y) / 2) || 1;
 
 export class BodyFx {
-  #tracks = new Map(); #bits = []; #raf = 0; #last = 0; #ghosts = [];
+  #tracks = new Map(); #bits = []; #raf = 0; #last = 0; #ghosts = []; #dirty = true;
 
   // info(id) → { name, hp, maxHp, alive, side, friend, shield, wait } ή null. zoom(): 1 ή 3.
   constructor({ canvas, stage, video, info, zoom }) { Object.assign(this, { canvas, stage, video, info, zoom }); this.c = canvas.getContext('2d'); }
@@ -106,10 +106,14 @@ export class BodyFx {
   // ---------- Σχέδιο ----------
   #tick(now) {
     this.#raf = requestAnimationFrame((t) => this.#tick(t));
+    if (now - this.#last < 10.5) return; // οθόνες 120 Hz: τα μισά καρέ φτάνουν, και ζεσταίνεται λιγότερο
     const dt = Math.min(0.05, (now - this.#last) / 1000), { clientWidth: w, clientHeight: h } = this.stage, dpr = Math.min(2, devicePixelRatio || 1), cv = this.canvas, c = this.c;
     this.#last = now;
     const W = this.video.videoWidth, H = this.video.videoHeight;
     if (!w || !W) return;
+    const busy = this.#tracks.size + this.#bits.length + this.#ghosts.length > 0;
+    if (!busy && !this.#dirty) return; // τίποτα να ζωγραφιστεί
+    this.#dirty = busy;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     this.g = { w, h, W, H, k: Math.max(w / W, h / H) * this.zoom() };
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);

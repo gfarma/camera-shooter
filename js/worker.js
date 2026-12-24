@@ -16,7 +16,8 @@ self.onmessage = async ({ data: m }) => {
       self.postMessage({ t: 'people', people: [], mask: detector.silhouette(m.img) });
     } else {
       const code = m.codes ? self.jsQR(m.img.data, m.img.width, m.img.height, { inversionAttempts: 'dontInvert' })?.data : undefined;
-      self.postMessage({ t: 'people', people: detector.detect(m.img, m.all), code });
+      const people = detector.detect(m.img, m.all);
+      self.postMessage({ t: 'people', people, light: people.light, code });
     }
   } catch (e) {
     self.postMessage({ t: 'error', message: String(e?.message ?? e) });

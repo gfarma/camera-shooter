@@ -47,6 +47,7 @@ export const EN = {
   'Το παιχνίδι έχει ξεκινήσει. Μπες μόλις τελειώσει ο γύρος.': 'The game has started. Join when the match ends.',
   'Το δωμάτιο βρέθηκε, αλλά τα δύο κινητά δεν μπορούν να συνδεθούν. Μπείτε στο ίδιο Wi-Fi ή hotspot και δοκίμασε ξανά.': 'The room was found, but the two phones cannot connect. Join the same Wi-Fi or hotspot and try again.',
   'Δεν έγινε σύνδεση. Έλεγξε το internet και δοκίμασε ξανά.': 'Could not connect. Check your internet and try again.',
+  'Γύρνα στο παιχνίδι': 'Return to the game', 'Το παιχνίδι συνεχίζει από το δικό σου κινητό': 'The game continues from your phone',
   'Χάθηκε η σύνδεση. Προσπαθώ ξανά…': 'Connection lost. Trying again…',
 
   // Στατιστικά
@@ -83,6 +84,7 @@ export const EN = {
 
   // Αγώνας
   'Είσαι το ζόμπι. Κυνήγησέ τους!': 'You are the zombie. Hunt them!', 'Ένα ζόμπι είναι ανάμεσά σας. Τρέξε!': 'There is a zombie among you. Run!', 'Είσαι ο καταζητούμενος!': 'You are wanted!',
+  'Πολύ σκοτεινά για να ξεχωρίσει μπλούζες. Ανάψτε ένα φως.': 'Too dark to tell shirts apart. Turn on a light.',
   'Φορτώνει η αναγνώριση…': 'Loading recognition…', 'drone, {0} μ.': 'drone, {0} m', '{0}, δικός σου': '{0}, on your side', 'Άγνωστο χρώμα': 'Unknown colour', 'Εσύ': 'You',
   'Βιάστηκες!': 'Too early!', 'Βιάστηκε!': 'They were too early!', 'Κανείς': 'Nobody', 'Τον πρόλαβες!': 'You were faster!', 'Σε πρόλαβε: {0}': '{0} was faster', 'Γύρος {0}': 'Round {0}', 'Κανείς δεν πέτυχε': 'Nobody hit', 'Πάμε ξανά': "Let's go again", 'Περίμενε τον επόμενο γύρο': 'Wait for the next round', 'ΡΙΞΕ!': 'SHOOT!', 'Κατέβασε το κινητό!': 'Lower your phone!', 'Κινητά κάτω': 'Phones down', 'Περιμένουμε: {0}': 'Waiting for {0}', 'Σταθείτε αντικριστά': 'Stand facing each other', 'Περίμενε το σήμα…': 'Wait for the signal…',
   'Πάρε: {0}': 'Take: {0}', 'με χειροβομβίδα': 'with a grenade', 'με μαχαίρι': 'with a knife', 'με τα νύχια': 'with claws', 'για εκδίκηση': 'in revenge', 'με headshot': 'with a headshot',

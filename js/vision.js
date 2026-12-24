@@ -80,13 +80,17 @@ async function onPage(onProgress) {
   const d = new Detector();
   await d.load('internal', onProgress);
   setTimeout(() => d.warmCutter(), 600);
-  return async (img, all, codes, cut) => (cut ? { people: [], mask: d.silhouette(img) } : { people: d.detect(img, all), code: codes ? globalThis.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' })?.data : undefined });
+  return async (img, all, codes, cut) => {
+    if (cut) return { people: [], mask: d.silhouette(img) };
+    const people = d.detect(img, all);
+    return { people, light: people.light, code: codes ? globalThis.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' })?.data : undefined };
+  };
 }
 
 const SLACK = 0.01; // μικρή βοήθεια στο σημάδι, ως μέρος της μεγάλης πλευράς
 
 export class Vision {
-  #video; #ctx; #detect = null; #running = false; #far = 0; #turn = 0; #cost = 30; #wake = null; #jobs = []; #memory = new Memory(); #last = null;
+  #video; #ctx; #detect = null; #running = false; #far = 0; #turn = 0; #cost = 30; #wake = null; #jobs = []; #memory = new Memory(); #last = null; #best = Infinity; #seenAt = 0;
 
   constructor(video) {
     this.#video = video;
@@ -98,6 +102,8 @@ export class Vision {
     this.scan = false;        // στο σκανάρισμα κοιτά όλη την εικόνα
     this.wanted = () => true; // ψευδές όταν δεν χρειάζεται, για να μη ζεσταίνεται το κινητό
   }
+
+  get last() { return this.#last; }
 
   async load(onProgress) {
     try { this.#detect = await inWorker(onProgress); } catch (e) {
@@ -136,17 +142,17 @@ export class Vision {
   async #examine(shots, all, at, codes = false, zoom = this.zoom) {
     const { videoWidth: W, videoHeight: H } = this.#video, longSide = Math.max(W, H), aim = { x: W / 2, y: H / 2 }, slack = (longSide * SLACK) / zoom; // στη διόπτρα όλα φαίνονται μεγαλύτερα, άρα και η βοήθεια μικραίνει
     const targets = [];
-    let aimed = null, code;
+    let aimed = null, code, light = 1;
     for (const { c, img } of shots) {
       const seen = await this.#detect(img, all, codes);
-      code ??= seen.code;
+      code ??= seen.code; light = seen.light;
       const found = this.#memory.apply(targetsFrom(seen.people, c, longSide, this.roster()), at);
       targets.push(...found);
       const a = aimAt(found, aim, slack);
       if (a && (!aimed || (!aimed.id && a.id) || (!aimed.posed && a.posed && a.id === aimed.id))) aimed = a;
       if (aimed?.id && aimed.posed && !all) break; // χωρίς αρθρώσεις κοιτά και το άλλο καρέ, για να μη χαθεί headshot
     }
-    return { at, targets, aimed, code, aim, longSide, ms: performance.now() - at };
+    return { at, targets, aimed, code, light, aim, longSide, ms: performance.now() - at };
   }
 
   // Κρατά την εικόνα τώρα και απαντά μόλις την εξετάσει. all: όλοι όσοι φαίνονται, αλλιώς όποιος είναι στο στόχαστρο.
@@ -176,6 +182,8 @@ export class Vision {
     if (!pass.aimed?.id) this.#far = 1 - this.#far; // δεν βρήκε παίκτη, δοκιμάζει την άλλη απόσταση
     this.#last = pass;
     this.#cost += (pass.ms - this.#cost) * 0.2;
+    if (pass.targets.length) this.#seenAt = at;
+    this.#best = Math.min(this.#best * 1.0005, this.#cost); // ο καλύτερος χρόνος αυτού του κινητού, όσο ήταν κρύο
     this.onPass(pass);
   }
 
@@ -202,8 +210,10 @@ export class Vision {
           }
         }
       }
+      // Αν έγινε πολύ πιο αργή από την αρχή, το κινητό ζεστάθηκε: ξεκουράζεται διπλάσια πριν το κόψει μόνο του. Όταν δεν φαίνεται κανείς, κοιτά πιο αραιά.
+      const hot = this.#cost > this.#best * 1.6, empty = !this.scan && performance.now() - this.#seenAt > 3000, rest = Math.min(hot ? 160 : 70, this.#cost * (hot ? 1.1 : 0.55));
       // Ανάσα ανάλογη με το πόσο κράτησε: η αναγνώριση μοιράζεται την κάρτα γραφικών με την εικόνα. Οι βολές δεν περιμένουν.
-      await this.#rest(this.wanted() ? Math.max(8, Math.min(70, this.#cost * 0.55)) : 60);
+      await this.#rest(this.wanted() ? Math.max(empty ? 90 : 8, rest) : 60);
     }
   }
 
