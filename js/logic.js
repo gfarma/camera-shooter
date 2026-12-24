@@ -53,7 +53,7 @@ export const STATION_WAIT = 40000;
 export const CRATE = { below: 30, heal: 40, perMatch: 2, everyMs: 40000, lifeMs: 10000, holdMs: 1000 };
 const crateFor = (mode, p) => mode !== 'duel' && !!p?.alive && p.side !== 'zombie' && p.side !== 'wanted'; // ο καταζητούμενος έχει ήδη τριπλή ζωή
 export const crateDue = (mode, p, used, since) => crateFor(mode, p) && p.hp <= CRATE.below && used < CRATE.perMatch && since >= CRATE.everyMs;
-export const DRONE = { heal: 15, perPoint: 3, maxHit: 18 }; // drones μέσα στον αγώνα
+export const DRONE = { heal: 15, perPoint: 3, maxHit: 18 }; // drones, ζώα, ένοπλοι και τανκ μέσα στον αγώνα
 
 // Γεμάτο έως fullRange, πέφτει σταδιακά, μηδέν μετά το zeroRange.
 function falloff(dist, max, min, fullRange, zeroRange) {
@@ -346,30 +346,30 @@ export class Game {
     return true;
   }
 
-  // ---------- Drones ----------
-  // Κάθε κινητό έχει τα δικά του drones και λέει στον host τι έγινε. Τα ζόμπι δεν τα κυνηγούν.
+  // ---------- Εχθροί του υπολογιστή ----------
+  // foe: ποιος ήταν (js/foes.js). Κάθε κινητό έχει τους δικούς του εχθρούς και λέει στον host τι έγινε. Τα ζόμπι δεν τα κυνηγάει κανείς.
   #droneTarget(id) {
     const p = this.players.get(id);
     return this.phase === 'playing' && this.drones && this.mode !== 'duel' && p?.alive && p.side !== 'zombie' ? p : null;
   }
-  droneHit(id, dmg, now) {
+  droneHit(id, dmg, now, foe = 'drone') {
     const p = this.#droneTarget(id);
     if (!p || !(dmg > 0) || now < p.stung || now < p.shieldUntil) return false;
     p.stung = now + 350;
     p.hp = Math.max(0, p.hp - Math.min(DRONE.maxHit, dmg));
-    this.emit({ e: 'hit', by: null, to: id, dmg: Math.min(DRONE.maxHit, dmg), head: false, weapon: 'drone' });
+    this.emit({ e: 'hit', by: null, to: id, dmg: Math.min(DRONE.maxHit, dmg), head: false, weapon: 'drone', foe });
     if (p.hp === 0) { // κανείς δεν παίρνει πόντο, και κανείς δεν μολύνεται
       p.alive = false; p.diedAt = now; p.deaths++; p.feats.run = 0; p.respawnAt = now + RULES.respawnMs;
-      this.emit({ e: 'kill', by: null, to: id, head: false, weapon: 'drone' });
+      this.emit({ e: 'kill', by: null, to: id, head: false, weapon: 'drone', foe });
     }
     return true;
   }
-  droneDown(id) {
+  droneDown(id, foe = 'drone') {
     const p = this.#droneTarget(id);
     if (!p) return false;
     p.downed++;
     p.hp = Math.min(p.maxHp, p.hp + DRONE.heal);
-    const point = p.downed % DRONE.perPoint === 0;
+    const point = foe === 'tank' || p.downed % DRONE.perPoint === 0; // το τανκ δίνει πόντο μόνο του
     if (point) p.score++;
     this.emit({ e: 'downed', by: id, point, left: DRONE.perPoint - (p.downed % DRONE.perPoint) });
     this.#mission(p, { type: 'drone', by: p });
@@ -384,7 +384,7 @@ export class Game {
     this.emit({ e: 'crate', by: id });
     return true;
   }
-  // Πόσα drones του αναλογούν: ένα, κι άλλο ένα αν προηγείται μόνος του.
+  // Πόσοι εχθροί του αναλογούν: ένας, κι άλλος ένας αν προηγείται μόνος του.
   static swarm(players, id) {
     const p = players.find((q) => q.id === id);
     return p && p.score > 0 && players.every((q) => q === p || q.score < p.score) ? 2 : 1;

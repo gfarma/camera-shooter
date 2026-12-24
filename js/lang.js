@@ -28,7 +28,7 @@ export const EN = {
   'Laser tag με την κάμερα του κινητού, για 2 έως 6 παίκτες στον ίδιο χώρο.': 'Laser tag with your phone camera, for 2 to 6 players in the same place.',
   'Laser tag με την κάμερα του κινητού. 2 έως 6 παίκτες, στον ίδιο χώρο.': 'Laser tag with your phone camera. 2 to 6 players, in the same place.',
   'Το όνομά σου': 'Your name', 'Νέο δωμάτιο': 'New room', 'Κωδικός': 'Code', 'Κωδικός δωματίου': 'Room code', 'Μπες': 'Join',
-  'Προπόνηση με drones': 'Drone training', 'Μόνος σου, χωρίς δωμάτιο': 'On your own, no room needed',
+  'Προπόνηση με εχθρούς': 'Enemy training', 'Μόνος σου: drones, λύκοι, τανκ': 'Solo: drones, wolves, tanks',
   'Στατιστικά': 'Stats', "Βάλ' το στην οθόνη": 'Add to home screen', 'Εκφωνητής': 'Announcer', 'Λειτουργία δοκιμής': 'Test mode',
   'Στο Safari πάτα το κουμπί κοινοποίησης και μετά «Προσθήκη στην οθόνη Αφετηρίας». Θα ανοίγει σαν εφαρμογή, σε όλη την οθόνη.': 'In Safari, tap the share button and then "Add to Home Screen". It will open like an app, in full screen.',
   'Κράτα το κινητό στο πλάι. Η κάμερα πιάνει όλη την οθόνη και βλέπεις πιο πολύ δεξιά και αριστερά.': 'Hold your phone sideways. You see more to the left and right.',
@@ -61,10 +61,10 @@ export const EN = {
 
   // Στατιστικά
   'Έτοιμος!': 'Ready!', 'Κούπες': 'Cups', 'Αγώνες': 'Matches', 'Νίκες': 'Wins', 'Θάνατοι': 'Deaths', 'Ευστοχία': 'Accuracy', 'Kills στη σειρά': 'Kill streak', 'Αγαπημένο όπλο': 'Favourite weapon',
-  'Πιο γρήγορη μονομαχία': 'Fastest duel', 'Ρεκόρ με drones': 'Drone record', 'Κρατιούνται μόνο σε αυτό το κινητό.': 'Kept only on this phone.', 'Πίσω': 'Back',
+  'Πιο γρήγορη μονομαχία': 'Fastest duel', 'Ρεκόρ στην προπόνηση': 'Training record', 'Κρατιούνται μόνο σε αυτό το κινητό.': 'Kept only on this phone.', 'Πίσω': 'Back',
 
   // Δωμάτιο
-  'Στείλε το link': 'Send the link', 'Παιχνίδι': 'Game', 'Τρόπος παιχνιδιού': 'Game mode', 'Σταθμοί QR στους τοίχους': 'QR stations on the walls', 'Τύπωσέ τους': 'Print them', 'Drones στον αγώνα, πιο δύσκολο': 'Drones in the match, harder', 'Παίκτες': 'Players', 'Ξεκίνα': 'Start',
+  'Στείλε το link': 'Send the link', 'Παιχνίδι': 'Game', 'Τρόπος παιχνιδιού': 'Game mode', 'Σταθμοί QR στους τοίχους': 'QR stations on the walls', 'Τύπωσέ τους': 'Print them', 'Εχθροί στον αγώνα': 'Enemies in the match', 'Drones, ζώα, ένοπλοι, τανκ': 'Drones, animals, gunmen, tanks', 'Παίκτες': 'Players', 'Ξεκίνα': 'Start',
   'Έλα να παίξουμε. Κωδικός: {0}': "Let's play. Code: {0}", 'Το link αντιγράφηκε': 'Link copied', 'κούπα': 'cup', 'κούπες': 'cups', 'εσύ': 'you', '{0} (εσύ)': '{0} (you)',
   'Η αναγνώριση δεν φόρτωσε': 'Recognition did not load', 'Φορτώνει {0}%': 'Loading {0}%', 'Φορτώνει…': 'Loading…', 'Θέλει σκανάρισμα': 'Needs a scan', 'Έτοιμος, {0}': 'Ready, {0}', 'Α': 'A', 'Β': 'B', 'Αλλαγή ομάδας: {0}': 'Switch team: {0}', 'Ξανά': 'Again', 'Σκάναρε': 'Scan',
   'Βραδιά, αγώνας {0} από {1}: {2}': 'Game night, match {0} of {1}: {2}', 'Σε {0} αγώνες, όποιος μαζέψει τους περισσότερους βαθμούς παίρνει την κούπα.': 'Over {0} matches, whoever collects the most points wins the cup.',
@@ -94,7 +94,7 @@ export const EN = {
   // Αγώνας
   'Είσαι το ζόμπι. Κυνήγησέ τους!': 'You are the zombie. Hunt them!', 'Ένα ζόμπι είναι ανάμεσά σας. Τρέξε!': 'There is a zombie among you. Run!', 'Είσαι ο καταζητούμενος!': 'You are wanted!',
   'Πολύ σκοτεινά για να ξεχωρίσει μπλούζες. Ανάψτε ένα φως.': 'Too dark to tell shirts apart. Turn on a light.',
-  'Φορτώνει η αναγνώριση…': 'Loading recognition…', 'drone, {0} μ.': 'drone, {0} m', '{0}, δικός σου': '{0}, on your side', 'Άγνωστο χρώμα': 'Unknown colour', 'Εσύ': 'You',
+  'Φορτώνει η αναγνώριση…': 'Loading recognition…', '{0}, {1} μ.': '{0}, {1} m', '{0}, δικός σου': '{0}, on your side', 'Άγνωστο χρώμα': 'Unknown colour', 'Εσύ': 'You',
   'Βιάστηκες!': 'Too early!', 'Βιάστηκε!': 'They were too early!', 'Κανείς': 'Nobody', 'Τον πρόλαβες!': 'You were faster!', 'Σε πρόλαβε: {0}': '{0} was faster', 'Γύρος {0}': 'Round {0}', 'Κανείς δεν πέτυχε': 'Nobody hit', 'Πάμε ξανά': "Let's go again", 'Περίμενε τον επόμενο γύρο': 'Wait for the next round', 'ΡΙΞΕ!': 'SHOOT!', 'Κατέβασε το κινητό!': 'Lower your phone!', 'Κινητά κάτω': 'Phones down', 'Περιμένουμε: {0}': 'Waiting for {0}', 'Σταθείτε αντικριστά': 'Stand facing each other', 'Περίμενε το σήμα…': 'Wait for the signal…',
   'Πάρε: {0}': 'Take: {0}', 'με χειροβομβίδα': 'with a grenade', 'με μαχαίρι': 'with a knife', 'με τα νύχια': 'with claws', 'για εκδίκηση': 'in revenge', 'με headshot': 'with a headshot',
   '{0}+{1} πόντοι': '{0}+{1} points', 'Εκδίκηση! ': 'Revenge! ', 'Εκδίκηση!': 'Revenge!', 'Μαχαιριά! Τρεις πόντοι!': 'Knife kill! Three points!', 'Ασταμάτητος!': 'Unstoppable!', 'Τριπλό!': 'Triple kill!', 'Διπλό!': 'Double kill!', 'Χέντσοτ!': 'Headshot!', 'Πρώτο αίμα!': 'First blood!', 'Τον έφαγες!': 'You got them!',
@@ -111,9 +111,9 @@ export const EN = {
   // Κουτί ζωής
   'Πέφτει ζωή!': 'Health drop!', 'Σημάδεψε το κουτί και κράτα πατημένο το κουμπί': 'Aim at the box and hold the button', 'Κράτα το πατημένο για να έρθει η ζωή': 'Hold to pull the health to you', '+{0} ζωή': '+{0} health',
 
-  // Drones
-  '{0} drones σε κυνηγούν': '{0} drones are after you', 'Drone σε κυνηγάει': 'A drone is after you', 'Έρχονται drones!': 'Drones incoming!', 'Έρχεται drone!': 'Drone incoming!', 'Καθάρισε!': 'All clear!', 'Κύμα {0}': 'Wave {0}', 'Έρχονται!': 'Here they come!', 'Χωρίς άδεια κίνησης τα drones μένουν μπροστά σου': 'Without motion permission, the drones stay in front of you', 'Έτοιμος;': 'Ready?', '{0} πόντοι': '{0} points',
-  'Έφτασες στο κύμα {0}': 'You reached wave {0}', 'έριξες {0} drone{1}': 'shot down {0} drone{1}', 'ευστοχία {0}%': 'accuracy {0}%', 'Νέο ρεκόρ!': 'New record!', 'Ρεκόρ: {0}': 'Record: {0}', 'Σε έριξαν!': 'They got you!', 'Αρχική': 'Home',
+  // Εχθροί του υπολογιστή
+  'Σκύλος': 'Dog', 'Λύκος': 'Wolf', 'Ένοπλος': 'Gunman', 'Τανκ': 'Tank', 'Έρχονται drones!': 'Drones incoming!', 'Σκυλιά!': 'Dogs!', 'Λύκοι!': 'Wolves!', 'Ένοπλοι!': 'Gunmen!', 'Τανκ!': 'Tank!', 'Καθάρισε!': 'All clear!', 'Κύμα {0}': 'Wave {0}', 'Χωρίς άδεια κίνησης οι εχθροί μένουν μπροστά σου': 'Without motion permission, the enemies stay in front of you', 'Έτοιμος;': 'Ready?', '{0} πόντοι': '{0} points',
+  'Έφτασες στο κύμα {0}': 'You reached wave {0}', 'έριξες {0}': 'took down {0}', 'ευστοχία {0}%': 'accuracy {0}%', 'Νέο ρεκόρ!': 'New record!', 'Ρεκόρ: {0}': 'Record: {0}', 'Σε έριξαν!': 'They got you!', 'Αρχική': 'Home',
 
   // Τέλος αγώνα
   'Πόντοι': 'Points', 'Ισοπαλία': 'Draw', 'Νίκησες!': 'You won!', 'Νικητής: {0}': 'Winner: {0}', 'Νίκησε η ομάδα Α': 'Team A won', 'Νίκησε η ομάδα Β': 'Team B won', 'Νίκησαν τα ζόμπι': 'The zombies won', 'Οι άνθρωποι άντεξαν': 'The humans held out', 'Ευστοχία {0}%': 'Accuracy {0}%', '{0} kills στη σειρά': '{0} kill streak', 'Πιο γρήγορη βολή {0}″': 'Fastest shot {0}″', 'Νέο γύρο ξεκινά όποιος έφτιαξε το δωμάτιο.': 'Whoever made the room starts the next match.', 'Ισοπαλία!': 'Draw!', 'Νίκη!': 'Victory!', 'Έχασες. Πάμε ξανά!': "You lost. Let's go again!",
@@ -124,9 +124,9 @@ export const EN = {
 
   // Μυστικές αποστολές
   'Μυστική αποστολή': 'Secret mission', '+{0} πόντοι, μην το πεις': "+{0} points, don't tell anyone", 'Πέτυχε!': 'Done!', 'Η αποστολή πέτυχε!': 'Mission accomplished!', 'Η αποστολή πέτυχε! +{0} πόντοι': 'Mission accomplished! +{0} points', 'Νέα μυστική αποστολή: {0}': 'New secret mission: {0}', 'Αποστολή: {0}, +{1}': 'Mission: {0}, +{1}', 'Αποστολή: {0}, δεν πέτυχε': 'Mission: {0}, failed',
-  'Κάνε ένα kill με μαχαίρι': 'Get a kill with the knife', 'Κάνε ένα kill με χειροβομβίδα': 'Get a kill with a grenade', 'Κάνε 2 kills με καραμπίνα': 'Get 2 kills with the shotgun', 'Κάνε 2 kills με sniper': 'Get 2 kills with the sniper', 'Κάνε 2 kills με πιστόλι': 'Get 2 kills with the pistol', 'Πέτυχε 3 headshot': 'Land 3 headshots', 'Κάνε 3 kills χωρίς να πεθάνεις': 'Get 3 kills without dying', 'Κάνε kill με 3 διαφορετικά όπλα': 'Get kills with 3 different weapons', 'Κάνε ένα kill με 30 ζωή ή κάτω': 'Get a kill with 30 health or less', 'Ρίξε 4 drones': 'Shoot down 4 drones', 'Πάρε εκδίκηση από όποιον σε σκότωσε': 'Get revenge on whoever killed you', 'Χτύπα στο κεφάλι όποιον είναι πρώτος': 'Headshot whoever is in first place', 'Χτύπα στο κεφάλι τον παίκτη {0}': 'Headshot {0}', 'Κάνε 2 kills στον παίκτη {0}': 'Kill {0} twice',
+  'Κάνε ένα kill με μαχαίρι': 'Get a kill with the knife', 'Κάνε ένα kill με χειροβομβίδα': 'Get a kill with a grenade', 'Κάνε 2 kills με καραμπίνα': 'Get 2 kills with the shotgun', 'Κάνε 2 kills με sniper': 'Get 2 kills with the sniper', 'Κάνε 2 kills με πιστόλι': 'Get 2 kills with the pistol', 'Πέτυχε 3 headshot': 'Land 3 headshots', 'Κάνε 3 kills χωρίς να πεθάνεις': 'Get 3 kills without dying', 'Κάνε kill με 3 διαφορετικά όπλα': 'Get kills with 3 different weapons', 'Κάνε ένα kill με 30 ζωή ή κάτω': 'Get a kill with 30 health or less', 'Ρίξε 4 εχθρούς του υπολογιστή': 'Take down 4 computer enemies', 'Πάρε εκδίκηση από όποιον σε σκότωσε': 'Get revenge on whoever killed you', 'Χτύπα στο κεφάλι όποιον είναι πρώτος': 'Headshot whoever is in first place', 'Χτύπα στο κεφάλι τον παίκτη {0}': 'Headshot {0}', 'Κάνε 2 kills στον παίκτη {0}': 'Kill {0} twice',
 
   // Τίτλοι
-  'Πιο γρήγορο χέρι': 'Fastest hand', 'Βιαστικός': 'Trigger-happy', 'Χασάπης': 'Butcher', 'Εκδικητής': 'Avenger', 'Μπουρλοτιέρης': 'Demolition expert', 'Ελεύθερος σκοπευτής': 'Sharpshooter', 'Κυνηγός κεφαλιών': 'Headhunter', 'Ασταμάτητος': 'Unstoppable', 'Φόβος των drones': 'Drone slayer', 'Σουρωτήρι': 'Bullet magnet', 'Άπιαστος': 'Untouchable', 'Σταθερή αξία': 'Solid player', 'Ειρηνιστής': 'Pacifist',
+  'Πιο γρήγορο χέρι': 'Fastest hand', 'Βιαστικός': 'Trigger-happy', 'Χασάπης': 'Butcher', 'Εκδικητής': 'Avenger', 'Μπουρλοτιέρης': 'Demolition expert', 'Ελεύθερος σκοπευτής': 'Sharpshooter', 'Κυνηγός κεφαλιών': 'Headhunter', 'Ασταμάτητος': 'Unstoppable', 'Ατρόμητος': 'Fearless', 'Σουρωτήρι': 'Bullet magnet', 'Άπιαστος': 'Untouchable', 'Σταθερή αξία': 'Solid player', 'Ειρηνιστής': 'Pacifist',
   '{0} φορά πριν το σήμα': '{0} time before the signal', '{0} φορές πριν το σήμα': '{0} times before the signal', '{0} με μαχαίρι': '{0} with a knife', '{0} εκδικήσεις': '{0} revenge kills', '{0} με χειροβομβίδα': '{0} with a grenade', '{0} με sniper': '{0} with the sniper', 'έριξε {0}': 'shot down {0}', 'έφαγε {0} χτυπήματα': 'took {0} hits', 'κανένας θάνατος': 'no deaths', 'κανένα kill': 'no kills',
 };

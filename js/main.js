@@ -8,6 +8,7 @@ import { unlock, play, hush, hum } from './sound.js';
 import { Effects } from './fx.js';
 import { say, warmVoice, voiceOn, setVoice } from './voice.js';
 import { Drones, viewFrom } from './drones.js';
+import { FOES, visitOf } from './foes.js';
 import { Marks } from './marks.js';
 import { Crate } from './crate.js';
 import { Arsenal } from './arsenal.js';
@@ -64,7 +65,7 @@ const body = new BodyFx({
 
 const player = (id) => state?.players.find((p) => p.id === id);
 const self = () => player(me);
-const nameOf = (id) => (id === null ? 'drone' : id === me ? L`εσύ` : player(id)?.name ?? '?');
+const nameOf = (id, foe) => (id === null ? FOES[foe]?.name ?? FOES.drone.name : id === me ? L`εσύ` : player(id)?.name ?? '?');
 vision.roster = () => (state?.players ?? []).map((p) => ({ id: p.id, self: p.id === me, looks: p.look ? [p.look, ...(myLooks.has(p.id) ? [myLooks.get(p.id)] : [])] : [] }));
 
 let toastTimer;
@@ -283,7 +284,7 @@ $('testmode').onchange = (e) => setTesting(e.target.checked);
 $('openStats').onclick = () => {
   const s = readStats(), top = Object.entries(s.guns).sort((x, y) => y[1] - x[1])[0]?.[0], pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '–');
   const rows = [[L`Κούπες`, s.cups], [L`Αγώνες`, s.games], [L`Νίκες`, `${s.wins} (${pct(s.wins, s.games)})`], ['Kills', s.kills], [L`Θάνατοι`, s.deaths], ['Headshot', s.heads], [L`Ευστοχία`, pct(Math.min(s.hits, s.shots), s.shots)], [L`Kills στη σειρά`, s.streak],
-    [L`Αγαπημένο όπλο`, top ? (top === 'grenade' ? L`Χειροβομβίδα` : WEAPONS[top]?.name) : '–'], [L`Πιο γρήγορη μονομαχία`, s.reaction ? `${(s.reaction / 1000).toFixed(2).replace('.', dec)}″` : '–'], [L`Ρεκόρ με drones`, s.drones || '–']];
+    [L`Αγαπημένο όπλο`, top ? (top === 'grenade' ? L`Χειροβομβίδα` : WEAPONS[top]?.name) : '–'], [L`Πιο γρήγορη μονομαχία`, s.reaction ? `${(s.reaction / 1000).toFixed(2).replace('.', dec)}″` : '–'], [L`Ρεκόρ στην προπόνηση`, s.drones || '–']];
   $('statRows').replaceChildren(...rows.map(([k, v]) => { const tr = document.createElement('tr'); tr.append(cell(k), cell(v)); return tr; }));
   show('stats');
 };
@@ -331,8 +332,8 @@ function handle(pid, m) { // τρέχει μόνο στο κινητό που έ
   else if (m.t === 'throw') game.throwGrenade(pid, now);
   else if (m.t === 'boom') game.explode(pid, m.hits, now);
   else if (m.t === 'take') game.take(pid, m.kind, now);
-  else if (m.t === 'sting') game.droneHit(pid, m.dmg, now);
-  else if (m.t === 'downed') game.droneDown(pid);
+  else if (m.t === 'sting') game.droneHit(pid, m.dmg, now, FOES[m.foe] ? m.foe : 'drone');
+  else if (m.t === 'downed') game.droneDown(pid, m.foe);
   else if (m.t === 'crate') game.crate(pid, now);
   else if (m.t === 'quit') { game.quit(pid); backUp(); }
   else if (m.t === 'early') game.early(pid, now);
@@ -804,9 +805,9 @@ function pellets(pass, spread) {
 let hintAt = 0;
 function aimHint(a) {
   const d = swarm?.aimed(weapon);
-  if (d) { // το drone είναι ανάμεσα, οπότε τρώει αυτό τη σφαίρα
+  if (d) { // ο εχθρός είναι ανάμεσα, οπότε τρώει αυτός τη σφαίρα
     hintAt = performance.now();
-    $('target').textContent = L`drone, ${d.dist.toFixed(0)} μ.`;
+    $('target').textContent = L`${d.d.f.name}, ${d.dist.toFixed(0)} μ.`;
     $('cross').classList.toggle('enemy', shotDamage(WEAPONS[weapon], d.dist) > 0);
     return;
   }
@@ -879,7 +880,7 @@ function feed(text) {
 }
 
 function onKill(ev, mine, onMe) {
-  feed(`${nameOf(ev.by)} → ${nameOf(ev.to)} ${ev.revenge ? L`για εκδίκηση` : ev.head ? L`με headshot` : HOW[ev.weapon] ?? ''}`);
+  feed(`${nameOf(ev.by, ev.foe)} → ${nameOf(ev.to)} ${ev.revenge ? L`για εκδίκηση` : ev.head ? L`με headshot` : HOW[ev.weapon] ?? ''}`);
   const first = !firstBlood;
   firstBlood = true;
   if (mine) {
@@ -898,7 +899,7 @@ function onKill(ev, mine, onMe) {
   if (onMe) {
     tally.death();
     play('die'); navigator.vibrate?.([200, 80, 300]);
-    killer = nameOf(ev.by);
+    killer = nameOf(ev.by, ev.foe);
     if (state.mode !== 'duel') resetArms();
   }
 }
@@ -916,7 +917,7 @@ function onEvent(ev) {
       play('hurt'); navigator.vibrate?.(ev.dmg > 30 ? 220 : 90);
       const red = Math.min(1, 0.6 + ev.dmg / 90); // κοκκινίζει απότομα και ξεθωριάζει αργά
       $('hurt').animate([{ opacity: red }, { opacity: red * 0.75, offset: 0.2 }, { opacity: 0 }], { duration: 850 + ev.dmg * 8, easing: 'ease-out' });
-      if (ev.weapon === 'drone') play('claw');
+      if (ev.weapon === 'drone' && (ev.foe === 'drone' || FOES[ev.foe]?.bite)) play('claw');
       if (ev.weapon === 'grenade') { play('boom'); fx.explosion(1, false); } else fx.hurt(ev.dmg);
     }
   } else if (ev.e === 'blocked' && mine) toast(L`Μόλις ξαναμπήκε, έχει προστασία`, 900);
@@ -1013,9 +1014,20 @@ function renderHud() {
 }
 setInterval(() => { if (state?.phase === 'countdown' || state?.phase === 'playing') renderHud(); }, 150);
 
-// ---------- Drones μέσα στον αγώνα ----------
-// Κάθε κινητό βλέπει τα δικά του: μέσα σε κτίριο τα κινητά δεν ξέρουν πού βρίσκεται το ένα ως προς το άλλο.
-let swarm = null, swarmAt = 0;
+// ---------- Εχθροί του υπολογιστή ----------
+const foeSounds = {
+  charge: (kind) => play({ dog: 'bark', wolf: 'growl' }[kind] ?? 'beep'),
+  fire: (kind) => { if (kind === 'gunman') play('foe-shot'); else if (kind === 'tank') play('boom-far'); },
+};
+function foeDown(d, x, y, size, seen) {
+  if (d.f.bite) play('yelp'); else if (d.kind === 'gunman') play('thud'); else { play(d.kind === 'tank' ? 'boom' : 'boom-far'); if (seen) fx.blast(x, y, size); }
+}
+const foesIn = (kinds) => [...new Set(kinds)].map((k) => FOES[k].warn);
+const foeHum = (foes) => hum(foes.threat('drone'), foes.threat('tank'));
+
+// ---------- Μέσα στον αγώνα ----------
+// Κάθε κινητό βλέπει τους δικούς του: μέσα σε κτίριο τα κινητά δεν ξέρουν πού βρίσκεται το ένα ως προς το άλλο.
+let swarm = null, swarmAt = 0, lastVisit = null;
 function startSwarm() {
   stopSwarm();
   if (!state?.drones || state.mode === 'duel') return;
@@ -1023,11 +1035,11 @@ function startSwarm() {
     canvas: $('air'), stage: $('stage'), video: $('cam'), zoom: () => (scoped ? WEAPONS[weapon].zoom : 1), match: true,
     on: {
       hit: (head, w) => onEvent({ e: 'hit', by: me, head, weapon: w }),
-      hurt: (dmg) => send({ t: 'sting', dmg }),
-      killed: () => send({ t: 'downed' }),
-      charge: () => play('beep'),
-      down: (d, x, y, size, seen) => { play('boom-far'); if (seen) fx.blast(x, y, size); },
-      wave: (n) => { feed(n > 1 ? L`${n} drones σε κυνηγούν` : L`Drone σε κυνηγάει`); say(n > 1 ? L`Έρχονται drones!` : L`Έρχεται drone!`); },
+      ...foeSounds,
+      hurt: (dmg, foe) => send({ t: 'sting', dmg, foe }),
+      killed: (d) => send({ t: 'downed', foe: d.kind }),
+      down: foeDown,
+      wave: (n, kinds) => { lastVisit = kinds[0]; for (const w of foesIn(kinds)) { feed(w); say(w); } },
     },
   });
   swarm.start();
@@ -1040,8 +1052,8 @@ function tickSwarm(p) {
   const now = performance.now();
   if (!p.alive || p.side === 'zombie') { if (swarm.alive) swarm.clear(); swarmAt = Math.max(swarmAt, now + 9000); }
   else if (swarm.alive) swarmAt = now + 11000 + Math.random() * 12000; // το επόμενο μετράει από τότε που καθάρισε
-  else if (now >= swarmAt) { swarmAt = now + 20000; swarm.send(Game.swarm(state.players, me)); }
-  hum(swarm.threat);
+  else if (now >= swarmAt) { swarmAt = now + 20000; swarm.send(visitOf(Game.swarm(state.players, me), lastVisit)); }
+  foeHum(swarm);
 }
 
 // ---------- Κουτί ζωής ----------
@@ -1078,7 +1090,7 @@ $('pull').addEventListener('pointerdown', (e) => { e.preventDefault(); if (!canA
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (e.pointerId === pullId) { crate.holding = false; pullId = null; } });
 addEventListener('blur', () => { crate.holding = false; pullId = null; });
 
-// ---------- Προπόνηση με drones ----------
+// ---------- Προπόνηση ----------
 let solo = null;
 async function startDrones() {
   if (busy) return;
@@ -1096,16 +1108,16 @@ async function startDrones() {
       canvas: $('air'), stage: $('stage'), video: $('cam'), zoom: () => (scoped ? WEAPONS[weapon].zoom : 1),
       on: {
         hit: (head, w) => onEvent({ e: 'hit', by: me, head, weapon: w }),
-        hurt: (dmg) => { play('claw'); onEvent({ e: 'hit', to: me, dmg, weapon: 'drone' }); },
-        charge: () => play('beep'),
-        down: (d, x, y, size, seen) => { play('boom-far'); if (seen) fx.blast(x, y, size); if (!solo?.alive) say(L`Καθάρισε!`); },
-        wave: (n) => { play('go'); feed(L`Κύμα ${n}`); say(n === 1 ? L`Έρχονται!` : L`Κύμα ${n}`, true); },
+        ...foeSounds,
+        hurt: (dmg, foe) => onEvent({ e: 'hit', to: me, dmg, weapon: 'drone', foe }),
+        down: (d, x, y, size, seen) => { foeDown(d, x, y, size, seen); if (!solo?.alive) say(L`Καθάρισε!`); },
+        wave: (n, kinds) => { play('go'); const who = foesIn(kinds).slice(0, 2); feed([L`Κύμα ${n}`, ...who].join(' · ')); say(who[0], true); },
         over: endDrones,
       },
     });
     beginMatch();
     solo.start();
-    if (!allowed) toast(L`Χωρίς άδεια κίνησης τα drones μένουν μπροστά σου`, 3500);
+    if (!allowed) toast(L`Χωρίς άδεια κίνησης οι εχθροί μένουν μπροστά σου`, 3500);
   } catch (e) {
     console.warn('drones', e);
     solo = null; state = null;
@@ -1129,8 +1141,8 @@ function droneHud(p) {
   $('nades').textContent = p.grenades; $('throw').disabled = p.grenades <= 0;
   const a = solo.aimed(weapon);
   $('cross').classList.toggle('enemy', !!a && shotDamage(WEAPONS[weapon], a.dist) > 0);
-  $('target').textContent = a ? L`${a.dist.toFixed(0)} μ.` : '';
-  hum(solo.threat);
+  $('target').textContent = a ? L`${a.d.f.name}, ${a.dist.toFixed(0)} μ.` : '';
+  foeHum(solo);
   tickCrate(p);
 }
 
@@ -1142,7 +1154,7 @@ function endDrones() {
   $('danger').classList.remove('on');
   const record = saveDrones(points);
   $('droneScore').textContent = L`${points} πόντοι`;
-  $('droneInfo').textContent = [L`Έφτασες στο κύμα ${wave}`, L`έριξες ${kills} drone${kills === 1 ? '' : 's'}`, tally.accuracy !== null && L`ευστοχία ${tally.accuracy}%`].filter(Boolean).join(', ');
+  $('droneInfo').textContent = [L`Έφτασες στο κύμα ${wave}`, L`έριξες ${kills}`, tally.accuracy !== null && L`ευστοχία ${tally.accuracy}%`].filter(Boolean).join(', ');
   $('droneBest').textContent = record ? L`Νέο ρεκόρ!` : L`Ρεκόρ: ${readStats().drones}`;
   say(record ? L`Νέο ρεκόρ!` : L`Σε έριξαν!`, true);
   show('droneend');

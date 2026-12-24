@@ -1,5 +1,6 @@
-// Προπόνηση: drones καρφωμένα στον χώρο γύρω σου. Χωρίς δίκτυο και χωρίς αναγνώριση ανθρώπων.
+// Drones, ζώα, ένοπλοι και τανκ καρφωμένα στον χώρο γύρω σου. Χωρίς δίκτυο και χωρίς αναγνώριση ανθρώπων.
 import { WEAPONS, shotDamage } from './logic.js';
+import { EYE, FOES, waveOf } from './foes.js';
 
 const RAD = Math.PI / 180, SPAN = 1.5; // άνοιγμα drone σε μέτρα
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -35,12 +36,13 @@ export function focalOf({ videoWidth: W, videoHeight: H }, { clientWidth: w, cli
 export class Drones {
   #list = []; #raf = 0; #last = 0; #view = viewFrom(0, 90, 0); #sensor = false; #sprites; #ctx; #next = 0; #bolts = []; #listen;
 
-  // on: { hurt(dmg), hit(head, weapon), down(drone, x, y), wave(n), charge(), over() }
+  // on: { hurt(dmg, kind), hit(head, weapon), down(foe, x, y, size, seen), killed(foe), wave(n, kinds), charge(kind), fire(kind), over() }
   // match: μέσα σε αγώνα. Έρχονται μόνο με send(), και τη ζωή την κρατά ο αγώνας.
   constructor({ canvas, stage, video, zoom, on, match = false }) {
     Object.assign(this, { canvas, stage, video, zoom, on, match, hp: 100, score: 0, wave: 0, grenades: 0, kills: 0, over: false });
     this.#ctx = canvas.getContext('2d');
     this.#sprites = Object.fromEntries(['front', 'left', 'right'].map((n) => [n, Object.assign(new Image(), { src: `img/drone-${n}.webp` })]));
+    for (const f of Object.values(FOES)) if (f.sheet) this.#sprites[f.sheet.file] = Object.assign(new Image(), { src: `img/foe-${f.sheet.file}.webp` });
     this.#listen = (e) => {
       if (e.alpha === null || e.beta === null) return;
       this.#sensor = true;
@@ -65,12 +67,13 @@ export class Drones {
     removeEventListener('deviceorientation', this.#listen);
     this.#ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
-  send(count) { this.#next = 0; this.#spawn(count); }
+  send(kinds) { this.#next = 0; this.#spawn(kinds); }
   clear() { this.#list = []; this.#bolts = []; this.#ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); }
   turn(view) { this.#view = smooth(this.#view, view); }
 
   get focal() { return focalOf(this.video, this.stage, this.zoom()); }
-  get threat() { return this.#list.filter((d) => !d.dying).reduce((m, d) => Math.max(m, 1 - d.dist / 14), 0); }
+  // Πόσο κοντά είναι το πιο κοντινό του είδους, 0 έως 1. Για τον βόμβο των drones και τη μηχανή του τανκ.
+  threat(kind) { return this.#list.filter((d) => !d.dying && d.kind === kind).reduce((m, d) => Math.max(m, 1 - d.dist / 14), 0); }
   get alive() { return this.#list.filter((d) => !d.dying).length; }
 
   // ---------- Κύματα ----------
@@ -79,31 +82,59 @@ export class Drones {
     if (this.wave > 1) this.hp = Math.min(100, this.hp + 25);
     this.grenades = 2;
     const facing = Math.atan2(this.#view.ahead[0], this.#view.ahead[1]), spread = this.#sensor ? Math.min(150, 38 + this.wave * 16) : 11;
-    const count = sent ?? Math.min(7, 1 + this.wave), heavy = sent ? +(Math.random() < 0.18) : Math.floor(this.wave / 3);
-    for (let i = 0; i < count; i++) {
-      const big = i < heavy;
+    const kinds = sent ?? waveOf(this.wave);
+    let heavy = sent ? +(Math.random() < 0.18) : Math.floor(this.wave / 3);
+    for (const kind of kinds) {
+      const f = FOES[kind], big = kind === 'drone' && heavy-- > 0, goal = f.goal ? rand(...f.goal) : rand(3.4, 7), hp = big ? 160 : f.hp;
       this.#list.push({
-        az: facing + rand(-spread, spread) * RAD, el: rand(this.#sensor ? 2 : -4, this.#sensor ? 24 : 11) * RAD, home: facing, spread, dist: rand(9, 13), goal: rand(3.4, 7), big,
-        hp: big ? 160 : 55, va: 0, ve: 0, to: 0, tilt: 0, age: 0, bob: rand(0, 6), charge: 0, wait: rand(2.6, 5.2) / (1 + this.wave * 0.07), flash: 0, dying: 0, spin: 0,
+        kind, f, az: facing + rand(-spread, spread) * RAD, el: rand(this.#sensor ? 2 : -4, this.#sensor ? 24 : 11) * RAD, home: facing, spread, dist: f.bite ? rand(10, 15) : kind === 'tank' ? 15 : rand(9, 13), goal, big,
+        hp, full: hp, va: 0, ve: 0, to: 0, tilt: 0, age: 0, bob: rand(0, 6), charge: 0, wait: rand(2.6, 5.2) / (1 + this.wave * 0.07), flash: 0, dying: 0, spin: 0, step: rand(0, 1), bite: 0, away: 0, stun: 0, kick: 0,
       });
     }
-    this.on.wave(sent ?? this.wave);
+    this.on.wave(this.wave, kinds);
   }
 
-  #where(d) { return project(direction(d.az, d.el), this.#view, this.focal); }
-  #size(d) { return (this.focal * SPAN * (d.big ? 1.45 : 1)) / d.dist; }
+  // Σημείο του εχθρού στην οθόνη, m: pixel ανά μέτρο εκεί που στέκεται. Όποιος πατάει κάτω μετριέται από τη μέση του. Χωρίς αισθητήρα δεν μπορείς να χαμηλώσεις το στόχαστρο, οπότε έρχεται στο ύψος του.
+  #where(d) {
+    if (!d.f.ground) { const p = project(direction(d.az, d.el), this.#view, this.focal); return { ...p, m: this.focal / d.dist }; }
+    const low = this.#sensor ? d.f.mid - EYE : 0, p = project(direction(d.az, Math.atan2(low, d.dist)), this.#view, this.focal);
+    return { ...p, m: this.focal / (Math.hypot(d.dist, low) * Math.max(0.05, p.depth)) };
+  }
+  #size(d) { return d.f.ground ? this.#where(d).m * (d.kind === 'tank' ? 2.4 : 1) : (this.focal * SPAN * (d.big ? 1.45 : 1)) / d.dist; }
+  // Πόσο γέρνει ο ορίζοντας στην οθόνη: όσοι πατάνε κάτω μένουν όρθιοι όπως κι αν κρατάς το κινητό.
+  get #roll() { return Math.atan2(this.#view.right[2], this.#view.up[2]); }
+  // Από μέτρα πάνω στον εχθρό (δεξιά, ύψος από τα πόδια) σε pixel από το κέντρο της οθόνης.
+  #spot(d, [mx, my]) {
+    const p = this.#where(d), a = this.#roll, x = mx * p.m, y = (d.f.mid - my) * p.m;
+    return { x: p.x + x * Math.cos(a) - y * Math.sin(a), y: p.y + x * Math.sin(a) + y * Math.cos(a), depth: p.depth };
+  }
+  // Από το πλάι φαίνεται όποιος τρέχει πιο πολύ δεξιά ή αριστερά παρά προς εσένα.
+  #sideways(d) { return !!d.f.runSide && !d.bite && Math.abs(d.va) * d.dist > (d.kind === 'tank' ? 0.12 : 0.9); }
 
   // ---------- Βολές ----------
   aimed(name) {
     const w = WEAPONS[name], wide = (w.spread ?? 0) * this.focal * 0.9;
     let best = null;
     for (const d of this.#list) {
-      if (d.dying) continue;
-      const p = this.#where(d), s = this.#size(d), y = p.y + s * 0.01;
-      if (p.depth <= 0 || Math.abs(p.x) > s * 0.5 + 8 + wide || Math.abs(y) > s * 0.17 + 8 + wide) continue;
-      if (!best || d.dist < best.d.dist) best = { d, dist: d.dist, head: Math.hypot(p.x, p.y - s * 0.055) < s * 0.085 + 3 };
+      if (d.dying || (best && d.dist >= best.d.dist)) continue;
+      const head = d.f.ground ? this.#onGround(d, wide) : this.#onDrone(d, wide);
+      if (head !== null) best = { d, dist: d.dist, head };
     }
     return best;
+  }
+  // null: δεν τον βρίσκει, αλλιώς αν είναι στο κεφάλι.
+  #onDrone(d, wide) {
+    const p = this.#where(d), s = this.#size(d), y = p.y + s * 0.01;
+    if (p.depth <= 0 || Math.abs(p.x) > s * 0.5 + 8 + wide || Math.abs(y) > s * 0.17 + 8 + wide) return null;
+    return Math.hypot(p.x, p.y - s * 0.055) < s * 0.085 + 3;
+  }
+  #onGround(d, wide) {
+    const p = this.#where(d);
+    if (p.depth <= 0.05) return null;
+    const a = this.#roll, x = (-p.x * Math.cos(a) - p.y * Math.sin(a)) / p.m, y = d.f.mid + (-p.x * Math.sin(a) + p.y * Math.cos(a)) / p.m, slack = (6 + wide) / p.m; // πού σημαδεύεις, σε μέτρα πάνω του
+    const side = this.#sideways(d), { box: [w, low, top], head } = side && d.f.side ? d.f.side : d.f, hx = side && d.va < 0 ? -1 : 1;
+    const onHead = !!head && Math.hypot(x - head[0] * hx, y - head[1]) < head[2] + 3 / p.m;
+    return onHead || (Math.abs(x) < w + slack && y > low - slack && y < top + slack) ? onHead : null;
   }
   shoot(name) {
     const w = WEAPONS[name], best = this.aimed(name);
@@ -119,13 +150,15 @@ export class Drones {
     }
   }
   #damage(d, dmg, head, weapon) {
-    d.hp -= dmg; d.flash = 1; d.charge = 0; d.wait = Math.max(d.wait, 1.4); // το χτύπημα του χαλάει τη στόχευση
+    d.hp -= dmg; d.flash = 1;
+    if (d.kind !== 'tank') { d.charge = 0; d.wait = Math.max(d.wait, 1.4); } // το χτύπημα του χαλάει τη στόχευση, εκτός από το τανκ
+    if (d.f.bite && !d.bite) d.stun = 0.22; // τα ζώα κόβουν για λίγο ταχύτητα
     this.on.hit(head, weapon);
     if (d.hp > 0) return;
     d.dying = 0.001; d.spin = rand(-9, 9); d.fall = 0;
     this.kills++;
     this.on.killed?.(d);
-    this.score += (d.big ? 250 : 100) * (head ? 1.5 : 1);
+    this.score += (d.big ? 250 : d.f.points) * (head ? 1.5 : 1);
   }
 
   // ---------- Κίνηση ----------
@@ -139,35 +172,85 @@ export class Drones {
     }
     for (const d of this.#list) {
       d.age += dt; d.flash = Math.max(0, d.flash - dt * 6);
+      d.kick = Math.max(0, d.kick - dt * 5);
       if (d.dying) {
-        d.dying += dt; d.fall += 9 * dt * dt * 6; d.el -= d.fall / d.dist; d.tilt += d.spin * dt;
-        if (d.dying > 0.75 && !d.gone) { d.gone = true; const p = this.#where(d); this.on.down(d, p.x, p.y, this.#size(d), p.depth > 0); }
+        d.dying += dt;
+        if (!d.f.ground) { d.fall += 9 * dt * dt * 6; d.el -= d.fall / d.dist; d.tilt += d.spin * dt; }
+        if (d.dying > (d.f.ground ? 0.12 : 0.75) && !d.told) { d.told = true; const p = this.#where(d); this.on.down(d, p.x, p.y, this.#size(d), p.depth > 0); }
+        if (d.dying > (d.kind === 'tank' ? 2.2 : d.f.ground ? 1.5 : 0.75)) d.gone = true;
         continue;
       }
-      if (d.age > d.to) { d.to = d.age + rand(0.8, 2.4); d.wa = d.home + rand(-d.spread, d.spread) * RAD; d.we = rand(this.#sensor ? 1 : -5, this.#sensor ? 26 : 12) * RAD; }
-      const speed = d.charge ? 0.25 : 1;
-      d.va += ((d.wa - d.az) * 1.5 - d.va * 1.7) * dt * speed; d.ve += ((d.we - d.el) * 1.5 - d.ve * 1.9) * dt * speed;
-      d.va = Math.max(-0.65, Math.min(0.65, d.va));
-      d.az += d.va * dt * speed; d.el += d.ve * dt * speed + Math.sin(d.age * 2.2 + d.bob) * 0.0009;
-      if (this.match && d.age > 28) { d.goal = 40; d.wait = 9; d.charge = 0; if (d.dist > 24) d.gone = true; } // βαρέθηκε, φεύγει
-      d.dist += (d.goal - d.dist) * dt * 0.35;
-      d.tilt += (d.va * 0.55 - d.tilt) * Math.min(1, dt * 5);
-      d.wait -= dt;
-      if (!d.charge && d.wait <= 0) { d.charge = 0.001; this.on.charge(); }
-      if (d.charge) {
-        d.charge += dt;
-        if (d.charge >= 1.15) { // βολή προς εσένα
-          d.charge = 0; d.wait = rand(2.4, 4.6) / (1 + this.wave * 0.08);
-          this.#bolts.push({ d, age: 0 });
-          if (!this.match) this.hp = Math.max(0, this.hp - (d.big ? 18 : 10));
-          this.on.hurt(d.big ? 18 : 10);
-          if (!this.match && !this.hp) { this.on.over(); return; }
-        }
-      }
+      if (this.match && d.age > 28 && !d.bored) { d.bored = true; d.goal = 40; d.wait = 9; d.charge = 0; } // βαρέθηκε, φεύγει
+      if (d.bored && (d.dist > 24 || d.age > 42)) d.gone = true;
+      if (d.f.bite) this.#hunt(d, dt); else if (d.f.ground) this.#march(d, dt); else this.#fly(d, dt);
+      if (!d.f.bite) this.#aim(d, dt);
+      if (this.over) return;
     }
     this.#list = this.#list.filter((d) => !d.gone);
     this.#draw(dt);
     this.#raf = requestAnimationFrame((t) => this.#tick(t));
+  }
+
+  #fly(d, dt) {
+    if (d.age > d.to) { d.to = d.age + rand(0.8, 2.4); d.wa = d.home + rand(-d.spread, d.spread) * RAD; d.we = rand(this.#sensor ? 1 : -5, this.#sensor ? 26 : 12) * RAD; }
+    const speed = d.charge ? 0.25 : 1;
+    d.va += ((d.wa - d.az) * 1.5 - d.va * 1.7) * dt * speed; d.ve += ((d.we - d.el) * 1.5 - d.ve * 1.9) * dt * speed;
+    d.va = Math.max(-0.65, Math.min(0.65, d.va));
+    d.az += d.va * dt * speed; d.el += d.ve * dt * speed + Math.sin(d.age * 2.2 + d.bob) * 0.0009;
+    d.dist += (d.goal - d.dist) * dt * 0.35;
+    d.tilt += (d.va * 0.55 - d.tilt) * Math.min(1, dt * 5);
+  }
+
+  // Ένοπλος και τανκ: πλησιάζουν ως ένα σημείο, πάνε δεξιά αριστερά, και σταματούν για να σημαδέψουν.
+  #march(d, dt) {
+    if (d.age > d.to) { d.to = d.age + rand(1.2, 3); d.wa = d.home + rand(-d.spread, d.spread) * RAD; }
+    const go = d.charge ? 0 : 1, gap = d.goal - d.dist, across = Math.abs(d.wa - d.az) * d.dist > 0.3 ? Math.sign(d.wa - d.az) : 0;
+    const vx = across * d.f.speed * (d.kind === 'tank' ? 0.35 : 0.8) * go, vz = Math.abs(gap) > 0.2 ? Math.sign(gap) * d.f.speed * go : 0;
+    d.va += (vx / d.dist - d.va) * Math.min(1, dt * 6);
+    d.az += d.va * dt; d.dist += vz * dt;
+    d.moving = Math.hypot(d.va * d.dist, vz);
+    d.step += (d.moving * dt) / (d.kind === 'tank' ? 0.3 : 0.9) * (d.va < 0 ? -1 : 1);
+  }
+
+  // Σκύλος και λύκος: τρέχουν με ελιγμούς καταπάνω σου, δαγκώνουν, κάνουν κύκλο και ξανάρχονται.
+  #hunt(d, dt) {
+    d.stun = Math.max(0, d.stun - dt);
+    if (d.bite) {
+      d.va = 0; d.bite += dt;
+      if (!d.bitten && d.bite > 0.3) { d.bitten = true; this.#strike(d); }
+      if (d.bite > 0.55) { d.bite = 0; d.bitten = false; d.growled = false; d.away = rand(1.6, 2.4); d.turn = Math.random() < 0.5 ? -1 : 1; }
+      return;
+    }
+    const pace = d.f.speed * (d.stun ? 0.15 : 1), edge = d.spread * RAD; let across, ahead;
+    d.away = Math.max(0, d.away - dt);
+    if (d.away || d.bored) { across = (d.turn ?? 1) * pace * 0.85; ahead = pace * 0.75; } else { across = Math.sin(d.age * 2.1 + d.bob) * pace * (d.dist > 3 ? 0.75 : 0.15); ahead = -pace * (d.dist > 3 ? 0.75 : 1.15); }
+    if (Math.abs(d.az - d.home) > edge && Math.sign(across) === Math.sign(d.az - d.home)) { across = -across; d.turn = Math.sign(across); d.bob += Math.PI; }
+    d.va += (across / Math.max(1.5, d.dist) - d.va) * Math.min(1, dt * 5);
+    d.az += d.va * dt; d.dist = Math.max(d.f.bite, d.dist + ahead * dt);
+    d.step += (pace * dt) / 1.5;
+    if (!d.away && !d.bored) {
+      if (!d.growled && d.dist < 5.5) { d.growled = true; this.on.charge(d.kind); } // προειδοποιεί πριν ορμήσει
+      if (d.dist <= d.f.bite + 0.05) d.bite = 0.001;
+    }
+  }
+
+  #aim(d, dt) {
+    d.wait -= dt;
+    if (!d.charge && d.wait <= 0 && !d.bored) { d.charge = 0.001; this.on.charge(d.kind); }
+    if (!d.charge) return;
+    d.charge += dt;
+    if (d.charge < d.f.aim) return;
+    d.charge = 0; d.kick = 1; d.wait = (d.kind === 'tank' ? rand(3.6, 5.2) : rand(2.4, 4.6)) / (1 + this.wave * 0.08);
+    this.#bolts.push({ d, age: 0 });
+    this.#strike(d);
+  }
+
+  #strike(d) {
+    const dmg = d.big ? 18 : d.f.dmg;
+    if (!this.match) this.hp = Math.max(0, this.hp - dmg);
+    this.on.fire?.(d.kind);
+    this.on.hurt(dmg, d.kind);
+    if (!this.match && !this.hp) this.on.over();
   }
 
   #draw(dt) {
@@ -176,7 +259,9 @@ export class Drones {
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
     for (const d of [...this.#list].sort((x, y) => y.dist - x.dist)) {
       const p = this.#where(d), s = this.#size(d), x = w / 2 + p.x, y = h / 2 + p.y;
-      if (p.depth <= 0.05 || x < -s || x > w + s || y < -s || y > h + s) { if (!d.dying) this.#arrow(c, p, w, h, d.charge > 0); continue; }
+      const far = d.f.ground ? Math.max(s, p.m * 1.2) : s; // ως πού φτάνει έξω από την οθόνη
+      if (p.depth <= 0.05 || x < -far || x > w + far || y < -far || y > h + far) { if (!d.dying) this.#arrow(c, p, w, h, d.charge > 0 || !!d.growled); continue; }
+      if (d.f.ground) { this.#drawGround(c, d, p, x, y); continue; }
       const im = this.#sprites[d.va > 0.16 ? 'right' : d.va < -0.16 ? 'left' : 'front'];
       c.save(); c.translate(x, y); c.rotate(d.tilt);
       if (im.complete) {
@@ -188,16 +273,41 @@ export class Drones {
       if (!d.dying) { glow(c, 0, s * 0.055, s * (0.05 + eye * 0.13), `rgba(255,40,20,${0.35 + eye * 0.6})`); glow(c, 0, s * 0.055, s * 0.024 * (1 + eye), 'rgba(255,225,200,.95)'); }
       c.restore();
       if (d.dying) for (let i = 0; i < 3; i++) glow(c, x + rand(-s, s) * 0.16, y - i * s * 0.13, s * rand(0.1, 0.22), i ? 'rgba(60,58,56,.35)' : 'rgba(255,140,40,.6)');
-      else if (d.big || d.hp < 55) { const k = Math.max(0, d.hp / (d.big ? 160 : 55)); c.fillStyle = '#000a'; c.fillRect(x - s * 0.22, y - s * 0.3, s * 0.44, 4); c.fillStyle = '#ff5a3c'; c.fillRect(x - s * 0.22, y - s * 0.3, s * 0.44 * k, 4); }
+      else if (d.big || d.hp < d.full) lifebar(c, x, y - s * 0.3, s * 0.44, d.hp / d.full);
     }
     this.#bolts = this.#bolts.filter((b) => (b.age += dt) < 0.16);
     for (const b of this.#bolts) {
-      const p = this.#where(b.d), k = b.age / 0.16;
+      const p = b.d.f.ground ? this.#spot(b.d, b.d.f.gun) : this.#where(b.d), k = b.age / 0.16, from = b.d.f.ground ? 0 : this.#size(b.d) * 0.055, [out, core, fat] = b.d.f.ground ? ['255,140,30', '255,236,190', b.d.kind === 'tank' ? 2.2 : 0.6] : ['255,30,10', '255,190,150', 1];
       if (p.depth <= 0) continue;
       c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
-      for (const [lw, col] of [[16, `rgba(255,30,10,${0.4 * (1 - k)})`], [5, `rgba(255,190,150,${1 - k})`]]) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(w / 2 + p.x, h / 2 + p.y + this.#size(b.d) * 0.055); c.lineTo(w / 2, h * 1.05); c.stroke(); }
+      for (const [lw, col] of [[16 * fat, `rgba(${out},${0.4 * (1 - k)})`], [5 * fat, `rgba(${core},${1 - k})`]]) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(w / 2 + p.x, h / 2 + p.y + from); c.lineTo(w / 2, h * 1.05); c.stroke(); }
       c.restore();
     }
+  }
+
+  #drawGround(c, d, p, x, y) {
+    const { f } = d, { size: [W, H], cols, rows, foot, file } = f.sheet, im = this.#sprites[file], m = p.m, side = this.#sideways(d);
+    const pick = ([from, count], k) => from + Math.min(count - 1, Math.max(0, Math.floor(k * count))), loop = ((d.step % 1) + 1) % 1;
+    const frame = d.dying && f.die ? pick(f.die, d.dying / 0.45) : d.bite ? pick(f.attack, d.bite / 0.55) : f.recoil && d.kick > 0.4 ? f.recoil[0] : f.stand && (d.charge || d.moving < 0.15) ? f.stand[0] : pick(side ? f.runSide : f.run, loop);
+    const flip = side && d.va < 0 ? -1 : 1, feet = f.mid * m;
+    c.save(); c.translate(x, y); c.rotate(this.#roll);
+    c.globalAlpha = d.dying ? Math.min(1, ((d.kind === 'tank' ? 2.2 : 1.5) - d.dying) * 2.5) : Math.min(1, d.age * 2.5);
+    c.save(); c.translate(0, feet); c.scale(1, 0.22); glow(c, 0, 0, f.box[0] * m * (d.kind === 'tank' ? 1.5 : 1.9), 'rgba(0,0,0,.5)'); c.restore(); // σκιά, για να πατάει στο πάτωμα
+    if (im.complete && im.naturalWidth) {
+      const w = im.naturalWidth / cols, h = im.naturalHeight / rows;
+      if (d.kind === 'tank' && d.dying) c.filter = 'brightness(0.3)'; else if (d.flash) c.filter = `brightness(${1 + d.flash * 1.4})`;
+      c.scale(flip, 1); c.drawImage(im, (frame % cols) * w, Math.floor(frame / cols) * h, w, h, (-W / 2) * m, feet - foot * H * m, W * m, H * m); c.scale(flip, 1);
+      c.filter = 'none';
+    }
+    if (d.dying) { if (d.kind === 'tank') for (let i = 0; i < 4; i++) glow(c, rand(-0.7, 0.7) * m, -(0.3 + i * 0.35) * m, rand(0.3, 0.6) * m, i > 1 ? 'rgba(50,48,46,.4)' : 'rgba(255,140,40,.6)'); } else {
+      if (d.hp < d.full) lifebar(c, 0, feet - (f.box[2] + 0.18) * m, Math.max(34, f.box[0] * 1.6 * m), d.hp / d.full);
+      if (f.gun && d.charge) { // κόκκινο σημάδι στην κάννη όσο σε σημαδεύει
+        const k = d.charge / f.aim, gx = f.gun[0] * m, gy = feet - f.gun[1] * m, r = Math.max(6, (d.kind === 'tank' ? 0.4 : 0.13) * m);
+        glow(c, gx, gy, r * (0.6 + k), `rgba(255,40,20,${0.35 + k * 0.6})`); glow(c, gx, gy, r * 0.3 * (1 + k), 'rgba(255,225,200,.95)');
+      }
+      if (f.gun && d.kick > 0.4) glow(c, f.gun[0] * m, feet - f.gun[1] * m, (d.kind === 'tank' ? 1.1 : 0.28) * m, 'rgba(255,200,90,.9)');
+    }
+    c.restore();
   }
 
   // Βέλος στην άκρη για όποιο δεν φαίνεται, κόκκινο όταν σε σημαδεύει.
@@ -211,6 +321,7 @@ export class Drones {
   }
 }
 const dotSign = (v) => (v < 0 ? -1 : 1);
+function lifebar(c, x, y, w, k) { c.fillStyle = '#000a'; c.fillRect(x - w / 2, y, w, 4); c.fillStyle = '#ff5a3c'; c.fillRect(x - w / 2, y, w * Math.max(0, k), 4); }
 function glow(c, x, y, r, color) {
   const g = c.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, color); g.addColorStop(1, color.replace(/[^,]+\)$/, '0)'));

@@ -1,9 +1,9 @@
 // Ήχοι από αληθινές εγγραφές (βλ. CREDITS.md), έτοιμοι στη μνήμη ώστε να παίζουν τη στιγμή που πατάς.
 const VARIANTS = { pistol: 2, rifle: 2, shotgun: 2, sniper: 2, knife: 2, impact: 4, ricochet: 3 };
-const NAMES = ['rifle-reload', 'shotgun-reload', 'sniper-reload', 'empty', 'swap', 'pin', 'throw', 'boom', 'boom-far', 'hurt', 'hit', 'head', 'kill', 'die', 'spawn', 'beep', 'go', 'shutter', 'zoom', 'heart', 'claw', 'infected', 'took', 'denied', 'draw', 'stab', 'unsheathe',
+const NAMES = ['rifle-reload', 'shotgun-reload', 'sniper-reload', 'empty', 'swap', 'pin', 'throw', 'boom', 'boom-far', 'hurt', 'hit', 'head', 'kill', 'die', 'spawn', 'beep', 'go', 'shutter', 'zoom', 'heart', 'claw', 'infected', 'took', 'denied', 'draw', 'stab', 'unsheathe', 'bark', 'growl', 'yelp', 'foe-shot', 'thud',
   ...Object.entries(VARIANTS).flatMap(([n, k]) => Array.from({ length: k }, (_, i) => n + (i + 1)))];
-const LEVEL = { hit: 0.8, head: 0.9, beep: 0.6, zoom: 0.6, swap: 0.7, 'boom-far': 0.9, spawn: 0.7, impact: 1.15, ricochet: 0.35 };
-const NATURAL = new Set([...Object.keys(VARIANTS), 'boom', 'boom-far', 'hurt', 'throw', 'empty']); // λίγο διαφορετικός τόνος κάθε φορά
+const LEVEL = { hit: 0.8, head: 0.9, beep: 0.6, zoom: 0.6, swap: 0.7, 'boom-far': 0.9, spawn: 0.7, impact: 1.15, ricochet: 0.35, bark: 0.8, growl: 0.9, yelp: 0.7, 'foe-shot': 0.8 };
+const NATURAL = new Set([...Object.keys(VARIANTS), 'boom', 'boom-far', 'hurt', 'throw', 'empty', 'bark', 'growl', 'yelp', 'foe-shot', 'thud']); // λίγο διαφορετικός τόνος κάθε φορά
 
 let ctx, out;
 const files = new Map(), clips = new Map(), playing = new Map();
@@ -45,19 +45,22 @@ export function play(name, delay = 0) {
   playing.set(name, { src, g });
 }
 
-// Βόμβος από έλικες, πιο δυνατός όσο πλησιάζουν (0 έως 1). Φτιάχνεται επιτόπου ώστε να επαναλαμβάνεται χωρίς κενό.
-let buzz = null;
-export function hum(level) {
+// Βόμβος από έλικες, πιο δυνατός όσο πλησιάζουν (0 έως 1), και η μηχανή του τανκ, ο ίδιος ήχος πιο αργά. Φτιάχνεται επιτόπου ώστε να επαναλαμβάνεται χωρίς κενό.
+let buzz = null, engine = null;
+export function hum(level, tank = 0) {
   if (ctx?.state !== 'running') return;
   if (!buzz) {
     const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0);
     for (const [f, a] of [[93, 1], [97, 0.9], [186.5, 0.55], [194, 0.5], [281, 0.35], [388.5, 0.22], [776, 0.1]]) for (let i = 0; i < d.length; i++) { const t = i / ctx.sampleRate; d[i] += a * 0.16 * (((t * f) % 1) * 2 - 1) * (1 + 0.25 * Math.sin(2 * Math.PI * t * 3.5)); }
-    const src = ctx.createBufferSource(), low = ctx.createBiquadFilter(), g = ctx.createGain();
-    src.buffer = b; src.loop = true; low.type = 'lowpass'; low.frequency.value = 1500; g.gain.value = 0;
-    src.connect(low).connect(g).connect(out); src.start();
-    buzz = g;
+    [buzz, engine] = [[1, 1500], [0.42, 900]].map(([rate, cut]) => {
+      const src = ctx.createBufferSource(), low = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = b; src.loop = true; src.playbackRate.value = rate; low.type = 'lowpass'; low.frequency.value = cut; g.gain.value = 0;
+      src.connect(low).connect(g).connect(out); src.start();
+      return g;
+    });
   }
   buzz.gain.setTargetAtTime(level * level * 0.55, ctx.currentTime, 0.15);
+  engine.gain.setTargetAtTime(tank * 0.9, ctx.currentTime, 0.3);
 }
 
 // Κόβει ήχο που δεν ισχύει πια, π.χ. γέμισμα που ακυρώθηκε.

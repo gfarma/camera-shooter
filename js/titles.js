@@ -14,7 +14,7 @@ const TITLES = [
   { name: 'Ελεύθερος σκοπευτής', from: 2, value: gun('sniper'), why: (p) => ['{0} με sniper', p.feats.guns.sniper] },
   { name: 'Κυνηγός κεφαλιών', from: 2, value: (p) => p.feats.heads, why: (p) => ['{0} headshot', p.feats.heads] },
   { name: 'Ασταμάτητος', from: 3, value: (p) => p.feats.best, why: (p) => ['{0} kills στη σειρά', p.feats.best] },
-  { name: 'Φόβος των drones', from: 4, value: (p) => p.downed, why: (p) => ['έριξε {0}', p.downed] },
+  { name: 'Ατρόμητος', from: 4, value: (p) => p.downed, why: (p) => ['έριξε {0}', p.downed] },
   { name: 'Σουρωτήρι', from: 8, value: (p) => p.feats.taken, why: (p) => ['έφαγε {0} χτυπήματα', p.feats.taken] },
   { name: 'Άπιαστος', from: 1, value: (p) => (p.deaths ? 0 : p.kills), why: () => ['κανένας θάνατος'] },
 ];
