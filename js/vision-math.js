@@ -123,6 +123,19 @@ export function compare(colors, players) {
     .sort((x, y) => y.score - x.score);
 }
 
+// Δύο μπλούζες που θα μπερδεύονται: [id, id] για το πιο όμοιο ζευγάρι, ή null. Αρκούν οι εμφανίσεις, χωρίς φωτογραφία.
+// Σε προσομοίωση με 700 φωτογραφίες, κάτω από αυτό το όριο βρισκόταν σωστά μόνο η μισή, και μία στις οκτώ πήγαινε σε λάθος παίκτη.
+export const ALIKE = 0.35;
+export function twins(players) {
+  const all = players.filter((p) => p.look).map((p) => ({ id: p.id, looks: [p.look], colors: p.look.flatMap(([r, g, b, w]) => Array(Math.max(1, Math.round(w * 40))).fill(rgbToHsv(r * 255, g * 255, b * 255))) }));
+  let worst = null;
+  for (const p of all) {
+    const scores = compare(p.colors, all), own = scores.find((s) => s.id === p.id), near = scores.find((s) => s.id !== p.id);
+    if (near && own.score - near.score < (worst?.gap ?? ALIKE)) worst = { gap: own.score - near.score, pair: [p.id, near.id] };
+  }
+  return worst?.pair ?? null;
+}
+
 // Η κάμερά μου δεν βλέπει εμένα, εκτός από καθρέφτη. Αν λοιπόν κάποιος μοιάζει και με μένα (self) και με αντίπαλο, είναι ο αντίπαλος.
 function match(colors, players) {
   if (!colors.length) return null;

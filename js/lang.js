@@ -25,8 +25,8 @@ export function translatePage() {
 
 export const EN = {
   // Αρχική
-  'Laser tag με την κάμερα του κινητού, για 2 έως 4 παίκτες στον ίδιο χώρο.': 'Laser tag with your phone camera, for 2 to 4 players in the same place.',
-  'Laser tag με την κάμερα του κινητού. 2 έως 4 παίκτες, στον ίδιο χώρο.': 'Laser tag with your phone camera. 2 to 4 players, in the same place.',
+  'Laser tag με την κάμερα του κινητού, για 2 έως 6 παίκτες στον ίδιο χώρο.': 'Laser tag with your phone camera, for 2 to 6 players in the same place.',
+  'Laser tag με την κάμερα του κινητού. 2 έως 6 παίκτες, στον ίδιο χώρο.': 'Laser tag with your phone camera. 2 to 6 players, in the same place.',
   'Το όνομά σου': 'Your name', 'Νέο δωμάτιο': 'New room', 'Κωδικός': 'Code', 'Κωδικός δωματίου': 'Room code', 'Μπες': 'Join',
   'Προπόνηση με drones': 'Drone training', 'Μόνος σου, χωρίς δωμάτιο': 'On your own, no room needed',
   'Στατιστικά': 'Stats', "Βάλ' το στην οθόνη": 'Add to home screen', 'Εκφωνητής': 'Announcer', 'Λειτουργία δοκιμής': 'Test mode',
@@ -43,7 +43,7 @@ export const EN = {
   'Δεν βρέθηκε κάμερα σε αυτή τη συσκευή.': 'No camera was found on this device.',
   'Κάποια άλλη εφαρμογή χρησιμοποιεί την κάμερα. Κλείσε την και δοκίμασε ξανά.': 'Another app is using the camera. Close it and try again.',
   'Δεν υπάρχει δωμάτιο με αυτόν τον κωδικό. Έλεγξε τον, κάντε και οι δύο ανανέωση στη σελίδα και δοκίμασε ξανά.': 'There is no room with this code. Check it, refresh the page on both phones and try again.',
-  'Το δωμάτιο έχει ήδη 4 παίκτες.': 'The room already has 4 players.',
+  'Το δωμάτιο έχει ήδη 6 παίκτες.': 'The room already has 6 players.', 'Μοιάζουν πολύ οι μπλούζες: {0} και {1}. Καλύτερα να αλλάξει ο ένας.': 'These shirts look very alike: {0} and {1}. Better if one of them changes.',
   'Το παιχνίδι έχει ξεκινήσει. Μπες μόλις τελειώσει ο γύρος.': 'The game has started. Join when the match ends.',
   'Το δωμάτιο βρέθηκε, αλλά τα δύο κινητά δεν μπορούν να συνδεθούν. Μπείτε στο ίδιο Wi-Fi ή hotspot και δοκίμασε ξανά.': 'The room was found, but the two phones cannot connect. Join the same Wi-Fi or hotspot and try again.',
   'Δεν έγινε σύνδεση. Έλεγξε το internet και δοκίμασε ξανά.': 'Could not connect. Check your internet and try again.',
@@ -57,7 +57,7 @@ export const EN = {
   'Φύγε από το δωμάτιο': 'Leave the room', 'Το δωμάτιο έκλεισε.': 'The room was closed.', 'Κλείνει το δωμάτιο;': 'Close the room?', 'Το έφτιαξες εσύ, οπότε θα βγουν και οι άλλοι.': 'You made it, so everyone else will leave too.', 'Μείνε': 'Stay', 'Κλείσε το': 'Close it',
   'Τέλος του αγώνα;': 'End the match?', 'Σταματά για όλους και γυρνάτε στο δωμάτιο. Αυτό το σκορ δεν μετράει.': 'It stops for everyone and you all go back to the room. This score will not count.', 'Πίσω στο δωμάτιο': 'Back to the room',
   'Φεύγεις από τον αγώνα;': 'Leave the match?', 'Οι άλλοι συνεχίζουν. Ξαναμπαίνεις με τον ίδιο κωδικό.': 'The others keep playing. You can come back with the same code.', 'Ο αγώνας σταματά και αυτό το σκορ δεν μετράει.': 'The match stops and this score will not count.', 'Συνέχισε': 'Keep playing', 'Φύγε': 'Leave',
-  'Έφυγε: {0}': '{0} left', 'Σταμάτησε ο αγώνας, έφυγε: {0}': 'The match stopped, {0} left', 'Ο αγώνας σταμάτησε': 'The match was stopped', 'Ελεύθερη θέση': 'Open slot',
+  'Έφυγε: {0}': '{0} left', 'Σταμάτησε ο αγώνας, έφυγε: {0}': 'The match stopped, {0} left', 'Ο αγώνας σταμάτησε': 'The match was stopped', 'Ελεύθερες θέσεις: {0}': 'Open slots: {0}',
 
   // Στατιστικά
   'Έτοιμος!': 'Ready!', 'Κούπες': 'Cups', 'Αγώνες': 'Matches', 'Νίκες': 'Wins', 'Θάνατοι': 'Deaths', 'Ευστοχία': 'Accuracy', 'Kills στη σειρά': 'Kill streak', 'Αγαπημένο όπλο': 'Favourite weapon',

@@ -1,11 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { anchor, follow, platesLeft } from '../js/bodyfx.js';
-import { rgbToHsv, learnLook, lookName, compare, identify, bodyFrom, hitZone, aimAt, targetsFrom, Memory, brightness, relight } from '../js/vision-math.js';
+import { rgbToHsv, learnLook, lookName, compare, identify, bodyFrom, hitZone, aimAt, targetsFrom, Memory, brightness, relight, twins } from '../js/vision-math.js';
 
 const cloth = (r, g, b, n = 100) => Array.from({ length: n }, (_, i) => { const k = 0.6 + (i % 5) * 0.1; return rgbToHsv(r * k, g * k, b * k); });
 const wears = (id, ...c) => ({ id, looks: [learnLook(cloth(...c))] });
 const team = [wears('red', 210, 25, 20), wears('yellow', 240, 205, 20), wears('green', 20, 150, 50), wears('blue', 25, 70, 200)];
+
+test('έξι μπλούζες ξεχωρίζουν, και λέει ποιες δύο μοιάζουν πολύ', () => {
+  const shirts = { red: [210, 25, 20], yellow: [240, 205, 20], green: [20, 150, 50], blue: [25, 70, 200], white: [235, 235, 235], black: [30, 30, 32] };
+  const six = Object.entries(shirts).map(([id, c]) => wears(id, ...c)), room = (list) => list.map((p) => ({ id: p.id, look: p.looks[0] }));
+  for (const [id, c] of Object.entries(shirts)) assert.equal(identify(cloth(...c), six.map((p) => ({ ...p, self: p.id === (id === 'red' ? 'blue' : 'red') }))), id);
+  assert.equal(twins(room(six)), null);
+  assert.deepEqual(twins(room([...six.slice(0, 5), wears('blue2', 28, 74, 192)])).sort(), ['blue', 'blue2']);
+  assert.equal(twins([{ id: 'a', look: null }, { id: 'b', look: null }]), null);
+});
 
 test('ξεχωρίζει τις τέσσερις μπλούζες, με σκιές', () => {
   assert.equal(identify(cloth(210, 25, 20), team), 'red');
