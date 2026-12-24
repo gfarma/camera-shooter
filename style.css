@@ -31,7 +31,7 @@ body.invited #create { background: var(--panel); border-color: var(--line); colo
 #stage { position: relative; flex: 1; min-height: 0; min-width: 0; overflow: hidden; background: #000; }
 #cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #glow { position: absolute; inset: 0; visibility: hidden; opacity: 0; pointer-events: none; mix-blend-mode: color-dodge; background: radial-gradient(circle at 54% 58%, #b3a08a 0%, #a18e78 18%, #857360 38%, #5f5145 62%, #3a322b 85%, #2a2520 100%); }
-#holes, #air, #drop, #body { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#cloak, #holes, #air, #drop, #body { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #hud, #scan { position: absolute; inset: 0; }
 #hud > * { position: absolute; pointer-events: none; }
 #top { gap: 14px; top: 0; left: 0; right: 0; padding: calc(8px + var(--safe-t)) 12px 18px; display: flex; justify-content: space-between; align-items: flex-start; background: linear-gradient(#000b, #0000); }
@@ -65,7 +65,7 @@ body.invited #create { background: var(--panel); border-color: var(--line); colo
 #hud > #take { display: flex; align-items: center; gap: 10px; min-width: 76px; justify-content: center; } #take > :is(svg, img) { height: 34px; width: auto; } #take > .double { font-size: 34px; font-weight: 900; line-height: 1; } #take:not(.for-health) .health, #take:not(.for-ammo) .ammo, #take:not(.for-grenade) .grenade, #take:not(.for-double) .double, #takeWait:empty { display: none; }
 #hud > #pull { pointer-events: auto; touch-action: none; left: 50%; bottom: calc(210px + var(--safe-b)); width: 78px; height: 78px; margin-left: -39px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 0; color: #fff; z-index: 3; background: radial-gradient(circle, #23803bf2 0 60%, #0000 61%), conic-gradient(#fff calc(var(--k, 0) * 1turn), #0008 0); } #pull svg { width: 38px; fill: currentColor; } #pull .chev { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } #hud:has(#pull:not([hidden])) #take { display: none; }
 #danger { inset: 0; opacity: 0; box-shadow: inset 0 0 90px 26px #c4180c; } #danger.on { animation: pulse .85s ease-out infinite; } @keyframes pulse { 0% { opacity: .95; } 60% { opacity: .35; } }
-[data-side=zombie] #cam { filter: sepia(.6) hue-rotate(52deg) saturate(2.1) contrast(1.15) brightness(.86); }
+[data-side=zombie] :is(#cam, #cloak) { filter: sepia(.6) hue-rotate(52deg) saturate(2.1) contrast(1.15) brightness(.86); }
 #hurt, #blast { inset: 0; opacity: 0; } #hurt { background: radial-gradient(ellipse at center, #d3261b1f 25%, #c81a1073 62%, #8c0a04eb 100%); box-shadow: inset 0 0 70px 12px #7a0602cc; } #blast { background: radial-gradient(circle at 50% 55%, #fff, #ffc55a 25%, #ff6a10cc 55%, #3a1205aa 100%); }
 #cover { inset: 0; display: none; place-content: center; text-align: center; background: #14060490; color: #fff; padding: 20px; font-size: 28px; font-weight: 700; } #cover.on { display: grid; } #cover b { font-size: 130px; font-weight: 900; line-height: 1; } #cover.calm { background: #0c0e0999; } #cover.duel { background: #0c0e0970; } #cover.duel b { font-size: 92px; } #cover.fire { background: #1f8f3a99; } #cover.fire b { font-size: 150px; } #cover.won { background: #14521fb0; } #cover.lost { background: #5a1009b0; }
 

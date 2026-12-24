@@ -73,19 +73,19 @@ export class Detector {
   }
 
   // Βρίσκει πρώτα ολόκληρους ανθρώπους (αντέχει πλάτη, σκύψιμο, σκοτάδι) και μετά τις αρθρώσεις για κεφάλι και κορμό.
-  // all: αρθρώσεις για όλους. Αλλιώς μόνο για όποιον είναι στο κέντρο, που είναι και πιο ακριβές.
+  // all: αρθρώσεις για όλους, 'big' για τους δύο πιο μεγάλους έναν έναν. Αλλιώς μόνο για όποιον είναι στο κέντρο, που είναι και πιο ακριβές.
   detect(img, all) {
     const { width: W, height: H } = img;
     const people = this.#finder.detect(img).detections.map(({ boundingBox: b }) => ({ box: { x: b.originX / W, y: b.originY / H, w: b.width / W, h: b.height / H }, pts: null }));
-    if (all || !people.length) {
+    if (all === true || !people.length) {
       for (const pts of this.#poses(img)) {
         const c = center(pts), p = people.find((o) => !o.pts && inside(o.box, c));
         if (p) p.pts = pts; else people.push({ box: null, pts });
       }
     } else {
       const aim = { x: 0.5, y: 0.5 };
-      const p = people.filter((o) => inside(o.box, aim, 0.04)).sort((a, b) => off(a.box) - off(b.box))[0];
-      if (p) {
+      const picked = all === 'big' ? [...people].sort((a, b) => b.box.w * b.box.h - a.box.w * a.box.h).slice(0, 2) : people.filter((o) => inside(o.box, aim, 0.04)).sort((a, b) => off(a.box) - off(b.box)).slice(0, 1);
+      for (const p of picked) {
         const cut = crop(img, p.box);
         const pts = this.#poses(cut.img).map((l) => l.map((q) => ({ ...q, x: (cut.x + q.x * cut.img.width) / W, y: (cut.y + q.y * cut.img.height) / H })));
         p.pts = pts.filter((l) => inside(p.box, center(l))).sort((a, b) => Math.abs(center(a).x - p.box.x - p.box.w / 2) - Math.abs(center(b).x - p.box.x - p.box.w / 2))[0] ?? null;
