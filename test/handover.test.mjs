@@ -7,7 +7,7 @@ const LOOK = [[0.8, 0.1, 0.1, 1]];
 function match(mode = 'ffa', ids = ['a', 'b', 'c']) {
   const g = new Game(() => {}, () => 0);
   for (const id of ids) { g.join(id, id); g.setLook(id, LOOK); g.setReady(id); }
-  g.setMode(mode); g.start(0); g.tick(RULES.countdownMs);
+  g.setMode(mode); g.start(0); for (const p of g.players.values()) p.mission = null; g.tick(RULES.countdownMs); // οι αποστολές έχουν δικό τους τεστ
   return { g, t: RULES.countdownMs };
 }
 const travel = (g, now, later, host = 'a') => Game.load(JSON.parse(JSON.stringify(g.save(now, host))), later, () => {}, () => 0); // όπως περνά από το δίκτυο, σε κινητό με άλλο ρολόι
@@ -62,4 +62,16 @@ test('δύο host: κερδίζει όποιος έχει παίκτες, αλλ
   assert.ok(better({ epoch: 1, others: 0 }, { epoch: 0, others: 0 }));
   for (const a of list) for (const b of list) if (a.epoch !== b.epoch) assert.notEqual(better(a, b), better(b, a));
   assert.ok(epochsNear(0).includes(1) && epochsNear(7).includes(6) && epochsNear(7).includes(8));
+});
+
+test('οι μυστικές αποστολές συνεχίζουν με την πρόοδό τους, και δεν δίνουν δεύτερη φορά πόντους', () => {
+  const { g, t } = match(), order = (id, need) => ({ id, text: id, args: [], who: null, n: 0, need, done: false });
+  g.players.get('a').mission = order('heads', 3); g.players.get('b').mission = order('knife', 1);
+  g.shot('a', 'c', 'pistol', 'head', t); g.shot('b', 'a', 'knife', 'body', t, 1); g.shot('b', 'a', 'knife', 'body', t + 1000, 1);
+  assert.ok(g.missionOf('b').done);
+  const n = travel(g, t + 2000, 500);
+  for (const id of ['a', 'b', 'c']) assert.deepEqual(n.missionOf(id), g.missionOf(id));
+  assert.equal(n.missionOf('a').n, 1);
+  assert.equal(n.players.get('b').score, g.players.get('b').score);
+  assert.ok(n.snapshot(500).players.every((p) => p.mission === null)); // μυστικές ως το τέλος
 });

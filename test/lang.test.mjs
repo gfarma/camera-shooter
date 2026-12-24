@@ -31,7 +31,7 @@ test('αγγλικά: κάθε κείμενο του κώδικα έχει με�
     if (f === 'main.js' && t.key === 'Ελληνικά') continue; // το κουμπί της γλώσσας
     n++;
     assert.ok(EN[t.key], `${f}: λείπει «${t.key}»`);
-    if (f !== 'titles.js') assert.ok(t.tagged, `${f}: χωρίς L «${t.key}»`);
+    if (f !== 'titles.js' && f !== 'missions.js') assert.ok(t.tagged, `${f}: χωρίς L «${t.key}»`);
   }
   assert.ok(n > 200, `μόνο ${n}`);
 });

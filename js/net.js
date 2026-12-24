@@ -1,13 +1,17 @@
 // Σύνδεση κινητό με κινητό (WebRTC μέσω PeerJS). Αστέρι: όλοι μιλούν με ένα κινητό, τον host.
 // Αν ο host χαθεί, συνεχίζει άλλο κινητό με τον ίδιο κωδικό και επόμενο αριθμό (epoch), γιατί το παλιό όνομα μένει πιασμένο ως ένα λεπτό.
 /* global Peer */
-const PREFIX = 'camshooter-v8-';
+const PREFIX = 'camshooter-v11-';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const SILENCE_MS = 7000, HOST_SILENCE_MS = 4000; // ο host μιλά κάθε μισό δευτερόλεπτο, άρα η σιωπή του φαίνεται πιο γρήγορα
 const options = () => ({ debug: 1, ...(globalThis.PEER_OPTIONS ?? {}) });
 
 const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(5)), (n) => LETTERS[n % LETTERS.length]).join('');
 export const cleanCode = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+
+// Αν κόλλησε αυτό το κινητό, σιωπούσαν όλοι μόνο γι' αυτό: δεν φταίει η σύνδεση. Λέει πόσα ms χάθηκαν από την προηγούμενη κλήση.
+const STALL_MS = 2500;
+function stallMeter() { let last = Date.now(); return () => { const gap = Date.now() - last; last += gap; return gap > STALL_MS ? gap : 0; }; }
 
 const address = (code, epoch) => PREFIX + code + (epoch ? `-${epoch}` : '');
 
@@ -83,7 +87,10 @@ export class Host {
     keepSignalling(this.peer);
     this.peer.on('connection', (c) => this.#accept(c));
     if (code) this.aloneAt = Date.now();
+    const stalled = stallMeter();
     this.timer = setInterval(() => {
+      const lost = stalled();
+      if (lost) for (const c of this.conns.values()) c.seen += lost;
       for (const [pid, c] of this.conns) if (Date.now() - c.seen > SILENCE_MS) this.#drop(pid, c);
       if (this.aloneAt && Date.now() - this.aloneAt < 120000) this.#look();
     }, 1000);
@@ -142,6 +149,8 @@ export class Host {
   }
 
   broadcast(m) { for (const c of this.conns.values()) if (c.open) c.send(m); }
+  // Ό,τι διαφέρει για τον καθένα: make(pid) → μήνυμα.
+  each(make) { for (const [pid, c] of this.conns) if (c.open) c.send(make(pid)); }
 }
 
 export class Client {
@@ -162,7 +171,10 @@ export class Client {
   resume() { this.#watch(); this.#retry(); }
 
   #watch() {
+    const stalled = stallMeter();
     this.timer = setInterval(() => {
+      const lost = stalled();
+      if (lost) { this.seen += lost; this.stalledAt = Date.now(); }
       this.send({ t: 'ping' });
       if (!this.retrying && Date.now() - this.seen > HOST_SILENCE_MS) this.#retry();
     }, 1000);
@@ -211,9 +223,11 @@ export class Client {
     const old = this.conn; this.conn = null; old?.close();
     let tries = 0;
     while (!this.closed) {
+      const from = Date.now();
       try { await this.#connect(6000); break; } catch (e) {
         if (this.closed) { if (e.message === 'refused') this.onStatus('refused', e.type); break; }
-        if (e.type === 'peer-unavailable' || e.type === 'unreachable') tries++; // χωρίς δικό μας internet δεν φταίει ο host
+        const mine = Date.now() - from > 6000 + STALL_MS || this.stalledAt >= from;
+        if (!mine && (e.type === 'peer-unavailable' || e.type === 'unreachable')) tries++; // χωρίς δικό μας internet δεν φταίει ο host
         if (tries && this.onLead?.(tries)) return;
         await new Promise((r) => setTimeout(r, 1000));
       }
