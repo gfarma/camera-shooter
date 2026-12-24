@@ -13,6 +13,7 @@ import { Marks } from './marks.js';
 import { Crate } from './crate.js';
 import { Arsenal } from './arsenal.js';
 import { BodyFx } from './bodyfx.js';
+import { Cloak } from './cloak.js';
 import { Tally, readStats, saveCup, saveDrones } from './stats.js';
 import { capture, keep, photos, clearPhotos, sharePhoto, lastStill } from './shots.js';
 import { testing, setTesting, misses, tallyMisses, clearMisses, reason, keepMiss, shareMisses, speed, WHY } from './blackbox.js';
@@ -37,7 +38,7 @@ let game = null, host = null, client = null;   // game και host υπάρχο�
 let code = '', state = null, stateAt = 0, visionState = 0, busy = false;
 const myLooks = new Map();                      // μπλούζες όπως τις είδε η δική μου κάμερα
 const vision = new Vision($('cam'));
-const fx = new Effects({ stage: $('stage'), cam: $('cam'), gun: $('gun'), body: $('gunbody'), scope: $('scope'), cross: $('cross'), grenade: $('nade'), canvas: $('fx'), world: [$('holes'), $('air'), $('drop'), $('body')] });
+const fx = new Effects({ stage: $('stage'), cam: $('cam'), gun: $('gun'), body: $('gunbody'), scope: $('scope'), cross: $('cross'), grenade: $('nade'), canvas: $('fx'), world: [$('holes'), $('air'), $('drop'), $('body'), $('cloak')] });
 const marks = new Marks({ canvas: $('holes'), stage: $('stage'), video: $('cam'), zoom: () => (scoped ? WEAPONS[weapon].zoom : 1) });
 
 const arsenal = new Arsenal({ canvas: $('gl'), stage: $('stage'), video: $('cam'), pose: () => fx.pose });
@@ -62,6 +63,14 @@ const body = new BodyFx({
   canvas: $('body'), stage: $('stage'), video: $('cam'), zoom: () => (scoped ? WEAPONS[weapon].zoom : 1),
   info: (id) => { const p = id !== me && player(id); return p ? { ...p, friend: allies(state.mode, self(), p), wait: Math.ceil((p.respawnIn - (Date.now() - stateAt)) / 1000) } : null; },
 });
+
+// Όποιος είναι εκτός δεν φαίνεται στην εικόνα μέχρι να ξαναμπεί.
+const cloak = new Cloak({ canvas: $('cloak'), stage: $('stage'), video: $('cam'), zoom: () => (scoped ? WEAPONS[weapon].zoom : 1), info: (id) => (id !== me && player(id)) || null });
+vision.wide = () => {
+  if (state?.phase !== 'playing' || solo) return 0;
+  const rest = state.players.filter((p) => p.id !== me && p.online);
+  return rest.every((p) => p.alive) ? 0 : !rest.some((p) => p.alive && !allies(state.mode, self(), p)) ? 1 : cloak.sees ? 2 : 4; // χωρίς ζωντανό αντίπαλο δεν υπάρχει τίποτα άλλο να κοιτάξει
+};
 
 const player = (id) => state?.players.find((p) => p.id === id);
 const self = () => player(me);
@@ -728,12 +737,14 @@ let darkFor = 0, darkSaid = false; // μία φορά σε κάθε αγώνα
 vision.onPass = (pass) => {
   if (scanning) { scanPass(pass); return; }
   if (state?.phase !== 'playing') return;
-  body.update(pass); marks.people(pass.targets); speed(pass.ms);
+  body.update(pass); cloak.update(pass); marks.people(pass.targets);
+  if (vision.codes) seeStation(pass.code);
+  if (pass.aside) return;
+  speed(pass.ms);
   darkFor = pass.light < TOO_DARK ? darkFor + 1 : 0;
   if (darkFor === 25 && !darkSaid) { darkSaid = true; toast(L`Πολύ σκοτεινά για να ξεχωρίσει μπλούζες. Ανάψτε ένα φως.`, 3500); }
   aimHint(under(pass, weapon));
   if (state.mode === 'duel') watchArm(!!pass.aimed);
-  if (vision.codes) seeStation(pass.code);
 };
 
 // Τα σκάγια πετυχαίνουν και λίγο δίπλα από το στόχαστρο. Headshot μόνο αν σημαδεύεις ακριβώς το κεφάλι.
@@ -830,7 +841,8 @@ function onKill(ev, mine, onMe) {
     tally.kill(ev.weapon, ev.head, ev.rt);
     if (ev.weapon === 'pistol' && state.mode === 'duel') tally.hits++;
     play('kill');
-    vision.cutout().then((c) => c && body.dissolve(ev.to, c.still, c.mask, c.crop, ev.head)).catch((e) => console.warn('dissolve', e));
+    cloak.hold(ev.to);
+    vision.cutout().then((c) => c && body.dissolve(ev.to, c.still, c.mask, c.crop, ev.head)).catch((e) => console.warn('dissolve', e)).finally(() => cloak.release(ev.to));
     if (ev.points > 1) toast(L`${ev.revenge ? L`Εκδίκηση! ` : ''}+${ev.points} πόντοι`, 1800);
     say(ev.revenge ? L`Εκδίκηση!` : ev.weapon === 'knife' ? L`Μαχαιριά! Τρεις πόντοι!` : chain >= 4 ? L`Ασταμάτητος!` : chain === 3 ? L`Τριπλό!` : chain === 2 ? L`Διπλό!` : ev.head ? L`Χέντσοτ!` : first ? L`Πρώτο αίμα!` : L`Τον έφαγες!`, true);
     const me_ = self()?.name ?? '', dist = aimedDist ? L`, ${aimedDist.toFixed(0)} μ.` : '';
@@ -1104,7 +1116,7 @@ $('quit').addEventListener('pointerdown', () => { if (solo) endDrones(); });
 
 function cell(text, tag = 'td') { const el = document.createElement(tag); el.textContent = text; return el; }
 
-function leaveGame() { release(); setScope(false); arsenal.stop(); body.stop(); stopSwarm(); marks.clear(); noCrate(); }
+function leaveGame() { release(); setScope(false); arsenal.stop(); body.stop(); cloak.stop(); stopSwarm(); marks.clear(); noCrate(); }
 
 function showResults() {
   leaveGame();

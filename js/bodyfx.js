@@ -127,7 +127,8 @@ export class BodyFx {
       k.lead = { x: k.shown.x - k.center.x, y: k.shown.y - k.center.y };
       c.globalAlpha = Math.min(1, (900 - age) / 350);
       k.flare = Math.max(0, k.flare - dt * 2.2);
-      if (who.alive) { if (who.side === 'zombie') this.#rot(k, real); this.#armor(k, who, real); this.#marks(k, dt); }
+      k.back = who.alive ? Math.min(1, (k.back ?? 1) + dt / 0.8) : 0; // η πανοπλία ανάβει όσο ξαναεμφανίζεται
+      if (who.alive) { c.globalAlpha *= k.back; if (who.side === 'zombie') this.#rot(k, real); this.#armor(k, who, real); this.#marks(k, dt); }
       this.#tag(k, who);
       c.globalAlpha = 1;
     }

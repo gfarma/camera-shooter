@@ -90,13 +90,14 @@ async function onPage(onProgress) {
 const SLACK = 0.01; // μικρή βοήθεια στο σημάδι, ως μέρος της μεγάλης πλευράς
 
 export class Vision {
-  #video; #ctx; #detect = null; #running = false; #far = 0; #turn = 0; #cost = 30; #wake = null; #jobs = []; #memory = new Memory(); #last = null; #best = Infinity; #seenAt = 0;
+  #video; #ctx; #detect = null; #running = false; #far = 0; #turn = 0; #round = 0; #cost = 30; #wake = null; #jobs = []; #memory = new Memory(); #last = null; #best = Infinity; #seenAt = 0;
 
   constructor(video) {
     this.#video = video;
     this.#ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     this.roster = () => [];
     this.onPass = () => {};
+    this.wide = () => 0;      // κάθε πόσες εικόνες κοιτά ολόκληρη την οθόνη (0 ποτέ), για όσους είναι εκτός και πρέπει να κρυφτούν
     this.zoom = 1;
     this.codes = false;       // ψάχνει και για σταθμούς QR
     this.scan = false;        // στο σκανάρισμα κοιτά όλη την εικόνα
@@ -177,11 +178,14 @@ export class Vision {
 
   async #idle() {
     const at = performance.now();
-    const c = this.scan ? this.#whole() : this.#near()[this.#far];
-    const pass = await this.#examine([this.#grab(c)], this.scan, at, this.codes && ++this.#turn % 3 === 0);
+    const every = this.scan ? 1 : this.wide(), wide = every > 0 && ++this.#round % every === 0;
+    const c = wide ? this.#whole() : this.#near()[this.#far];
+    const pass = await this.#examine([this.#grab(c)], wide && !this.scan ? 'big' : wide, at, this.codes && ++this.#turn % 3 === 0);
+    pass.wide = wide;
+    if (wide && every > 1) { pass.aside = true; if (pass.targets.length) this.#seenAt = at; this.onPass(pass); return; } // μόνο για την εξαφάνιση, το σημάδι το κρίνουν τα κοντινά καρέ
     if (!pass.aimed?.id) this.#far = 1 - this.#far; // δεν βρήκε παίκτη, δοκιμάζει την άλλη απόσταση
     this.#last = pass;
-    this.#cost += (pass.ms - this.#cost) * 0.2;
+    if (!wide || this.scan) this.#cost += (pass.ms - this.#cost) * 0.2; // η ολόκληρη εικόνα αργεί πάντα περισσότερο, δεν σημαίνει ότι ζεστάθηκε
     if (pass.targets.length) this.#seenAt = at;
     this.#best = Math.min(this.#best * 1.0005, this.#cost); // ο καλύτερος χρόνος αυτού του κινητού, όσο ήταν κρύο
     this.onPass(pass);
