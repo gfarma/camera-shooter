@@ -190,7 +190,8 @@ export class Host {
     const count = meter(), late = setTimeout(() => { if (!pid) { this.waiting.delete(c); c.close(); } }, JOIN_MS); // όποια δεν άνοιξε ποτέ δεν στέλνει close
     this.waiting.add(c);
     if (c.dataChannel !== undefined || c.peerConnection) nudge(c);
-    setTimeout(() => { if (!pid && !c.probed && !c.relayed && !this.closed) this.onKnock?.(`A${answered(c) ? 1 : 0} O${c.open ? 1 : 0} ${c.ice ?? '-'}${this.fault ? ` ${this.fault}` : ''}`); }, 6000);
+    const from = Date.now(); // αν στο μεταξύ μπήκε κάποιος, μάλλον ήταν αυτός από τον δεύτερο δρόμο
+    setTimeout(() => { if (!pid && !c.probed && !c.relayed && !this.closed && !(this.joinedAt >= from)) this.onKnock?.(`A${answered(c) ? 1 : 0} O${c.open ? 1 : 0} ${c.ice ?? '-'}${this.fault ? ` ${this.fault}` : ''}`); }, 6000);
     c.on('iceStateChanged', (st) => { c.ice = st; });
     c.on('data', async (m) => {
       if (this.closed || !m || typeof m !== 'object') return;
@@ -213,6 +214,7 @@ export class Host {
       this.waiting.delete(c); clearTimeout(late);
       const old = this.conns.get(pid);
       this.conns.set(pid, c);
+      this.joinedAt = Date.now();
       this.aloneAt = 0;
       if (old && old !== c) old.close();
       c.send({ t: 'welcome' });
