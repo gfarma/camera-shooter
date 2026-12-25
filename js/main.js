@@ -33,8 +33,9 @@ function shirt(look) {
   const stops = [...look].sort((x, y) => y[3] - x[3]).map(([r, g, b, w]) => `rgb(${[r, g, b].map((x) => Math.round(x * 255)).join(' ')}) ${at}% ${(at += (100 * w) / total)}%`);
   return `linear-gradient(${stops.join(', ')})`;
 }
-if (!isKey(sessionStorage.key)) sessionStorage.key = newKey();
-const key = sessionStorage.key;                 // το ξέρει μόνο αυτό το κινητό και όποιο τρέχει το παιχνίδι
+// Όχι sessionStorage.key: στο Safari αυτό είναι η μέθοδος key() και το κλειδί χάνεται, οπότε κανένα iPhone δεν μπαίνει σε δωμάτιο.
+if (!isKey(sessionStorage.getItem('secret'))) sessionStorage.setItem('secret', newKey());
+const key = sessionStorage.getItem('secret');                 // το ξέρει μόνο αυτό το κινητό και όποιο τρέχει το παιχνίδι
 let me = '';                                    // το αποτύπωμα του κλειδιού, που το βλέπουν όλοι
 const known = globalThis.crypto?.subtle ? idOf(key).then((id) => { me = id; }) : Promise.resolve(); // χωρίς https δεν ανοίγει ούτε η κάμερα
 

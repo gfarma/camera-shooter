@@ -13,3 +13,7 @@ test('κάθε αρχείο του js/ διαβάζεται χωρίς συντ�
     await run.catch((e) => assert.fail(`${f}: ${e.stderr.split('\n').slice(0, 5).join(' ')}`));
   }));
 });
+
+test('καμία αποθήκευση με όνομα που το Safari κρατά για μέθοδο του Storage', () => {
+  for (const f of fs.readdirSync(new URL('../js', import.meta.url))) assert.doesNotMatch(fs.readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8').replace(/\/\/.*$/gm, ''), /Storage\.(key|length|clear|constructor|toString|valueOf)\b(?!\()/, f);
+});
