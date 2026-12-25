@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, RULES } from '../js/logic.js';
-import { better, epochsNear } from '../js/net.js';
+import { better, epochsNear, whyLost } from '../js/net.js';
 
 const LOOK = [[0.8, 0.1, 0.1, 1]];
 function match(mode = 'ffa', ids = ['a', 'b', 'c']) {
@@ -74,4 +74,11 @@ test('οι μυστικές αποστολές συνεχίζουν με την 
   assert.equal(n.missionOf('a').n, 1);
   assert.equal(n.players.get('b').score, g.players.get('b').score);
   assert.ok(n.snapshot(500).players.every((p) => p.mission === null)); // μυστικές ως το τέλος
+});
+
+test('αποτυχία σύνδεσης: ξεχωρίζει το κινητό που κοιμάται από το δίκτυο που κόβει', () => {
+  const quiet = { open: false, peerConnection: { remoteDescription: null } }, blocked = { open: false, peerConnection: { remoteDescription: {} } }, silent = { open: true, peerConnection: { remoteDescription: {} } };
+  assert.equal(whyLost([quiet, quiet]), 'asleep');
+  assert.equal(whyLost([quiet, blocked]), 'unreachable');
+  assert.equal(whyLost([quiet, silent]), 'asleep');
 });

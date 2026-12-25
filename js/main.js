@@ -104,7 +104,8 @@ function explain(e) {
     closed: L`Το δωμάτιο έκλεισε.`,
     full: L`Το δωμάτιο έχει ήδη 6 παίκτες.`,
     started: L`Το παιχνίδι έχει ξεκινήσει. Μπες μόλις τελειώσει ο γύρος.`,
-    unreachable: L`Το δωμάτιο βρέθηκε, αλλά τα δύο κινητά δεν μπορούν να συνδεθούν. Μπείτε στο ίδιο Wi-Fi ή hotspot και δοκίμασε ξανά.`,
+    asleep: L`Το κινητό που έφτιαξε το δωμάτιο δεν απαντά. Άνοιξε εκεί το παιχνίδι, κράτα το ανοιχτό στην οθόνη και δοκίμασε ξανά.`,
+    unreachable: L`Τα κινητά βρέθηκαν, αλλά το δίκτυο δεν τα αφήνει να μιλήσουν μεταξύ τους. Κλείστε το VPN, μην είστε σε Wi-Fi για επισκέπτες, ή ανοίξτε hotspot από ένα κινητό.`,
   }[type] ?? L`Δεν έγινε σύνδεση. Έλεγξε το internet και δοκίμασε ξανά.`;
 }
 
@@ -225,10 +226,11 @@ async function createRoom(name) {
   sync();
 }
 
-async function joinRoom(name, epoch = 0) {
+async function joinRoom(name, epoch = 0, tries = 3) {
   code = cleanCode($('code').value);
   if (code.length !== 5) throw { type: 'peer-unavailable' };
-  await follow(epoch).open();
+  await follow(epoch).open(tries, (type) => { if (type === 'asleep') $('homeError').textContent = L`Ξύπνα το κινητό που έφτιαξε το δωμάτιο. Δοκιμάζω ξανά…`; });
+  $('homeError').textContent = '';
   if (!state || state.phase === 'lobby') openLobby(); // αλλιώς γυρίζει κατευθείαν στον αγώνα
 }
 
@@ -237,8 +239,8 @@ async function resumeRoom(name) {
   const r = lastRoom();
   if (!r) throw { type: 'peer-unavailable' };
   $('code').value = r.code;
-  try { await joinRoom(name, r.epoch); } catch (e) {
-    if (!r.save || !['peer-unavailable', 'unreachable'].includes(e.type)) throw e;
+  try { await joinRoom(name, r.epoch, 1); } catch (e) {
+    if (!r.save || !['peer-unavailable', 'unreachable', 'asleep'].includes(e.type)) throw e;
     saved = r.save;
     await takeOver(r.save, r.epoch + 1);
     if (!state || state.phase === 'lobby') openLobby();
@@ -402,6 +404,7 @@ function openLobby() {
     } catch { /* ο χρήστης έκλεισε το παράθυρο */ }
   };
   show('lobby');
+  stayAwake(); // αν σβήσει η οθόνη όσο περιμένει, δεν μπορεί να μπει κανείς
   renderLobby();
 }
 
@@ -583,7 +586,8 @@ let blast = false, wakeLock = null, lastBeep = null, side = null;
 let tally = new Tally(), firstBlood = false, chain = 0, chainAt = 0, said = new Set(), heartAt = 0;
 
 async function stayAwake() {
-  try { if (document.visibilityState === 'visible') wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* δεν υποστηρίζεται */ }
+  const old = wakeLock;
+  try { if (document.visibilityState === 'visible') wakeLock = await navigator.wakeLock?.request('screen'); old?.release().catch(() => {}); } catch { /* δεν υποστηρίζεται */ }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (wakeLock) stayAwake(); if (state) unlock(); } });
 addEventListener('beforeunload', (e) => { if (state && !solo && state.phase !== 'ended' && (host?.conns.size || client)) e.preventDefault(); });

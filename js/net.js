@@ -41,6 +41,11 @@ function openPeer(id) {
 export const better = (a, b) => (!!a.others !== !!b.others ? !!a.others : a.epoch > b.epoch);
 export const epochsNear = (epoch) => Array.from({ length: 6 }, (_, i) => Math.max(0, epoch - 2) + i);
 
+// Γιατί δεν απάντησε κανείς. asleep: το κινητό του host δεν μίλησε καθόλου (κλειστή οθόνη, άλλη εφαρμογή).
+// unreachable: απάντησε, αλλά το δίκτυο δεν αφήνει τα δύο κινητά να μιλήσουν μεταξύ τους.
+const answered = (c) => !!c.peerConnection?.remoteDescription;
+export const whyLost = (conns) => (conns.some((c) => answered(c) && !c.open) && !conns.some((c) => c.open) ? 'unreachable' : 'asleep');
+
 // Ρωτά όλες τις πιθανές διευθύνσεις μαζί, γιατί μια νεκρή αργεί 5 δευτερόλεπτα να απαντήσει. Επιστρέφει { c, epoch, others }.
 function seek(peer, code, epochs, ms) {
   return new Promise((ok, no) => {
@@ -58,7 +63,7 @@ function seek(peer, code, epochs, ms) {
       const epoch = epochs.find((n) => String(e.message).endsWith(` ${address(code, n)}`));
       if (epoch !== undefined) gone(epoch);
     };
-    const t = setTimeout(() => finish(Object.assign(new Error('timeout'), { type: 'unreachable' })), ms);
+    const t = setTimeout(() => finish(Object.assign(new Error('timeout'), { type: whyLost(conns) })), ms);
     peer.on('error', onError);
     for (const epoch of epochs) {
       const c = peer.connect(address(code, epoch), { reliable: true, serialization: 'json' });
@@ -77,6 +82,19 @@ function seek(peer, code, epochs, ms) {
 
 function keepSignalling(peer) {
   peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500));
+}
+
+// Όσο έστελνες το link από άλλη εφαρμογή, η γραμμή με τον server γνωριμίας μπορεί να κόπηκε χωρίς να το μάθει κανείς. Την ανοίγει ξανά.
+const AWAY_MS = 3000;
+function wakeSignalling(peer) {
+  let hiddenAt = 0;
+  const seen = () => {
+    if (peer.destroyed) { document.removeEventListener('visibilitychange', seen); return; }
+    if (document.visibilityState !== 'visible') { hiddenAt = Date.now(); return; }
+    if (hiddenAt && Date.now() - hiddenAt > AWAY_MS && !peer.disconnected) peer.disconnect(); // το keepSignalling ξανασυνδέει
+    hiddenAt = 0;
+  };
+  document.addEventListener('visibilitychange', seen);
 }
 
 export class Host {
@@ -98,7 +116,7 @@ export class Host {
     }
     if (!this.peer) throw new Error('no free code');
     if (this.closed) { this.peer.destroy(); return this.code; }
-    keepSignalling(this.peer);
+    keepSignalling(this.peer); wakeSignalling(this.peer);
     this.peer.on('connection', (c) => this.#accept(c));
     if (code) this.aloneAt = Date.now();
     const stalled = stallMeter();
@@ -113,7 +131,7 @@ export class Host {
 
   // Έμεινε μόνος: ίσως οι άλλοι συνεχίζουν σε άλλο κινητό, όσο αυτό ήταν σε κλήση ή χωρίς δίκτυο.
   async #look() {
-    if (this.looking || !this.peer.open) return;
+    if (this.looking || this.peer.disconnected) return; // όχι peer.open: μετά από επανασύνδεση ο server δεν το ξαναλέει πάντα
     this.looking = true;
     try {
       const { c, epoch, others } = await seek(this.peer, this.code, epochsNear(this.epoch).filter((n) => n !== this.epoch), 6000);
@@ -189,8 +207,16 @@ export class Client {
   }
 
   // Λύνεται όταν μπούμε στο δωμάτιο. Αν μετά πέσει η σύνδεση, ξαναπροσπαθεί μόνο του.
-  async open() {
-    await this.#connect(12000);
+  // onWait(type): δεν απάντησε ακόμα ο host και δοκιμάζει πάλι.
+  async open(tries = 1, onWait) {
+    for (let left = tries - 1; ; left--) {
+      try { await this.#connect(12000); break; } catch (e) {
+        if (this.closed || left <= 0 || !['asleep', 'unreachable'].includes(e.type)) throw e;
+        onWait?.(e.type);
+        if (e.type === 'unreachable') left--; // αν κόβει το δίκτυο, μία δεύτερη προσπάθεια φτάνει
+        this.peer?.destroy(); // καινούργια γραμμή, μήπως κόπηκε η δική μας
+      }
+    }
     this.#watch();
   }
   // Για όποιον ήταν ήδη μέσα: δεν περιμένει, προσπαθεί μέχρι να τα καταφέρει.
@@ -219,7 +245,7 @@ export class Client {
     const { c, epoch } = await seek(this.peer, this.code, epochsNear(this.epoch), ms);
     await new Promise((ok, no) => {
       const fail = (e) => { clearTimeout(t); c.close(); no(e); };
-      const t = setTimeout(() => fail(Object.assign(new Error('timeout'), { type: 'unreachable' })), 6000);
+      const t = setTimeout(() => fail(Object.assign(new Error('timeout'), { type: 'asleep' })), 6000);
       c.on('data', (m) => {
         if (this.closed || !m || typeof m !== 'object') return;
         this.seen = Date.now();
@@ -246,7 +272,8 @@ export class Client {
       try { await this.#connect(6000); break; } catch (e) {
         if (this.closed) { if (e.message === 'refused') this.onStatus('refused', e.type); break; }
         const mine = Date.now() - from > 6000 + STALL_MS || this.stalledAt >= from;
-        if (!mine && (e.type === 'peer-unavailable' || e.type === 'unreachable')) tries++; // χωρίς δικό μας internet δεν φταίει ο host
+        if (!mine && ['peer-unavailable', 'unreachable', 'asleep'].includes(e.type)) tries++; // χωρίς δικό μας internet δεν φταίει ο host
+        if (e.type === 'asleep') this.peer?.destroy(); // μπορεί να κόπηκε η δική μας γραμμή
         if (tries && this.onLead?.(tries)) return;
         await new Promise((r) => setTimeout(r, 1000));
       }
