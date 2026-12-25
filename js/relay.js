@@ -17,20 +17,30 @@ class Line {
   close() { if (this.dead) return; this.end(); this.closed(); }
 }
 
-// Ο παίκτης προς το δωμάτιο. nobody: δεν υπάρχει host σε αυτή τη διεύθυνση.
+// Ο παίκτης προς το δωμάτιο. nobody(code): η γραμμή δεν στάθηκε, με 4004 δεν υπάρχει host σε αυτή τη διεύθυνση.
 export function dial(room, nobody) {
   const ws = new WebSocket(`${relayUrl()}/r/${room}`);
   const c = new Line((t) => ws.send(t), () => ws.close());
   ws.onopen = () => { if (!c.dead) c.opened(); };
   ws.onmessage = (e) => { if (!c.dead) c.got(e.data); };
-  ws.onclose = () => { const early = !c.dead && !c.heard; c.closed(); if (early) nobody(); };
+  ws.onclose = (e) => { const early = !c.dead && !c.heard; c.closed(); if (early || e.code === 4004) nobody(e.code); };
   c.on('data', () => { c.heard = true; });
   return c;
 }
 
-// Ο host ακούει όσο είναι ανοιχτό το δωμάτιο, και ξανασυνδέεται μόνος του. accept(c) για κάθε νέο παίκτη.
+// Ο host ακούει όσο είναι ανοιχτό το δωμάτιο, και ξανασυνδέεται μόνος του. accept(c) για κάθε νέο παίκτη. taken: το έχει ήδη άλλο κινητό.
 export class Exchange {
-  constructor(room, token, accept) { Object.assign(this, { room, token, accept, lines: new Map() }); this.#connect(); this.timer = setInterval(() => this.#check(), 5000); }
+  constructor(room, token, accept, taken) {
+    Object.assign(this, { room, token, accept, taken, lines: new Map() });
+    this.#connect();
+    this.timer = setInterval(() => this.#check(), 5000);
+    // Το iPhone παγώνει τη σελίδα σε άλλη εφαρμογή και κόβει τη γραμμή. Μόλις γυρίσει, ανοίγει αμέσως καινούργια. Αν η σελίδα κλείνει στ' αλήθεια, το λέει.
+    let hidden = false;
+    this.back = () => { if (document.visibilityState !== 'visible') { hidden = true; return; } if (hidden) this.renew(); hidden = false; };
+    this.leave = (e) => { if (!e.persisted) this.#put({ bye: 1 }); };
+    globalThis.document?.addEventListener('visibilitychange', this.back);
+    globalThis.addEventListener?.('pagehide', this.leave);
+  }
 
   #connect() {
     const ws = new WebSocket(`${relayUrl()}/r/${this.room}?host=${this.token}`);
@@ -45,7 +55,7 @@ export class Exchange {
       if (!c) { c = this.#line(m.i); this.accept(c); c.opened(); }
       if (typeof m.d === 'string') c.got(m.d);
     };
-    ws.onclose = () => { if (this.ws === ws) { this.ws = null; this.retry = setTimeout(() => this.#connect(), 2000); } };
+    ws.onclose = (e) => { if (this.ws === ws) { if (e.code === 4009) this.taken?.(); this.ws = null; this.retry = setTimeout(() => this.#connect(), 2000); } };
   }
   #put(m) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
   #line(i) {
@@ -61,5 +71,5 @@ export class Exchange {
     this.asked = Date.now(); this.ws.send('ping');
   }
   renew() { this.asked = 0; clearTimeout(this.retry); const old = this.ws; this.ws = null; old?.close(); this.#connect(); }
-  close() { clearInterval(this.timer); clearTimeout(this.retry); const old = this.ws; this.ws = null; old?.close(); for (const c of this.lines.values()) c.closed(); this.lines.clear(); }
+  close() { this.#put({ bye: 1 }); globalThis.document?.removeEventListener('visibilitychange', this.back); globalThis.removeEventListener?.('pagehide', this.leave); clearInterval(this.timer); clearTimeout(this.retry); const old = this.ws; this.ws = null; old?.close(); for (const c of this.lines.values()) c.closed(); this.lines.clear(); }
 }

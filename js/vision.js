@@ -4,12 +4,14 @@ import { targetsFrom, aimAt, Memory } from './vision-math.js';
 
 export async function openCamera(video) {
   if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('no camera api'), { name: 'NoCameraApi' });
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
-  });
-  video.srcObject = stream;
-  await video.play();
+  const want = { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
+  for (let tries = 0; ; tries++) {
+    try { video.srcObject = await navigator.mediaDevices.getUserMedia({ audio: false, video: tries < 2 ? want : { facingMode: 'environment' } }); break; } catch (e) {
+      if (tries === 2 || ['NotAllowedError', 'NotFoundError'].includes(e.name)) throw Object.assign(e, { camera: true });
+      await new Promise((r) => setTimeout(r, 800)); // μόλις σκάναρες το QR, η εφαρμογή της κάμερας μπορεί να την κρατά ακόμα
+    }
+  }
+  try { await video.play(); } catch (e) { console.warn('camera play', e); } // ξεκινά και μόνη της, αλλιώς τη σηκώνει το keepCamera
 }
 
 // Στο iPhone η κάμερα μπορεί να μείνει μαύρη μετά από κλήση, screenshot ή αλλαγή εφαρμογής.

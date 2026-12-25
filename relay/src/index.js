@@ -1,8 +1,9 @@
 // Ένα δωμάτιο είναι ένα Durable Object. Ο host έχει μία γραμμή, κάθε παίκτης τη δική του, και τα μηνύματα περνούν όπως είναι.
+// Σε κάθε παίκτη λέει πρώτα { t: 'host', ago }: πριν από πόσα ms έδωσε σημάδι ο host. Αν βγήκε χωρίς να το πει (το iPhone παγώνει τη σελίδα), ο παίκτης περιμένει μέσα.
 // Προς και από τον host: { i: παίκτης, o: 1 } μπήκε, { i, c: 1 } έκλεισε, { i, d } μήνυμα, { l: [παίκτες] } ποιοι είναι μέσα.
 import { DurableObject } from 'cloudflare:workers';
 
-const MAX_GUESTS = 35, MAX_SIZE = 64 * 1024, PER_SECOND = 120, BURST = 1200;
+const MAX_GUESTS = 35, MAX_SIZE = 64 * 1024, PER_SECOND = 120, BURST = 1200, AWAY_MS = 3 * 60 * 1000;
 
 export default {
   async fetch(req, env) {
@@ -37,14 +38,17 @@ export class Room extends DurableObject {
         host.close(4001, 'replaced');
       }
       this.ctx.acceptWebSocket(ws, ['host']);
-      ws.serializeAttachment({ token });
+      ws.serializeAttachment({ token, at: Date.now() });
       ws.send(JSON.stringify({ l: guests.map((g) => g.deserializeAttachment().i) }));
     } else {
-      if (!host) return refuse(4004, 'nobody there');
+      const left = host ? 0 : await this.ctx.storage.get('left');
+      if (!host && !(Date.now() - left < AWAY_MS)) return refuse(4004, 'nobody there');
+      const seen = host ? Math.max(this.ctx.getWebSocketAutoResponseTimestamp(host)?.getTime() ?? 0, host.deserializeAttachment().at) : left;
       if (guests.length >= MAX_GUESTS) return refuse(4029, 'full');
       const i = crypto.randomUUID().slice(0, 8);
       this.ctx.acceptWebSocket(ws, ['guest', i]);
       ws.serializeAttachment({ i });
+      ws.send(JSON.stringify({ t: 'host', ago: Date.now() - seen, gone: !host }));
       this.#tell({ i, o: 1 });
     }
     return new Response(null, { status: 101, webSocket: client });
@@ -62,13 +66,21 @@ export class Room extends DurableObject {
     const { i } = ws.deserializeAttachment();
     if (i) { this.#tell({ i, d: data }); return; }
     let m; try { m = JSON.parse(data); } catch { return; }
+    if (m?.bye) { ws.serializeAttachment({ bye: true }); for (const g of this.#guests()) g.close(4004, 'closed'); ws.close(1000, 'bye'); return; } // έκλεισε το δωμάτιο
     if (typeof m?.i !== 'string') return;
     const to = this.ctx.getWebSockets(m.i)[0];
     if (!to || to === ws) return;
     if (m.c) to.close(4000, 'closed'); else if (typeof m.d === 'string') try { to.send(m.d); } catch { /* μόλις έκλεισε */ }
   }
 
-  #gone(ws) { this.load.delete(ws); const { i } = ws.deserializeAttachment() ?? {}; if (i) this.#tell({ i, c: 1 }); }
-  webSocketClose(ws) { try { ws.close(); } catch { /* έκλεισε ήδη */ } this.#gone(ws); }
-  webSocketError(ws) { this.#gone(ws); }
+  #gone(ws) {
+    this.load.delete(ws);
+    const { i, token, bye } = ws.deserializeAttachment() ?? {};
+    if (i) { this.#tell({ i, c: 1 }); return; }
+    if (this.#host()) return; // ξανασυνδέθηκε ήδη
+    if (bye) return this.ctx.storage.deleteAll();
+    if (token) return this.ctx.storage.put('left', Date.now());
+  }
+  async webSocketClose(ws) { const done = this.#gone(ws); try { ws.close(); } catch { /* έκλεισε ήδη */ } await done; }
+  async webSocketError(ws) { await this.#gone(ws); }
 }

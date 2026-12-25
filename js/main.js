@@ -90,6 +90,8 @@ function toast(text, ms = 3000) {
 }
 
 // ---------- Είσοδος ----------
+const VERSION = 'v18'; // φαίνεται κάτω στο μενού και σε κάθε σφάλμα, για να ξέρουμε από μια φωτογραφία ποια έκδοση τρέχει. Αλλάζει σε κάθε ανέβασμα.
+$('version').textContent = VERSION;
 const fromLink = cleanCode(location.hash);
 if (fromLink) { $('code').value = fromLink; document.body.classList.add('invited'); }
 try { $('name').value = localStorage.name ?? ''; } catch { /* ιδιωτική περιήγηση */ }
@@ -107,11 +109,11 @@ function explain(e) {
     started: L`Το παιχνίδι έχει ξεκινήσει. Μπες μόλις τελειώσει ο γύρος.`,
     asleep: L`Δεν ήρθε απάντηση από το κινητό που έφτιαξε το δωμάτιο. Κάντε και οι δύο ανανέωση, φτιάξτε καινούργιο δωμάτιο και δοκίμασε ξανά.`,
     unreachable: L`Τα κινητά βρέθηκαν, αλλά το δίκτυο δεν τα αφήνει να μιλήσουν μεταξύ τους. Κλείστε το VPN, μην είστε σε Wi-Fi για επισκέπτες, ή ανοίξτε hotspot από ένα κινητό.`,
-  }[type] ?? L`Δεν έγινε σύνδεση. Έλεγξε το internet και δοκίμασε ξανά.`;
+  }[type] ?? (e?.camera ? L`Δεν άνοιξε η κάμερα. Κλείσε τις άλλες εφαρμογές και δοκίμασε ξανά.` : null) ?? L`Δεν έγινε σύνδεση. Έλεγξε το internet και δοκίμασε ξανά.`;
 }
 
 async function enter(connect, button) {
-  if (busy) return;
+  if (busy) { if (button === $('join')) client?.stop?.(); return; } // δεύτερο πάτημα: άκυρο
   const name = $('name').value.trim();
   if (!name) { $('homeError').textContent = L`Γράψε πρώτα το όνομά σου.`; $('name').focus(); return; }
   try { localStorage.name = name; } catch { /* ιδιωτική περιήγηση */ }
@@ -131,7 +133,7 @@ async function enter(connect, button) {
   } catch (e) {
     console.warn('enter', e);
     stopHost(); client?.close(); client = null;
-    $('homeError').textContent = explain(e) + (e.trace ? ` (${e.trace})` : ''); // τα γράμματα εξηγούνται στο trace του net.js
+    $('homeError').textContent = e.type === 'stopped' ? '' : `${explain(e)} (${[VERSION, e.type ?? e.name ?? 'Error', e.trace ?? (e.type ? '' : String(e.message ?? '').slice(0, 60))].filter(Boolean).join(' ')})`; // τα γράμματα εξηγούνται στο trace του net.js
     show('home');
   }
   button.textContent = label;
@@ -228,10 +230,14 @@ async function createRoom(name) {
   sync();
 }
 
-async function joinRoom(name, epoch = 0, tries = 3) {
+async function joinRoom(name, epoch = 0, patient = true) {
   code = cleanCode($('code').value);
   if (code.length !== 5) throw { type: 'peer-unavailable' };
-  await follow(epoch).open(tries, (type, trace) => { if (type !== 'peer-unavailable') $('homeError').textContent = `${L`Αργεί να απαντήσει το άλλο κινητό. Δοκιμάζω ξανά…`} (${trace})`; });
+  await follow(epoch).open(patient, (type, trace, away) => {
+    if (type === 'peer-unavailable') return;
+    $('homeError').textContent = `${away ? L`Το κινητό που έφτιαξε το δωμάτιο βγήκε από το παιχνίδι. Μόλις το ανοίξει ξανά, μπαίνεις μόνος σου.` : L`Αργεί να απαντήσει το άλλο κινητό. Δοκιμάζω ξανά…`} (${trace})`;
+    $('join').textContent = L`Άκυρο`;
+  });
   $('homeError').textContent = '';
   if (!state || state.phase === 'lobby') openLobby(); // αλλιώς γυρίζει κατευθείαν στον αγώνα
 }
@@ -241,7 +247,7 @@ async function resumeRoom(name) {
   const r = lastRoom();
   if (!r) throw { type: 'peer-unavailable' };
   $('code').value = r.code;
-  try { await joinRoom(name, r.epoch, 1); } catch (e) {
+  try { await joinRoom(name, r.epoch, false); } catch (e) {
     if (!r.save || !['peer-unavailable', 'unreachable', 'asleep'].includes(e.type)) throw e;
     saved = r.save;
     await takeOver(r.save, r.epoch + 1);
@@ -293,6 +299,13 @@ function askLeave() {
 $('stay').onclick = () => $('leave').close();
 $('quit').onclick = askLeave;
 for (const b of document.querySelectorAll('.leave')) b.onclick = askLeave;
+
+// Το iPhone παγώνει τη σελίδα μόλις ανοίξεις άλλη εφαρμογή, οπότε εκείνη την ώρα δεν μπαίνει κανείς. Το λέει μόλις γυρίσεις.
+let awayAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') { awayAt = Date.now(); return; }
+  if (game && document.body.dataset.screen === 'lobby' && Date.now() - awayAt > 3000) toast(L`Όσο είσαι σε άλλη εφαρμογή δεν μπορεί να μπει κανείς. Κράτα ανοιχτό το παιχνίδι μέχρι να μπουν όλοι.`, 7000);
+});
 
 // ---------- Στατιστικά, εκφωνητής, εγκατάσταση ----------
 $('voice').checked = voiceOn();
@@ -459,6 +472,7 @@ function renderLobby() {
     teams: L`Χρειάζεται τουλάχιστον ένας σε κάθε ομάδα.`,
   }[state.missing] ?? (game ? L`Όλοι έτοιμοι.` : L`Όλοι έτοιμοι. Ξεκινά όποιος έφτιαξε το δωμάτιο.`);
   const alike = lookalikes();
+  if (game && state.players.length === 1) $('lobbyHint').textContent += ` ${L`Κράτα ανοιχτό το παιχνίδι μέχρι να μπουν όλοι.`}`;
   if (alike) $('lobbyHint').textContent += ` ${L`Μοιάζουν πολύ οι μπλούζες: ${alike[0]} και ${alike[1]}. Καλύτερα να αλλάξει ο ένας.`}`;
 }
 
