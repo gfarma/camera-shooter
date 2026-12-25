@@ -1,6 +1,7 @@
 // Drones, ζώα, ένοπλοι και τανκ καρφωμένα στον χώρο γύρω σου. Χωρίς δίκτυο και χωρίς αναγνώριση ανθρώπων.
 import { WEAPONS, shotDamage } from './logic.js';
 import { EYE, FOES, waveOf } from './foes.js';
+import { RoomLight, castShadow, darkSmoke, lit, picture, play, sheet, still } from './sprites.js';
 
 const RAD = Math.PI / 180, SPAN = 1.5; // άνοιγμα drone σε μέτρα
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -34,15 +35,15 @@ export function focalOf({ videoWidth: W, videoHeight: H }, { clientWidth: w, cli
 }
 
 export class Drones {
-  #list = []; #raf = 0; #last = 0; #view = viewFrom(0, 90, 0); #sensor = false; #sprites; #ctx; #next = 0; #bolts = []; #listen;
+  #list = []; #raf = 0; #last = 0; #view = viewFrom(0, 90, 0); #sensor = false; #sprites; #ctx; #next = 0; #bolts = []; #listen; #light;
 
   // on: { hurt(dmg, kind), hit(head, weapon), down(foe, x, y, size, seen), killed(foe), wave(n, kinds), charge(kind), fire(kind), over() }
   // match: μέσα σε αγώνα. Έρχονται μόνο με send(), και τη ζωή την κρατά ο αγώνας.
   constructor({ canvas, stage, video, zoom, on, match = false }) {
     Object.assign(this, { canvas, stage, video, zoom, on, match, hp: 100, score: 0, wave: 0, grenades: 0, kills: 0, over: false });
-    this.#ctx = canvas.getContext('2d');
-    this.#sprites = Object.fromEntries(['front', 'left', 'right'].map((n) => [n, Object.assign(new Image(), { src: `img/drone-${n}.webp` })]));
-    for (const f of Object.values(FOES)) if (f.sheet) this.#sprites[f.sheet.file] = Object.assign(new Image(), { src: `img/foe-${f.sheet.file}.webp` });
+    this.#ctx = canvas.getContext('2d'); this.#light = new RoomLight(video); for (const n of ['boom', 'flash']) sheet(n); // να έχουν κατέβει πριν χρειαστούν
+    this.#sprites = Object.fromEntries(['front', 'left', 'right'].map((n) => [n, picture(`img/drone-${n}.webp`)]));
+    for (const f of Object.values(FOES)) if (f.sheet) this.#sprites[f.sheet.file] = picture(`img/foe-${f.sheet.file}.webp`);
     this.#listen = (e) => {
       if (e.alpha === null || e.beta === null) return;
       this.#sensor = true;
@@ -101,6 +102,7 @@ export class Drones {
     return { ...p, m: this.focal / (Math.hypot(d.dist, low) * Math.max(0.05, p.depth)) };
   }
   #size(d) { return d.f.ground ? this.#where(d).m * (d.kind === 'tank' ? 2.4 : 1) : (this.focal * SPAN * (d.big ? 1.45 : 1)) / d.dist; }
+  get #sharp() { return 1 / (Math.max(this.stage.clientWidth / (this.video.videoWidth || 720), this.stage.clientHeight / (this.video.videoHeight || 1280)) * this.zoom()); } // pixel της κάμερας ανά pixel οθόνης
   // Πόσο γέρνει ο ορίζοντας στην οθόνη: όσοι πατάνε κάτω μένουν όρθιοι όπως κι αν κρατάς το κινητό.
   get #roll() { return Math.atan2(this.#view.right[2], this.#view.up[2]); }
   // Από μέτρα πάνω στον εχθρό (δεξιά, ύψος από τα πόδια) σε pixel από το κέντρο της οθόνης.
@@ -257,6 +259,7 @@ export class Drones {
     const { clientWidth: w, clientHeight: h } = this.stage, dpr = Math.min(2, devicePixelRatio || 1), cv = this.canvas, c = this.#ctx;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    this.#light.tick(performance.now());
     for (const d of [...this.#list].sort((x, y) => y.dist - x.dist)) {
       const p = this.#where(d), s = this.#size(d), x = w / 2 + p.x, y = h / 2 + p.y;
       const far = d.f.ground ? Math.max(s, p.m * 1.2) : s; // ως πού φτάνει έξω από την οθόνη
@@ -264,15 +267,17 @@ export class Drones {
       if (d.f.ground) { this.#drawGround(c, d, p, x, y); continue; }
       const im = this.#sprites[d.va > 0.16 ? 'right' : d.va < -0.16 ? 'left' : 'front'];
       c.save(); c.translate(x, y); c.rotate(d.tilt);
-      if (im.complete) {
-        c.filter = d.flash ? `brightness(${1 + d.flash * 1.6})` : 'none';
-        c.drawImage(im, -s * 0.715, -s * 0.402, s * 1.43, s * 0.804);
-        c.filter = 'none';
+      if (im.complete && im.naturalWidth) {
+        const W = s * 1.43, H = s * 0.804, a = lit((d.look ??= {}), im, [0, 0, im.naturalWidth, im.naturalHeight], W, H, this.#light, { sharp: this.#sharp, flash: d.flash, black: d.dying ? 0.5 : 0, haze: d.dist * 0.008 });
+        c.drawImage(a.im, 0, 0, a.w, a.h, -W / 2, -H / 2, W, H);
       }
       const eye = d.charge ? d.charge / 1.15 : 0.18 + 0.1 * Math.sin(d.age * 7);
       if (!d.dying) { glow(c, 0, s * 0.055, s * (0.05 + eye * 0.13), `rgba(255,40,20,${0.35 + eye * 0.6})`); glow(c, 0, s * 0.055, s * 0.024 * (1 + eye), 'rgba(255,225,200,.95)'); }
       c.restore();
-      if (d.dying) for (let i = 0; i < 3; i++) glow(c, x + rand(-s, s) * 0.16, y - i * s * 0.13, s * rand(0.1, 0.22), i ? 'rgba(60,58,56,.35)' : 'rgba(255,140,40,.6)');
+      if (d.dying) { // πέφτει καπνίζοντας
+        for (let i = 3; i > 0; i--) darkSmoke(c, 0.2 + i * 0.2, x - Math.sin(i * 2) * s * 0.06, y - i * s * 0.2, s * (0.4 + i * 0.12), 0.75 - i * 0.16);
+        play(c, 'boom', (d.dying * 1.4) % 1, x, y - s * 0.04, s * 0.7, { from: 6, to: 12 });
+      }
       else if (d.big || d.hp < d.full) lifebar(c, x, y - s * 0.3, s * 0.44, d.hp / d.full);
     }
     this.#bolts = this.#bolts.filter((b) => (b.age += dt) < 0.16);
@@ -292,20 +297,23 @@ export class Drones {
     const flip = side && d.va < 0 ? -1 : 1, feet = f.mid * m;
     c.save(); c.translate(x, y); c.rotate(this.#roll);
     c.globalAlpha = d.dying ? Math.min(1, ((d.kind === 'tank' ? 2.2 : 1.5) - d.dying) * 2.5) : Math.min(1, d.age * 2.5);
-    c.save(); c.translate(0, feet); c.scale(1, 0.22); glow(c, 0, 0, f.box[0] * m * (d.kind === 'tank' ? 1.5 : 1.9), 'rgba(0,0,0,.5)'); c.restore(); // σκιά, για να πατάει στο πάτωμα
+    c.save(); c.translate(0, feet); c.scale(1, 0.2); glow(c, 0, 0, (side && f.side ? f.side : f).box[0] * m * (d.kind === 'tank' ? 1.5 : 1.45), 'rgba(0,0,0,.5)'); c.restore(); // σκιά, για να πατάει στο πάτωμα
     if (im.complete && im.naturalWidth) {
       const w = im.naturalWidth / cols, h = im.naturalHeight / rows;
-      if (d.kind === 'tank' && d.dying) c.filter = 'brightness(0.3)'; else if (d.flash) c.filter = `brightness(${1 + d.flash * 1.4})`;
-      c.scale(flip, 1); c.drawImage(im, (frame % cols) * w, Math.floor(frame / cols) * h, w, h, (-W / 2) * m, feet - foot * H * m, W * m, H * m); c.scale(flip, 1);
-      c.filter = 'none';
+      const a = lit((d.look ??= {}), im, [(frame % cols) * w, Math.floor(frame / cols) * h, w, h], W * m, H * m, this.#light, { sharp: this.#sharp, flip: flip < 0, flash: d.flash, black: d.kind === 'tank' && d.dying ? 0.72 : 0, haze: Math.min(0.16, d.dist * 0.01) });
+      castShadow(c, a, 0, feet, W * m, H * m, foot, this.#light);
+      c.drawImage(a.im, 0, 0, a.w, a.h, (-W / 2) * m, feet - foot * H * m, W * m, H * m);
     }
-    if (d.dying) { if (d.kind === 'tank') for (let i = 0; i < 4; i++) glow(c, rand(-0.7, 0.7) * m, -(0.3 + i * 0.35) * m, rand(0.3, 0.6) * m, i > 1 ? 'rgba(50,48,46,.4)' : 'rgba(255,140,40,.6)'); } else {
+    if (d.dying) { if (d.kind === 'tank') { // καίγεται, και ο καπνός ανεβαίνει
+      for (let i = 0; i < 5; i++) { const q = (d.dying * 0.55 + i / 5) % 1; darkSmoke(c, q, Math.sin(i * 2.3) * 0.45 * m, -(0.2 + q * 2.6) * m, (1.3 + q * 1.9) * m, Math.min(1, d.dying * 2) * Math.sin(Math.PI * q)); }
+      for (let i = 0; i < 2; i++) play(c, 'boom', (d.dying * 1.1 + i * 0.43) % 1, (i - 0.6) * 0.95 * m, (i * 0.5 - 0.55) * m, (1.9 - i * 0.6) * m, { from: 5, to: 13, alpha: 0.9 });
+    } } else {
       if (d.hp < d.full) lifebar(c, 0, feet - (f.box[2] + 0.18) * m, Math.max(34, f.box[0] * 1.6 * m), d.hp / d.full);
       if (f.gun && d.charge) { // κόκκινο σημάδι στην κάννη όσο σε σημαδεύει
         const k = d.charge / f.aim, gx = f.gun[0] * m, gy = feet - f.gun[1] * m, r = Math.max(6, (d.kind === 'tank' ? 0.4 : 0.13) * m);
         glow(c, gx, gy, r * (0.6 + k), `rgba(255,40,20,${0.35 + k * 0.6})`); glow(c, gx, gy, r * 0.3 * (1 + k), 'rgba(255,225,200,.95)');
       }
-      if (f.gun && d.kick > 0.4) glow(c, f.gun[0] * m, feet - f.gun[1] * m, (d.kind === 'tank' ? 1.1 : 0.28) * m, 'rgba(255,200,90,.9)');
+      if (f.gun && d.kick > 0.4) { c.globalCompositeOperation = 'lighter'; still(c, 'flash', d.step * 7 % 4, f.gun[0] * m, feet - f.gun[1] * m, (d.kind === 'tank' ? 4 : 0.95) * m); c.globalCompositeOperation = 'source-over'; }
     }
     c.restore();
   }

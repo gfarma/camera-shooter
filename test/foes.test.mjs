@@ -26,9 +26,11 @@ test('ο αγώνας λέει ποιος σε σκότωσε, και το τα�
 
 // Τρέχει η αληθινή κίνηση, με ψεύτικη οθόνη και ρολόι.
 function field(on = {}, match = true) {
-  const c = new Proxy({}, { get: (_, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
+  const pixels = () => ({ data: new Uint8ClampedArray(96 * 96 * 4).fill(128) }), fade = () => ({ addColorStop() {} });
+  const own = { canvas: { width: 1, height: 1 }, createRadialGradient: fade, createLinearGradient: fade, getImageData: pixels, createImageData: pixels };
+  const c = new Proxy({}, { get: (_, k) => own[k] ?? (() => {}), set: () => true });
   let now = 0, next = null;
-  Object.assign(globalThis, { Image: class { complete = true; naturalWidth = 800; naturalHeight = 300; }, addEventListener() {}, removeEventListener() {}, requestAnimationFrame: (f) => { next = f; return 1; }, cancelAnimationFrame() { next = null; }, devicePixelRatio: 1 });
+  Object.assign(globalThis, { document: { createElement: () => ({ width: 1, height: 1, getContext: () => c }) }, Image: class { complete = true; naturalWidth = 800; naturalHeight = 300; }, addEventListener() {}, removeEventListener() {}, requestAnimationFrame: (f) => { next = f; return 1; }, cancelAnimationFrame() { next = null; }, devicePixelRatio: 1 });
   performance.now = () => now;
   const quiet = { hurt() {}, hit() {}, down() {}, killed() {}, wave() {}, charge() {}, fire() {}, over() {}, ...on };
   const d = new Drones({ canvas: { getContext: () => c, width: 0, height: 0 }, stage: { clientWidth: 800, clientHeight: 400 }, video: { videoWidth: 1280, videoHeight: 720 }, zoom: () => 1, on: quiet, match });

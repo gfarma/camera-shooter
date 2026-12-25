@@ -1,6 +1,7 @@
 // Σημάδια από σφαίρες σε τοίχους και αντικείμενα. Μένουν προς την κατεύθυνση που έριξες, με τον αισθητήρα κίνησης.
 // Το κινητό δεν ξέρει πόσο μακριά είναι ο τοίχος: όταν περπατάς ξεφεύγουν λίγο, γι' αυτό σβήνουν γρήγορα.
 import { project, smooth, focalOf } from './drones.js';
+import { darkSmoke, dyed, play, sheet } from './sprites.js';
 
 const LIFE = 9, BURNT = 12, FADE = 2, MAX = 40, SIZE = { pistol: 0.011, rifle: 0.009, shotgun: 0.006, sniper: 0.017 }; // ακτίνα τρύπας προς την εστίαση
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -17,7 +18,7 @@ export const pattern = (wide) => (wide ? Array.from({ length: 9 }, () => { const
 export class Marks {
   #list = []; #view = null; #raf = 0; #last = 0; #eye = null; #boxes = []; #boxesAt = 0;
 
-  constructor({ canvas, stage, video, zoom }) { Object.assign(this, { canvas, stage, video, zoom }); this.c = canvas.getContext('2d'); }
+  constructor({ canvas, stage, video, zoom }) { Object.assign(this, { canvas, stage, video, zoom }); this.c = canvas.getContext('2d'); sheet('puff'); }
 
   turn(view) { this.#view = this.#view ? smooth(this.#view, view) : view; }
   get focal() { return focalOf(this.video, this.stage, this.zoom()); }
@@ -25,8 +26,8 @@ export class Marks {
   // Επιστρέφει τα σημάδια της βολής, για να σβηστούν αν τελικά βρήκε άνθρωπο. Χωρίς αισθητήρα δεν μπαίνει κανένα.
   add(weapon, spread = 0) {
     if (!this.#view || !SIZE[weapon]) return [];
-    const wall = this.#wall(), chips = Array.from({ length: spread ? 3 : 1 }, () => chip(wall)), dust = tones(wall).bare;
-    const f = this.focal, made = pattern(spread * f * 0.9).map(([x, y]) => ({ dir: unproject(x, y, this.#view, f), r: SIZE[weapon] * rand(0.85, 1.2), im: chips[(Math.random() * chips.length) | 0], dust, age: 0, bits: Array.from({ length: spread ? 3 : 8 }, () => [rand(-9, 9), rand(-13, 2), rand(0.25, 0.7)]) }));
+    const wall = this.#wall(), chips = Array.from({ length: spread ? 3 : 1 }, () => chip(wall)), dust = tones(wall).bare, cloud = dyed('puff', dust);
+    const f = this.focal, made = pattern(spread * f * 0.9).map(([x, y]) => ({ dir: unproject(x, y, this.#view, f), r: SIZE[weapon] * rand(0.85, 1.2), im: chips[(Math.random() * chips.length) | 0], dust, cloud, turn: rand(0, 6.3), age: 0, bits: Array.from({ length: spread ? 3 : 8 }, () => [rand(-9, 9), rand(-13, 2), rand(0.25, 0.7)]) }));
     this.#push(made);
     return made;
   }
@@ -76,10 +77,10 @@ export class Marks {
       c.drawImage(m.im, x - s / 2, y - s / 2, s, s);
       if (m.burnt) { // κάρβουνα που σβήνουν και καπνός που ανεβαίνει
         if (m.age < 1.6) blob(c, x, y, r * 1.6, `rgba(255,120,40,${0.3 * (1 - m.age / 1.6) * (0.8 + 0.2 * Math.sin(m.age * 23))})`);
-        for (let i = 0; i < 4; i++) { const q = (m.age / 3.2 + i / 4) % 1; blob(c, x + Math.sin(i * 2.4 + m.age) * r * (0.6 + q * 1.6), y - q * r * 11, r * (0.9 + q * 3.4), `rgba(150,146,140,${0.26 * Math.sin(Math.PI * q) * Math.max(0, 1 - m.age / 9)})`); }
+        for (let i = 0; i < 4; i++) { const q = (m.age / 3.2 + i / 4) % 1; darkSmoke(c, q, x + Math.sin(i * 2.4 + m.age) * r * (0.6 + q * 1.6), y - q * r * 11, r * (4 + q * 9), 0.5 * Math.sin(Math.PI * q) * Math.max(0, 1 - m.age / 9)); }
       } else if (m.age < 1.1) { // σκόνη και θραύσματα στο χρώμα του τοίχου, και μια στιγμιαία λάμψη
         const q = m.age / 1.1, t = m.age;
-        blob(c, x + r * q * 2, y - q * r * 3, r * (2.5 + Math.sqrt(q) * 8), css(m.dust, 0.55 * (1 - q) ** 2));
+        c.save(); c.translate(x + r * q * 2, y - q * r * 3); c.rotate(m.turn); play(c, 'puff', 0.1 + 0.9 * Math.sqrt(q), 0, 0, r * (9 + Math.sqrt(q) * 20), { alpha: 0.85 * (1 - q) ** 1.3, im: m.cloud }); c.restore();
         if (t < 0.1) blob(c, x, y, r * 2.4, `rgba(255,214,150,${0.9 * (1 - t / 0.1)})`);
         c.fillStyle = css(m.dust, 1 - q);
         for (const [vx, vy, z] of m.bits) c.fillRect(x + vx * t * r, y + (vy * t + 26 * t * t) * r, z * r, z * r);

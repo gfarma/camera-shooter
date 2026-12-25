@@ -1,5 +1,7 @@
 // Κίνηση όπλου, κάμερας και σωματίδια. Μόνο εμφάνιση: η βολή κρίνεται αλλού, στην καθαρή εικόνα της κάμερας.
 
+import { play, sheet, still } from './sprites.js';
+
 // Θέσεις ως μέρος του τετραγώνου του όπλου, που η πάνω αριστερή του γωνία είναι το στόχαστρο.
 // kick: πόσο έρχεται προς τα πίσω. rise: πόσο σηκώνεται η κάννη (μοίρες). cam: πόσο τινάζεται η εικόνα.
 // stiff, damp: πόσο γρήγορα επιστρέφει. Βαρύ όπλο με δυνατό φυσίγγι = μεγάλο και αργό τίναγμα.
@@ -26,7 +28,7 @@ export class Effects {
   // stage, cam, scope, cross: στοιχεία της σελίδας. gun: κλιμακώνεται γύρω από το στόχαστρο. body: στρίβει γύρω από τη λαβή.
   constructor(els) {
     this.els = els;
-    this.#c = els.canvas.getContext('2d');
+    this.#c = els.canvas.getContext('2d'); for (const n of ['boom', 'puff', 'flash', 'shells']) sheet(n);
     this.#soft = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.3 : 1;
     this.#s = Object.fromEntries(['z', 'pitch', 'roll', 'x', 'y', 'camY', 'camX', 'camR', 'bloom'].map((k) => [k, new Spring()]));
   }
@@ -79,9 +81,9 @@ export class Effects {
     });
     if (!scoped) {
       const m = this.#at('muzzle');
-      this.#parts.push({ t: 'flash', ...m, size: p.flash * rand(0.85, 1.2), turn: rand(0, 6.3), life: 0.11, age: 0 });
+      this.#parts.push({ t: 'flash', ...m, size: p.flash * rand(0.85, 1.2), turn: rand(0, 6.3), look: (Math.random() * 4) | 0, life: 0.09, age: 0 });
       this.#parts.push({ t: 'tracer', ...m, life: 0.09, age: 0 });
-      for (let i = 0; i < p.smoke; i++) this.#parts.push({ t: 'smoke', x: m.x + rand(-6, 6), y: m.y + rand(-6, 6), vx: rand(-24, 10), vy: rand(-46, -14), size: rand(9, 18) * (0.7 + p.cam * 0.3), life: rand(0.6, 1.3), age: -rand(0, 0.08) });
+      for (let i = 0; i < p.smoke; i++) this.#parts.push({ t: 'smoke', x: m.x + rand(-6, 6), y: m.y + rand(-6, 6), vx: rand(-24, 10), vy: rand(-46, -14), size: rand(12, 22) * (0.7 + p.cam * 0.3), turn: rand(0, 6.3), life: rand(0.8, 1.6), age: -rand(0, 0.08) });
       this.els.gun.animate([{ filter: 'brightness(2.1) saturate(1.2)' }, { filter: 'none' }], 90);
     }
     if (live) { this.#after(p.action ? p.action[0] + 90 : 25, () => this.#eject()); return; }
@@ -122,7 +124,7 @@ export class Effects {
   #eject() {
     if (this.els.stage.closest('.scoped')) return;
     const [w, h, color] = this.#gun.shell, p = this.#at('port');
-    this.#parts.push({ t: 'shell', ...p, w, h, color, vx: rand(120, 250), vy: rand(-330, -220), a: rand(0, 6), va: rand(9, 24), life: 1.1, age: 0 });
+    this.#parts.push({ t: 'shell', ...p, w, h, color, row: GUNS.shotgun === this.#gun ? 1 : GUNS.pistol === this.#gun ? 0 : 2, spin: rand(0, 12), vx: rand(120, 250), vy: rand(-330, -220), a: rand(0, 6), va: rand(9, 24), life: 1.1, age: 0 });
   }
 
   reload(ms, clicks) {
@@ -168,9 +170,9 @@ export class Effects {
     if (visible) {
       const { cx, h } = this.#g, y = this.#g.cy + h * 0.1, k = h / 560;
       this.#parts.push({ t: 'burst', x: cx, y, size: 230 * k, life: 0.5, age: 0 });
-      for (let i = 0; i < 16; i++) this.#parts.push({ t: 'fire', x: cx + rand(-20, 20), y: y + rand(-16, 16), vx: rand(-190, 190) * k, vy: rand(-250, 60) * k, size: rand(30, 74) * k, life: rand(0.35, 0.8), age: -rand(0, 0.06) });
+      this.#parts.push({ t: 'boom', x: cx, y: y - 40 * k, size: 690 * k, flip: Math.random() < 0.5, life: 2.1, age: 0 });
+      for (let i = 0; i < 14; i++) { const a = rand(-3, -0.14), v = rand(200, 620) * k; this.#parts.push({ t: 'clod', x: cx, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, size: rand(2, 7) * k, turn: rand(0, 6), life: rand(0.7, 1.2), age: 0 }); }
       for (let i = 0; i < 26; i++) { const a = rand(-3.3, 0.2), v = rand(260, 760) * k; this.#parts.push({ t: 'spark', x: cx, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.4, 1), age: 0 }); }
-      for (let i = 0; i < 12; i++) this.#parts.push({ t: 'smoke', dark: true, x: cx + rand(-46, 46), y: y + rand(-26, 26), vx: rand(-50, 50), vy: rand(-90, -20), size: rand(36, 80) * k, life: rand(1.2, 2.4), age: -rand(0.05, 0.3) });
     }
     this.#wake();
   }
@@ -181,9 +183,8 @@ export class Effects {
     const X = this.#g.cx + x, Y = this.#g.cy + y, k = Math.max(0.35, size / 150);
     this.#shake = Math.max(this.#shake, 0.25 * Math.min(1, k));
     this.#parts.push({ t: 'burst', x: X, y: Y, size: 105 * k, life: 0.38, age: 0 });
-    for (let i = 0; i < 9; i++) this.#parts.push({ t: 'fire', x: X, y: Y, vx: rand(-130, 130) * k, vy: rand(-150, 60) * k, size: rand(16, 36) * k, life: rand(0.3, 0.6), age: 0 });
+    this.#parts.push({ t: 'boom', x: X, y: Y - 14 * k, size: 300 * k, flip: Math.random() < 0.5, life: 1.6, age: 0 });
     for (let i = 0; i < 16; i++) { const a = rand(0, 6.3), v = rand(120, 420) * k; this.#parts.push({ t: 'spark', x: X, y: Y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.35, 0.8), age: 0 }); }
-    for (let i = 0; i < 6; i++) this.#parts.push({ t: 'smoke', dark: true, x: X + rand(-16, 16) * k, y: Y, vx: rand(-30, 30), vy: rand(-60, -10), size: rand(18, 38) * k, life: rand(0.8, 1.5), age: -rand(0, 0.2) });
     this.#wake();
   }
 
@@ -225,7 +226,7 @@ export class Effects {
       if (o.age < 0) continue;
       const k = o.age / o.life;
       if (o.vx !== undefined) {
-        if (o.t === 'shell' || o.t === 'spark') o.vy += 1150 * dt;
+        if (o.t === 'shell' || o.t === 'spark' || o.t === 'clod') o.vy += 1150 * dt;
         else { o.vx *= 1 - 1.8 * dt; o.vy *= 1 - 1.4 * dt; }
         o.x += o.vx * dt; o.y += o.vy * dt;
       }
@@ -233,13 +234,9 @@ export class Effects {
       if (o.t === 'flash') {
         c.globalCompositeOperation = 'lighter';
         c.translate(o.x, o.y); c.rotate(o.turn);
-        const r = o.size * (0.7 + k * 0.5);
-        blob(c, 0, 0, r * 1.5, `rgba(255,150,50,${0.55 * (1 - k)})`);
-        c.fillStyle = `rgba(255,205,110,${0.95 * (1 - k)})`;
-        c.beginPath();
-        for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, d = i % 2 ? r * 0.2 : r * (0.55 + 0.45 * Math.abs(Math.sin(i * 2.3))); c.lineTo(Math.cos(a) * d, Math.sin(a) * d); }
-        c.fill();
-        blob(c, 0, 0, r * 0.55, `rgba(255,255,240,${1 - k * 0.6})`);
+        const r = o.size * (0.8 + k * 0.5);
+        blob(c, 0, 0, r * 1.7, `rgba(255,150,50,${0.3 * (1 - k)})`);
+        c.globalAlpha = 1 - k * k; still(c, 'flash', o.look, 0, 0, r * 3);
       } else if (o.t === 'swipe') {
         // Λευκό ίχνος λεπίδας από κάτω δεξιά προς το στόχαστρο.
         const r = h * 0.42, a = 0.5 + k * 0.5;
@@ -268,21 +265,20 @@ export class Effects {
         g.addColorStop(0, 'rgba(255,190,90,0)'); g.addColorStop(1, `rgba(255,235,180,${0.85 * (1 - k)})`);
         c.strokeStyle = g; c.lineWidth = 2.2; c.beginPath(); c.moveTo(o.x + (cx - o.x) * k, o.y + (cy - o.y) * k); c.lineTo(cx, cy); c.stroke();
       } else if (o.t === 'smoke') {
-        const a = (o.dark ? 0.5 : 0.26) * Math.sin(Math.PI * Math.min(1, k * 1.15 + 0.08)), g = o.dark ? 62 : 205;
-        blob(c, o.x, o.y, o.size * (1 + k * 2.1), `rgba(${g},${g - 4},${g - 8},${Math.max(0, a).toFixed(3)})`);
+        const size = o.size * (3 + k * 3.4);
+        c.translate(o.x, o.y); c.rotate(o.turn + k * 0.5); play(c, 'puff', 0.4 + k * 0.6, 0, 0, size, { alpha: 0.32 * Math.min(1, k * 8) * (1 - k) });
+      } else if (o.t === 'boom') { // πρώτα σκάει γρήγορα, μετά ο καπνός απλώνει αργά
+        c.translate(o.x, o.y - k * o.size * 0.06); if (o.flip) c.scale(-1, 1);
+        play(c, 'boom', k ** 0.62, 0, 0, o.size * (0.92 + k * 0.16), { alpha: Math.min(1, (1 - k) * 2) }); // διαλύεται γρήγορα, να μην κρύβει ώρα τον αντίπαλο
+      } else if (o.t === 'clod') {
+        c.globalAlpha = Math.min(1, (1 - k) * 4); c.translate(o.x, o.y); c.rotate(o.turn + o.age * 9); c.fillStyle = '#1b1713'; c.fillRect(-o.size / 2, -o.size / 2, o.size, o.size * 0.7);
       } else if (o.t === 'shell') {
         c.globalAlpha = Math.min(1, (1 - k) * 5);
-        c.translate(o.x, o.y); c.rotate((o.a += o.va * dt));
-        const g = c.createLinearGradient(0, -o.h / 2, 0, o.h / 2);
-        g.addColorStop(0, '#fff3cf'); g.addColorStop(0.35, o.color); g.addColorStop(1, '#3a2408');
-        c.fillStyle = g; c.beginPath(); c.roundRect(-o.w / 2, -o.h / 2, o.w, o.h, o.h * 0.28); c.fill();
-        c.fillStyle = '#e8bf6a'; c.fillRect(-o.w / 2, -o.h / 2, o.w * 0.2, o.h);
+        c.translate(o.x, o.y); c.rotate((o.a += o.va * dt * 0.35));
+        still(c, 'shells', o.row * 12 + ((o.spin + o.age * o.va * 1.6) % 12), 0, 0, o.w * 1.9);
       } else if (o.t === 'burst') {
         c.globalCompositeOperation = 'lighter';
         blob(c, o.x, o.y, o.size * (0.5 + k * 1.4), `rgba(255,${Math.round(235 - 120 * k)},${Math.round(180 - 150 * k)},${(1 - k) ** 1.4})`);
-      } else if (o.t === 'fire') {
-        c.globalCompositeOperation = 'lighter';
-        blob(c, o.x, o.y, o.size * (0.6 + k), `rgba(255,${Math.round(190 - 150 * k)},${Math.round(70 - 60 * k)},${0.8 * (1 - k)})`);
       } else if (o.t === 'spark') {
         c.globalCompositeOperation = 'lighter';
         c.strokeStyle = `rgba(255,${Math.round(220 - 110 * k)},120,${1 - k})`; c.lineWidth = 2.4;

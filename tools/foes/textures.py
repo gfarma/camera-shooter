@@ -42,8 +42,10 @@ for n in ('animal_wolf_grey', 'animal_wolf'):
         return p
 
     d.polygon(alm(5.6, 3.3), fill=(16, 12, 10, 255))
-    d.polygon(alm(3.8, 2.1), fill=(196, 112, 26, 255))
-    d.ellipse([c - 1.5 * Z, c - 1.7 * Z, c + 1.5 * Z, c + 1.7 * Z], fill=(8, 6, 5, 255))
+    iris = (150, 100, 34, 255) if 'grey' in n else (112, 62, 24, 255)
+    d.polygon(alm(4.2, 2.4), fill=iris)
+    d.ellipse([c - 1.9 * Z, c - 1.7 * Z, c + 1.9 * Z, c + 1.7 * Z], fill=(8, 6, 5, 255))
+    d.ellipse([c + 0.3 * Z, c - 1.4 * Z, c + 1.1 * Z, c - 0.6 * Z], fill=(190, 190, 185, 255))
     E = E.rotate(47, resample=3).filter(ImageFilter.GaussianBlur(Z * 0.25))
     i.paste(E, (int(24.6 * Z) - c, int(189.6 * Z) - c), E)
     i.save(SRC + f'/{n}_eye.png')

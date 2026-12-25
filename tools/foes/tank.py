@@ -4,7 +4,7 @@ import bpy, sys, math, os, bmesh
 from mathutils import Matrix, Vector
 
 out, lst = sys.argv[1:3]
-RES = int(os.environ.get('RES', '500'))
+RES = int(os.environ.get('RES', '720'))
 rad = math.radians
 D = os.environ['FOES_SRC'] + '/m113/'
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -342,9 +342,14 @@ veh.matrix_world = base
 wd = bpy.data.worlds.new('w')
 sc.world = wd
 wd.use_nodes = True
-b = wd.node_tree.nodes['Background']
-b.inputs[0].default_value = (0.62, 0.67, 0.74, 1)
-b.inputs[1].default_value = 0.75
+nt = wd.node_tree
+e = nt.nodes.new('ShaderNodeTexEnvironment')
+e.image = bpy.data.images.load(os.environ['FOES_SRC'] + '/park.exr')
+hs = nt.nodes.new('ShaderNodeHueSaturation')
+hs.inputs['Saturation'].default_value = 0.35
+nt.links.new(e.outputs[0], hs.inputs['Color'])
+nt.links.new(hs.outputs[0], nt.nodes['Background'].inputs[0])
+nt.nodes['Background'].inputs[1].default_value = 0.8
 S = 3.2
 for loc, en, col in (((-1.1, -1.5, 1.9), 150, (1, 0.94, 0.84)), ((1.5, 0.5, 1.5), 130, (0.8, 0.89, 1)), ((-1, 1.2, 1.4), 90, (0.9, 0.95, 1)), ((0.6, -1.8, 0.5), 30, (0.95, 0.97, 1))):
     l = bpy.data.lights.new('l', 'AREA')

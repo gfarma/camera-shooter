@@ -1,11 +1,11 @@
 # Ένοπλος: python soldier.py <φάκελος> <καρέ, π.χ. 0,1,2>
-# Περπάτημα (0-7), σημάδεμα (8), κλότσημα (9), πτώση (10-14). Θέλει πρώτα το textures.py.
+# Περπάτημα (0-11), σημάδεμα (12), κλότσημα (13), πτώση (14-19). Θέλει πρώτα το textures.py.
 import bpy, sys, math, os
 from mathutils import Matrix, Vector, Quaternion
 
 out, lst = sys.argv[1:3]
 ZOOM = os.environ.get('ZOOM')
-RES = int(os.environ.get('RES', '400'))
+RES = int(os.environ.get('RES', '640'))
 rad = math.radians
 SRC = os.environ['FOES_SRC']
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -143,7 +143,7 @@ def pose(lean, step=None, kick=0, drop=0):
 CURL = {'R': float(os.environ.get('CR', '-45')), 'L': float(os.environ.get('CL', '45'))}
 root = bpy.data.objects.new('root', None)
 sc.collection.objects.link(root)
-frames = [(0, i / 8, 0, 0) for i in range(8)] + [(0, None, 0, 0), (-6, None, 0.05, 0), (-20, None, 0.02, 6), (-26, None, 0.02, 30), (-24, None, 0, 58), (-16, None, 0, 82), (-10, None, 0, 90)]
+frames = [(0, i / 12, 0, 0) for i in range(12)] + [(0, None, 0, 0), (-6, None, 0.05, 0), (-20, None, 0.02, 6), (-24, None, 0.02, 18), (-26, None, 0.02, 36), (-24, None, 0, 58), (-16, None, 0, 82), (-10, None, 0, 90)]
 up()
 arm.parent = root
 arm.matrix_parent_inverse = Matrix()
@@ -151,9 +151,14 @@ gun.parent = root
 wd = bpy.data.worlds.new('w')
 sc.world = wd
 wd.use_nodes = True
-b = wd.node_tree.nodes['Background']
-b.inputs[0].default_value = (0.62, 0.67, 0.74, 1)
-b.inputs[1].default_value = 0.7
+nt = wd.node_tree
+e = nt.nodes.new('ShaderNodeTexEnvironment')
+e.image = bpy.data.images.load(os.environ['FOES_SRC'] + '/park.exr')
+hs = nt.nodes.new('ShaderNodeHueSaturation')
+hs.inputs['Saturation'].default_value = 0.35
+nt.links.new(e.outputs[0], hs.inputs['Color'])
+nt.links.new(hs.outputs[0], nt.nodes['Background'].inputs[0])
+nt.nodes['Background'].inputs[1].default_value = 0.8
 S = 2.15
 for loc, en, col in (((-1.1, -1.5, 1.9), 150, (1, 0.95, 0.86)), ((1.5, 0.9, 1.4), 150, (0.8, 0.89, 1)), ((-1.3, 1, 1.2), 90, (0.9, 0.94, 1)), ((0.6, -1.8, 0.5), 25, (0.95, 0.97, 1))):
     l = bpy.data.lights.new('l', 'AREA')
@@ -190,7 +195,7 @@ for i in map(int, lst.split(',')):
     f = frames[i]
     root.matrix_world = Matrix()
     up()
-    pose(*f[:3], {11: 0.3, 12: 0.7, 13: 1, 14: 1}.get(i, 0))
+    pose(*f[:3], {15: 0.3, 16: 0.6, 17: 0.9, 18: 1, 19: 1}.get(i, 0))
     print('MUZZLE', i, [round(x, 2) for x in gun.matrix_world @ (fix @ Vector((0, -1.3, 0.33)))])
     root.rotation_euler = (rad(-f[3]), 0, rad(f[3] * 0.2))
     root.location = (0.12 * math.sin(rad(f[3])), 0, 0.12 * math.sin(rad(f[3])))

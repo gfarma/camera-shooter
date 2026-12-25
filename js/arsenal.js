@@ -16,7 +16,7 @@ const HELD = { // μαχαίρι και χειροβομβίδα στο ίδιο
 
 export class Arsenal {
   #T; #gl; #scene; #cam; #rig; #guns = {}; #held = {}; #now = null; #seq = []; #at = 0; #raf = 0; #last = 0; #sway = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0 };
-  #flying = null; #lamp; #sky; #env = null; #pmrem; #lightAt = 0; #probe; #ratio; #slow = 0; #next = null; #v; #rim; #spark; #flash = 0;
+  #flying = null; #lamp; #sky; #env = null; #pmrem; #lightAt = 0; #probe; #ratio; #slow = 0; #next = null; #v; #rim; #spark; #flash = 0; #odd = false;
 
   constructor({ canvas, stage, video, pose }) { Object.assign(this, { canvas, stage, video, pose, ready: false, hidden: false, light: 0.5 }); } // light: πόσο φωτεινός είναι ο χώρος, 0 έως 1
 
@@ -24,6 +24,7 @@ export class Arsenal {
     const T = (this.#T = await import('../vendor/three.min.mjs'));
     this.#gl = new T.WebGLRenderer({ canvas: this.canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
     Object.assign(this.#gl, { toneMapping: T.ACESFilmicToneMapping, toneMappingExposure: 1.25 });
+    this.#gl.shadowMap.enabled = true; this.#gl.shadowMap.autoUpdate = false; // τα χέρια και τα εξαρτήματα ρίχνουν σκιά πάνω στο όπλο
     this.#gl.setClearColor(0, 0);
     this.#ratio = Math.min(1.75, devicePixelRatio || 1);
     this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.ready = false; this.onlost?.(); });
@@ -31,12 +32,13 @@ export class Arsenal {
     this.#cam = new T.PerspectiveCamera(41.8, 1, 0.01, 30);
     this.#rig = new T.Group();
     this.#lamp = new T.DirectionalLight(0xfff2e0, 2.6); this.#lamp.position.set(-0.7, 1.6, 0.5);
+    const sh = this.#lamp.shadow, eye = sh.camera; this.#lamp.castShadow = true; this.#lamp.target.position.set(0.1, -0.2, -0.55); sh.mapSize.set(1024, 1024); sh.bias = -0.0006; sh.normalBias = 0.004; sh.radius = 3; Object.assign(eye, { left: -0.75, right: 0.75, top: 0.75, bottom: -0.75, near: 0.2, far: 3.2 });
     this.#sky = new T.HemisphereLight(0xdfe9ff, 0x4a4438, 0.7);
     this.#rim = new T.DirectionalLight(0xcfe2ff, 2.2); this.#rim.position.set(1.4, 0.7, -1.2);
     this.#spark = new T.PointLight(0xffb35a, 0, 3, 1.6);
-    this.#scene.add(this.#rig, this.#lamp, this.#rim, this.#spark, this.#sky);
+    this.#scene.add(this.#rig, this.#lamp, this.#lamp.target, this.#rim, this.#spark, this.#sky);
     this.#pmrem = new T.PMREMGenerator(this.#gl);
-    this.#probe = Object.assign(document.createElement('canvas'), { width: 64, height: 32 });
+    this.#probe = Object.assign(document.createElement('canvas'), { width: 128, height: 64 });
     this.#v = new T.Vector3();
     const loader = new T.GLTFLoader(), get = (n) => loader.loadAsync(new URL(`../models/${n}.glb`, import.meta.url).href);
     const [pistol, rifle, shotgun, sniper, knife, grenade] = await Promise.all(['pistol', 'rifle', 'shotgun', 'sniper', 'knife', 'grenade'].map(get));
@@ -45,7 +47,7 @@ export class Arsenal {
     for (const [name, gltf] of Object.entries({ pistol, rifle, shotgun, sniper })) this.#prepare(name, gltf, sleeves);
     this.#hold('knife', knife.scene); this.#hold('grenade', grenade.scene);
     this.relight(true);
-    for (const g of Object.values(this.#guns)) { g.root.visible = true; this.#resize(); this.#gl.compile(this.#scene, this.#cam); this.#gl.render(this.#scene, this.#cam); g.root.visible = false; } // χωρίς κόλλημα στην πρώτη αλλαγή όπλου
+    for (const g of Object.values(this.#guns)) { g.root.visible = true; this.#resize(); this.#gl.shadowMap.needsUpdate = true; this.#gl.compile(this.#scene, this.#cam); this.#gl.render(this.#scene, this.#cam); g.root.visible = false; } // χωρίς κόλλημα στην πρώτη αλλαγή όπλου
     this.ready = true;
   }
 
@@ -53,7 +55,7 @@ export class Arsenal {
     const T = this.#T, spec = GUNS[name], root = new T.Group(), model = gltf.scene;
     model.traverse((o) => {
       if (!o.isMesh) return;
-      o.frustumCulled = false;
+      o.frustumCulled = false; o.castShadow = o.receiveShadow = true;
       if (o.material.name === 'arms') o.material = sleeves;
       if (o.material.name === 'lens' && !o.material.map) o.material = new T.MeshStandardMaterial({ color: 0x1a2a3a, metalness: 0.9, roughness: 0.08, transparent: true, opacity: 0.55 });
     });
@@ -73,6 +75,7 @@ export class Arsenal {
     const T = this.#T, spec = HELD[name], g = this.#guns.pistol, box = new T.Box3().setFromObject(object), size = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3());
     const long = Math.max(size.x, size.y, size.z), k = spec.size / g.spec.unit / long, inner = new T.Group(), outer = new T.Group();
     object.position.sub(c); object.position.z += name === 'knife' ? long * spec.grip : 0; // η λαβή στη χούφτα
+    object.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
     inner.add(object); inner.scale.setScalar(k); inner.rotation.z = (spec.roll ?? 0) * DEG;
     outer.add(inner); outer.position.set(...spec.at); outer.rotation.set(...spec.turn.map((d) => d * DEG)); outer.visible = false;
     g.root.children[0].add(outer); outer.updateWorldMatrix(true, true); g.base.attach(outer);
@@ -135,9 +138,9 @@ export class Arsenal {
     if (!force && now - this.#lightAt < 3000) return;
     this.#lightAt = now;
     const T = this.#T, x = this.#probe.getContext('2d', { willReadFrequently: true }), v = this.video;
-    x.fillStyle = '#8f9499'; x.fillRect(0, 0, 64, 32);
-    if (v.videoWidth) { x.drawImage(v, 16, 0, 32, 32); x.save(); x.scale(-1, 1); x.globalAlpha = 0.85; x.drawImage(v, -16, 0, 32, 32); x.drawImage(v, -80, 0, 32, 32); x.restore(); }
-    const d = x.getImageData(0, 0, 64, 32).data, top = [0, 0, 0], all = [0, 0, 0];
+    x.fillStyle = '#8f9499'; x.fillRect(0, 0, 128, 64);
+    if (v.videoWidth) { x.drawImage(v, 32, 0, 64, 64); x.save(); x.scale(-1, 1); x.globalAlpha = 0.85; x.drawImage(v, -32, 0, 64, 64); x.drawImage(v, -160, 0, 64, 64); x.restore(); }
+    const d = x.getImageData(0, 0, 128, 64).data, top = [0, 0, 0], all = [0, 0, 0];
     for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) { all[c] += d[i + c]; if (i < d.length / 3) top[c] += d[i + c]; }
     const n = d.length / 4, mean = (all[0] + all[1] + all[2]) / 3 / n / 255, peak = Math.max(...top, 1);
     this.light = mean;
@@ -178,8 +181,8 @@ export class Arsenal {
     const gap = now - this.#last, dt = Math.min(0.05, gap / 1000);
     this.#last = now;
     if (!this.#now || !this.ready) return;
-    // Αν δεν προλαβαίνει, χαμηλώνει λίγο την ανάλυση των όπλων αντί να κολλάει.
-    if (gap > 26 && gap < 200) { if (++this.#slow > 40 && this.#ratio > 0.8) { this.#ratio = Math.max(0.8, this.#ratio - 0.3); this.#slow = 0; } } else this.#slow = Math.max(0, this.#slow - 0.5);
+    // Αν δεν προλαβαίνει, σβήνει πρώτα τις σκιές και μετά χαμηλώνει λίγο την ανάλυση των όπλων αντί να κολλάει.
+    if (gap > 26 && gap < 200) { if (++this.#slow > 40 && this.#lamp.castShadow) { this.#lamp.castShadow = false; this.#slow = 0; } else if (this.#slow > 40 && this.#ratio > 0.8) { this.#ratio = Math.max(0.8, this.#ratio - 0.3); this.#slow = 0; } } else this.#slow = Math.max(0, this.#slow - 0.5);
     this.canvas.style.visibility = this.hidden ? 'hidden' : 'visible';
     const f = this.#frame(performance.now()), g = this.#now;
     if (this.hidden && !this.#flying) return;
@@ -195,6 +198,7 @@ export class Arsenal {
     if (this.#flash) { g.muzzle.getWorldPosition(this.#spark.position); this.#spark.position.z += 0.12; }
     this.#spark.intensity = 5 * this.#flash;
     this.relight();
+    if ((this.#odd = !this.#odd)) this.#gl.shadowMap.needsUpdate = true; // σκιά σε κάθε δεύτερο καρέ, για να μη ζεσταίνεται το κινητό
     this.#gl.render(this.#scene, this.#cam);
   }
 
@@ -216,5 +220,5 @@ export class Arsenal {
     return c;
   }
   // Για εικονίδια και τεστ: παγώνει σε συγκεκριμένο καρέ.
-  freeze(name, frame) { this.stop(); this.#show(name); this.#resize(); this.#now.mixer.setTime(frame / FPS); this.#rig.position.set(0, 0, 0); this.#rig.rotation.set(0, 0, 0); this.#gl.render(this.#scene, this.#cam); return { muzzle: this.spot('muzzle'), port: this.spot('port') }; }
+  freeze(name, frame) { this.stop(); this.#show(name); this.#resize(); this.#now.mixer.setTime(frame / FPS); this.#rig.position.set(0, 0, 0); this.#rig.rotation.set(0, 0, 0); this.#gl.shadowMap.needsUpdate = true; this.#gl.render(this.#scene, this.#cam); return { muzzle: this.spot('muzzle'), port: this.spot('port') }; }
 }

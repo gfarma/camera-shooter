@@ -32,7 +32,11 @@
 
 Αλλαγές: γούνα, μάτια, νέα χρώματα στη στολή, κουκούλα, πόζες, πύργος και βάψιμο στο τανκ, φωτισμός (`tools/foes/`). Οι εικόνες `img/foe-wolf.webp` και `img/foe-dog.webp` δίνονται κι αυτές με CC BY-SA 3.0. Τα κείμενα των αδειών MIT και BSD είναι στο [licenses/foes.txt](licenses/foes.txt).
 
-Φωτισμός: [Kloofendal 43d Clear (Pure Sky)](https://polyhaven.com/a/kloofendal_43d_clear_puresky) από το Poly Haven, CC0.
+Φωτισμός: [Rooitou Park](https://polyhaven.com/a/rooitou_park) από το Poly Haven, CC0, μέσα από το πακέτο [@pmndrs/assets](https://www.npmjs.com/package/@pmndrs/assets).
+
+### Εκρήξεις, καπνός, λάμψεις, κάλυκες, κουτί ζωής
+
+Δικά μας, από προσομοίωση και Blender (`tools/fx/`). Φωτισμός στο κουτί και στους κάλυκες: [St Fagans Interior](https://polyhaven.com/a/st_fagans_interior) από το Poly Haven, CC0, μέσα από το ίδιο πακέτο.
 
 ## Ήχοι
 
