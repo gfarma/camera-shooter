@@ -16,14 +16,16 @@ export function unlock() {
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return; // χωρίς ήχο, το παιχνίδι συνεχίζει
     ctx = new Audio({ latencyHint: 'interactive' });
+    ctx.onstatechange = wake; // κλήση ή Siri τον σταματά, και αλλιώς θα περίμενε την επόμενη βολή
     const limit = ctx.createDynamicsCompressor(), gain = ctx.createGain();
     Object.assign(limit.threshold, { value: -7 }); Object.assign(limit.ratio, { value: 9 }); Object.assign(limit.attack, { value: 0.001 }); Object.assign(limit.release, { value: 0.12 });
     gain.gain.value = 1.35; // δυνατά, ο περιοριστής κρατά τις κορυφές
     out = gain; gain.connect(limit); limit.connect(ctx.destination);
     for (const [name, file] of files) file.then((data) => data && new Promise((ok, no) => ctx.decodeAudioData(data, ok, no))).then((buffer) => buffer && clips.set(name, { buffer, from: start(buffer) })).catch((e) => console.warn('decode', name, e));
   }
-  if (ctx.state !== 'running') ctx.resume();
+  wake();
 }
+function wake() { if (ctx.state !== 'running' && document.visibilityState === 'visible') ctx.resume().catch(() => { /* θα ξαναδοκιμάσει στο επόμενο πάτημα */ }); }
 
 // Το mp3 έχει λίγη σιωπή στην αρχή, που θα ακουγόταν ως καθυστέρηση.
 function start(buffer) {
@@ -46,12 +48,13 @@ export function play(name, delay = 0) {
 }
 
 // Βόμβος από έλικες, πιο δυνατός όσο πλησιάζουν (0 έως 1), και η μηχανή του τανκ, ο ίδιος ήχος πιο αργά. Φτιάχνεται επιτόπου ώστε να επαναλαμβάνεται χωρίς κενό.
+// Δύο κοντινοί τόνοι με ίδια ένταση ακούγονται σαν ήχος που αναβοσβήνει, γι' αυτό ο δεύτερος είναι χαμηλός.
 let buzz = null, engine = null;
 export function hum(level, tank = 0) {
   if (ctx?.state !== 'running') return;
   if (!buzz) {
     const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0);
-    for (const [f, a] of [[93, 1], [97, 0.9], [186.5, 0.55], [194, 0.5], [281, 0.35], [388.5, 0.22], [776, 0.1]]) for (let i = 0; i < d.length; i++) { const t = i / ctx.sampleRate; d[i] += a * 0.16 * (((t * f) % 1) * 2 - 1) * (1 + 0.25 * Math.sin(2 * Math.PI * t * 3.5)); }
+    for (const [f, a] of [[93, 1], [97, 0.25], [186, 0.55], [194, 0.14], [279, 0.35], [388, 0.22], [776, 0.1]]) for (let i = 0; i < d.length; i++) { const t = i / ctx.sampleRate; d[i] += a * 0.16 * (((t * f) % 1) * 2 - 1) * (1 + 0.06 * Math.sin(2 * Math.PI * t * 3.5)); }
     [buzz, engine] = [[1, 1500], [0.42, 900]].map(([rate, cut]) => {
       const src = ctx.createBufferSource(), low = ctx.createBiquadFilter(), g = ctx.createGain();
       src.buffer = b; src.loop = true; src.playbackRate.value = rate; low.type = 'lowpass'; low.frequency.value = cut; g.gain.value = 0;
