@@ -3,7 +3,7 @@
 import { project, smooth, focalOf } from './drones.js';
 import { darkSmoke, dyed, play, sheet } from './sprites.js';
 
-const LIFE = 9, BURNT = 12, FADE = 2, MAX = 40, SIZE = { pistol: 0.011, rifle: 0.009, shotgun: 0.006, sniper: 0.017 }; // ακτίνα τρύπας προς την εστίαση
+const LIFE = 9, BURNT = 12, FADE = 2, MAX = 40, SIZE = { pistol: 0.008, rifle: 0.0065, shotgun: 0.0045, sniper: 0.012 }; // ακτίνα τρύπας προς την εστίαση
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // Το αντίστροφο του project: ποια κατεύθυνση στον χώρο δείχνει ένα σημείο της οθόνης (pixel από το κέντρο).
