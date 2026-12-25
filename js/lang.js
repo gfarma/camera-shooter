@@ -46,6 +46,7 @@ export const EN = {
   'Το δωμάτιο έχει ήδη 6 παίκτες.': 'The room already has 6 players.', 'Μοιάζουν πολύ οι μπλούζες: {0} και {1}. Καλύτερα να αλλάξει ο ένας.': 'These shirts look very alike: {0} and {1}. Better if one of them changes.',
   'Το παιχνίδι έχει ξεκινήσει. Μπες μόλις τελειώσει ο γύρος.': 'The game has started. Join when the match ends.',
   'Δεν ήρθε απάντηση από το κινητό που έφτιαξε το δωμάτιο. Κάντε και οι δύο ανανέωση, φτιάξτε καινούργιο δωμάτιο και δοκίμασε ξανά.': 'No answer came from the phone that made the room. Refresh the page on both phones, make a new room and try again.',
+  'Κάποιος προσπαθεί να μπει, αλλά δεν τα καταφέρνει ({0})': 'Someone is trying to join but cannot get in ({0})',
   'Αργεί να απαντήσει το άλλο κινητό. Δοκιμάζω ξανά…': 'The other phone is slow to answer. Trying again…',
   'Τα κινητά βρέθηκαν, αλλά το δίκτυο δεν τα αφήνει να μιλήσουν μεταξύ τους. Κλείστε το VPN, μην είστε σε Wi-Fi για επισκέπτες, ή ανοίξτε hotspot από ένα κινητό.': 'The phones were found, but the network does not let them talk to each other. Turn off any VPN, do not use a guest Wi-Fi, or open a hotspot on one phone.',
   'Δεν έγινε σύνδεση. Έλεγξε το internet και δοκίμασε ξανά.': 'Could not connect. Check your internet and try again.',

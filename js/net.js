@@ -47,27 +47,39 @@ export const epochsNear = (epoch) => Array.from({ length: 6 }, (_, i) => Math.ma
 const answered = (c) => !!(c.ice || c.peerConnection?.remoteDescription); // το ice μένει και αφού κλείσει η σύνδεση
 export const whyLost = (conns) => (conns.some((c) => answered(c) && !c.open) && !conns.some((c) => c.open) ? 'unreachable' : 'asleep');
 
-// Τι ακριβώς έγινε, σε λίγα γράμματα κάτω από το σφάλμα. Χωρίς αυτό δεν ξεχωρίζει από μακριά ποιο κομμάτι κόπηκε.
-// D: διευθύνσεις που δεν υπάρχουν, A: απάντησε ο host, η κατάσταση του ICE, R: γραμμές αναμετάδοσης που άνοιξαν.
-const trace = (conns, dead, lines) => `D${dead.size} A${conns.filter(answered).length} ${conns.map((c) => c.ice).filter(Boolean).join(',') || '-'}${lines.length ? ` R${lines.filter((c) => c.open).length}` : ''}`;
+// Σε κάποια κινητά το κανάλι ανοίγει χωρίς να το πει, και το PeerJS περιμένει για πάντα. Το κοιτά μόνο του για λίγο. each: κάθε φορά που είναι ανοιχτό.
+export function nudge(c, each, ms = 15000) {
+  const from = Date.now(), t = setInterval(() => {
+    if (Date.now() - from > ms) { clearInterval(t); return; }
+    if (!c.open && c.dataChannel?.readyState === 'open') c.dataChannel.onopen?.();
+    if (c.open) each?.();
+  }, 300);
+  return () => clearInterval(t);
+}
 
-// Ρωτά όλες τις πιθανές διευθύνσεις μαζί, γιατί μια νεκρή αργεί 5 δευτερόλεπτα να απαντήσει. Επιστρέφει { c, epoch, others }.
+// Τι ακριβώς έγινε, σε λίγα γράμματα κάτω από το σφάλμα. Χωρίς αυτό δεν ξεχωρίζει από μακριά ποιο κομμάτι κόπηκε.
+// C: διευθύνσεις που ρώτησε, D: όσες δεν υπάρχουν, A: απάντησε ο host, O: άνοιξε το κανάλι, η κατάσταση του ICE, R: γραμμές αναμετάδοσης που άνοιξαν.
+const trace = (conns, dead, lines) => `C${conns.length} D${dead.size} A${conns.filter(answered).length} O${conns.filter((c) => c.open).length} ${conns.map((c) => c.ice).filter(Boolean).join(',') || '-'}${lines.length ? ` R${lines.filter((c) => c.open).length}` : ''}`;
+
+// Ρωτά πρώτα την πιο πιθανή διεύθυνση μόνη της, γιατί πολλές συνδέσεις μαζί φορτώνουν το κινητό. Τις άλλες μόνο αν αυτή λείπει, αργεί ή είναι χωρίς παίκτες.
+// Επιστρέφει { c, epoch, others }.
+const OTHERS_MS = 2500;
 // Αν η απευθείας σύνδεση αργεί, δοκιμάζει και μέσω του server αναμετάδοσης. Όπου πέτυχε μία φορά έτσι, αρχίζει κατευθείαν από εκεί.
 const DIRECT_MS = 3000;
 let needsRelay = false;
-function seek(peer, code, epochs, ms) {
+function seek(peer, code, epochs, ms, first = epochs[0]) {
   return new Promise((ok, no) => {
-    const conns = [], dead = new Set(), lines = [], hung = new Set();
+    const conns = [], dead = new Set(), lines = [], hung = new Set(), stops = [], asked = new Set();
     let best = null, grace = null, done = false;
     const finish = (error) => {
       if (done) return;
-      done = true; clearTimeout(t); clearTimeout(grace); clearTimeout(later); peer.off('error', onError);
+      done = true; clearTimeout(t); clearTimeout(grace); clearTimeout(later); clearTimeout(more); for (const stop of stops) stop(); peer.off('error', onError);
       const what = trace(conns, dead, lines); // πριν κλείσουν, γιατί μετά δεν φαίνεται τίποτα
       for (const c of [...conns, ...lines]) if (c !== best?.c) c.close();
       if (best) { needsRelay = !!best.c.relayed; ok(best); } else no(Object.assign(error, { trace: what }));
     };
     const nobody = () => { if (dead.size === epochs.length && (!relayUrl() || hung.size === epochs.length) && !best) finish(Object.assign(new Error('nobody there'), { type: 'peer-unavailable' })); };
-    const gone = (epoch) => { dead.add(epoch); if (dead.size === epochs.length) relay(); nobody(); };
+    const gone = (epoch) => { dead.add(epoch); if (dead.size === epochs.length) relay(); nobody(); rest(); };
     const relay = () => {
       if (done || lines.length || !relayUrl()) return;
       for (const epoch of epochs) { const c = dial(address(code, epoch), () => { hung.add(epoch); nobody(); }); lines.push(c); listen(c, epoch); }
@@ -81,21 +93,29 @@ function seek(peer, code, epochs, ms) {
     const later = setTimeout(relay, needsRelay ? 0 : DIRECT_MS);
     peer.on('error', onError);
     const listen = (c, epoch) => {
-      c.on('open', () => c.send({ t: 'probe' }));
+      const probe = () => { if (!c.found) c.send({ t: 'probe' }); };
+      c.on('open', probe);
+      let beats = 0;
+      stops.push(nudge(c, () => { if (++beats % 4 === 0) probe(); }, ms)); // ξαναρωτά, μήπως χάθηκε η πρώτη ερώτηση
       c.on('data', (m) => {
         if (done || m?.t !== 'here') return;
+        c.found = true;
         const found = { c, epoch, others: m.others };
         if (!best || better(found, best)) best = found;
-        if (found.others) finish(); else grace ??= setTimeout(finish, 400); // μόνος του: μήπως υπάρχει και άλλος με παίκτες
+        if (found.others) finish(); else { rest(); grace ??= setTimeout(finish, 600); } // μόνος του: μήπως υπάρχει και άλλος με παίκτες
       });
     };
-    for (const epoch of epochs) {
+    const ask = (epoch) => {
+      if (done || asked.has(epoch)) return;
+      asked.add(epoch);
       const c = peer.connect(address(code, epoch), { reliable: true, serialization: 'json' });
       if (!c) { finish(Object.assign(new Error('signalling lost'), { type: 'network' })); return; }
       conns.push(c);
       c.on('iceStateChanged', (st) => { c.ice = st; });
       listen(c, epoch);
-    }
+    };
+    const rest = () => epochs.forEach(ask), more = setTimeout(rest, OTHERS_MS);
+    ask(first);
   });
 }
 
@@ -119,8 +139,9 @@ function wakeSignalling(peer) {
 
 export class Host {
   // onMessage(pid, msg), onJoin(pid, name) → { ok, reason }, onLeave(pid), onYield(epoch): άλλο κινητό έχει ήδη συνεχίσει τον αγώνα
-  constructor({ onMessage, onJoin, onLeave, onYield }) {
-    Object.assign(this, { onMessage, onJoin, onLeave, onYield });
+  // onKnock(trace): κάποιος προσπάθησε να μπει και δεν τα κατάφερε
+  constructor({ onMessage, onJoin, onLeave, onYield, onKnock }) {
+    Object.assign(this, { onMessage, onJoin, onLeave, onYield, onKnock });
     this.conns = new Map();
     this.waiting = new Set();
     this.closed = false;
@@ -138,6 +159,7 @@ export class Host {
     if (this.closed) { this.peer.destroy(); return this.code; }
     keepSignalling(this.peer); wakeSignalling(this.peer);
     this.peer.on('connection', (c) => this.#accept(c));
+    this.peer.on('error', (e) => { if (e.type === 'webrtc') this.fault = String(e.message).slice(0, 60); });
     if (relayUrl()) this.exchange = new Exchange(address(this.code, epoch), newKey(), (c) => this.#accept(c));
     if (code) this.aloneAt = Date.now();
     const stalled = stallMeter();
@@ -155,7 +177,7 @@ export class Host {
     if (this.looking || this.peer.disconnected) return; // όχι peer.open: μετά από επανασύνδεση ο server δεν το ξαναλέει πάντα
     this.looking = true;
     try {
-      const { c, epoch, others } = await seek(this.peer, this.code, epochsNear(this.epoch).filter((n) => n !== this.epoch), 6000);
+      const { c, epoch, others } = await seek(this.peer, this.code, epochsNear(this.epoch).filter((n) => n !== this.epoch), 6000, this.epoch + 1);
       c.close();
       if (!this.closed && !this.conns.size && better({ epoch, others }, { epoch: this.epoch, others: 0 })) { this.onYield(epoch); return; }
     } catch { /* δεν υπάρχει άλλος */ }
@@ -167,6 +189,9 @@ export class Host {
     let pid = null, joining = false;
     const count = meter(), late = setTimeout(() => { if (!pid) { this.waiting.delete(c); c.close(); } }, JOIN_MS); // όποια δεν άνοιξε ποτέ δεν στέλνει close
     this.waiting.add(c);
+    if (c.dataChannel !== undefined || c.peerConnection) nudge(c);
+    setTimeout(() => { if (!pid && !c.probed && !c.relayed && !this.closed) this.onKnock?.(`A${answered(c) ? 1 : 0} O${c.open ? 1 : 0} ${c.ice ?? '-'}${this.fault ? ` ${this.fault}` : ''}`); }, 6000);
+    c.on('iceStateChanged', (st) => { c.ice = st; });
     c.on('data', async (m) => {
       if (this.closed || !m || typeof m !== 'object') return;
       const load = count();
@@ -176,7 +201,7 @@ export class Host {
         if (this.conns.get(pid) === c && m.t !== 'ping') this.onMessage(pid, m);
         return;
       }
-      if (m.t === 'probe') { c.send({ t: 'here', others: this.conns.size }); return; }
+      if (m.t === 'probe') { c.probed = true; c.send({ t: 'here', others: this.conns.size }); return; }
       if (m.t !== 'join' || joining || !isKey(m.key)) return;
       joining = true;
       const id = await idOf(m.key);
@@ -234,7 +259,7 @@ export class Client {
       try { await this.#connect(12000); break; } catch (e) {
         if (this.closed || left <= 0 || !['asleep', 'unreachable', 'peer-unavailable'].includes(e.type)) throw e;
         if (e.type === 'peer-unavailable') { left = 1; await new Promise((r) => setTimeout(r, 2500)); if (this.closed) throw e; } // ίσως ο host μόλις ξανασυνδέεται
-        onWait?.(e.type);
+        onWait?.(e.type, e.trace);
         if (e.type === 'unreachable') left--; // αν κόβει το δίκτυο, μία δεύτερη προσπάθεια φτάνει
         this.peer?.destroy(); // καινούργια γραμμή, μήπως κόπηκε η δική μας
       }
@@ -264,7 +289,7 @@ export class Client {
 
   async #connect(ms) {
     await this.#signalling();
-    const { c, epoch } = await seek(this.peer, this.code, epochsNear(this.epoch), ms);
+    const { c, epoch } = await seek(this.peer, this.code, epochsNear(this.epoch), ms, this.epoch);
     await new Promise((ok, no) => {
       const fail = (e) => { clearTimeout(t); c.close(); no(e); };
       const t = setTimeout(() => fail(Object.assign(new Error('timeout'), { type: 'asleep' })), 6000);

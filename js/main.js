@@ -155,6 +155,7 @@ async function startHost(load, roomCode, epoch) {
     onJoin: (pid, n) => { if (pid === me) return { ok: false, reason: 'self' }; const r = game.join(pid, n); if (r.ok) setTimeout(() => { sync(); if (game) backUp(); }, 0); return r; },
     onLeave: (pid) => { game.leave(pid); sync(); },
     onMessage: handle,
+    onKnock: (trace) => { if (document.body.dataset.screen === 'lobby') toast(L`Κάποιος προσπαθεί να μπει, αλλά δεν τα καταφέρνει (${trace})`, 15000); },
     onYield: (next) => { stopHost(); follow(next).resume(); },
   });
   host = h;
@@ -229,7 +230,7 @@ async function createRoom(name) {
 async function joinRoom(name, epoch = 0, tries = 3) {
   code = cleanCode($('code').value);
   if (code.length !== 5) throw { type: 'peer-unavailable' };
-  await follow(epoch).open(tries, (type) => { if (type === 'asleep') $('homeError').textContent = L`Αργεί να απαντήσει το άλλο κινητό. Δοκιμάζω ξανά…`; });
+  await follow(epoch).open(tries, (type, trace) => { if (type !== 'peer-unavailable') $('homeError').textContent = `${L`Αργεί να απαντήσει το άλλο κινητό. Δοκιμάζω ξανά…`} (${trace})`; });
   $('homeError').textContent = '';
   if (!state || state.phase === 'lobby') openLobby(); // αλλιώς γυρίζει κατευθείαν στον αγώνα
 }
