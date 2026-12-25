@@ -1039,11 +1039,11 @@ setInterval(() => { if (state?.phase === 'countdown' || state?.phase === 'playin
 
 // ---------- Εχθροί του υπολογιστή ----------
 const foeSounds = {
-  charge: (kind) => play({ dog: 'bark', wolf: 'growl' }[kind] ?? 'beep'),
+  charge: (kind) => play({ monster: 'roar', wolf: 'growl' }[kind] ?? 'beep'),
   fire: (kind) => { if (kind === 'gunman') play('foe-shot'); else if (kind === 'tank') play('boom-far'); },
 };
 function foeDown(d, x, y, size, seen) {
-  if (d.f.bite) play('yelp'); else if (d.kind === 'gunman') play('thud'); else { play(d.kind === 'tank' ? 'boom' : 'boom-far'); if (seen) fx.blast(x, y, size); }
+  if (d.kind === 'monster') play('roar-die'); else if (d.f.bite) play('yelp'); else if (d.kind === 'gunman') play('thud'); else { play(d.kind === 'tank' ? 'boom' : 'boom-far'); if (seen) fx.blast(x, y, size); }
 }
 const foesIn = (kinds) => [...new Set(kinds)].map((k) => FOES[k].warn);
 const foeHum = (foes) => hum(foes.threat('drone'), foes.threat('tank'));

@@ -53,7 +53,7 @@ export const STATION_WAIT = 40000;
 export const CRATE = { below: 30, heal: 40, perMatch: 2, everyMs: 40000, lifeMs: 10000, holdMs: 1000 };
 const crateFor = (mode, p) => mode !== 'duel' && !!p?.alive && p.side !== 'zombie' && p.side !== 'wanted'; // ο καταζητούμενος έχει ήδη τριπλή ζωή
 export const crateDue = (mode, p, used, since) => crateFor(mode, p) && p.hp <= CRATE.below && used < CRATE.perMatch && since >= CRATE.everyMs;
-export const DRONE = { heal: 15, perPoint: 3, maxHit: 18, everyMs: 3000, tankMs: 9000, slackMs: 9000 }; // drones, ζώα, ένοπλοι και τανκ μέσα στον αγώνα
+export const DRONE = { heal: 15, perPoint: 3, maxHit: 18, everyMs: 3000, tankMs: 9000, slackMs: 9000 }; // οι εχθροί του υπολογιστή μέσα στον αγώνα
 
 // Γεμάτο έως fullRange, πέφτει σταδιακά, μηδέν μετά το zeroRange.
 function falloff(dist, max, min, fullRange, zeroRange) {

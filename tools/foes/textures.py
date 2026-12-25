@@ -50,22 +50,33 @@ for n in ('animal_wolf_grey', 'animal_wolf'):
     i.paste(E, (int(24.6 * Z) - c, int(189.6 * Z) - c), E)
     i.save(SRC + f'/{n}_eye.png')
 
-# Στρατιώτης: σκούρα στολή, κουκούλα με άνοιγμα στα μάτια
-import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
-
+# Τρομοκράτης: μαύρη μπλούζα, σκούρο παντελόνι, γιλέκο στο χρώμα της άμμου, κουκούλα με άνοιγμα στα μάτια. Χωρίς σημαίες και σήματα.
 D = SRC + '/soldier/Textures/sm002_'
 rng = np.random.default_rng(4)
 
 
-def grade(a, tint, gam=1.35, gain=1.0):
-    l = (a.astype('f4') @ np.array([0.3, 0.59, 0.11], 'f4')) / 255
-    return np.clip((l**gam * gain)[..., None] * np.array(tint, 'f4') * 255, 0, 255).astype('u1')
+def light(im):
+    return np.asarray(im.convert('L')).astype('f4') / 255
+
+
+def cloth(im, tint, camo):  # σβήνει την παραλλαγή, αφήνει ραφές και ζάρες
+    l = light(im)
+    soft = np.asarray(im.convert('L').filter(ImageFilter.GaussianBlur(im.width / 90))).astype('f4') / 255
+    l = 0.42 + (l - soft) * camo + (soft - 0.42) * 0.55
+    grain = 0.94 + 0.12 * rng.random(l.shape)
+    return np.clip((l * grain)[..., None] * np.array(tint, 'f4') * 255, 0, 255)
 
 
 im = Image.open(D + 'body_color_acu.tga').convert('RGB')
 W, H = im.size
 k = W / 600
+
+
+def area(*boxes):
+    m = Image.new('L', (W, H), 0)
+    for r in boxes:
+        ImageDraw.Draw(m).rectangle([v * k for v in r], fill=255)
+    return np.asarray(m.filter(ImageFilter.GaussianBlur(k)))[..., None] / 255
 
 
 def clone(box, dx, dy):  # τα σήματα και η σημαία σκεπάζονται με σκέτο ύφασμα
@@ -79,18 +90,17 @@ def clone(box, dx, dy):  # τα σήματα και η σημαία σκεπάζ
 
 clone((76, 312, 132, 382), -8, 76)
 clone((474, 312, 526, 384), 4, 78)
-a = np.asarray(im)
-o = grade(a, (0.54, 0.52, 0.40), 1.25, 0.95)
-m = Image.new('L', (W, H), 0)
-d = ImageDraw.Draw(m)
-d.rectangle([v * k for v in (166, 66, 424, 432)], fill=255)
-for r in ((30, 246, 150, 292), (462, 246, 585, 292), (145, 425, 205, 600), (395, 425, 455, 600), (0, 515, 115, 600), (465, 515, 600, 600)):
-    d.rectangle([v * k for v in r], fill=255)
-v = grade(a, (0.36, 0.36, 0.33), 1.2, 0.9)
-m = np.asarray(m.filter(ImageFilter.GaussianBlur(k)))[..., None] / 255
-Image.fromarray((o * (1 - m) + v * m).astype('u1')).save(SRC + '/m_body.png')
-Image.fromarray(grade(np.asarray(Image.open(D + 'equipment_color_acu.tga').convert('RGB')), (0.40, 0.40, 0.35), 1.2, 0.9)).save(SRC + '/m_equipment.png')
-Image.fromarray(grade(np.asarray(Image.open(D + 'helmet_color_acu.tga').convert('RGB')), (0.42, 0.42, 0.34), 1.2, 0.95)).save(SRC + '/m_helmet.png')
+o = cloth(im, (0.105, 0.105, 0.115), 0.35)
+for tint, camo, boxes in (
+    ((0.30, 0.29, 0.27), 0.3, ((0, 0, 188, 246), (418, 0, 600, 246), (205, 0, 395, 66))),  # παντελόνι
+    ((0.55, 0.46, 0.33), 1, ((166, 66, 424, 432),)),  # γιλέκο
+    ((0.34, 0.24, 0.16), 1.1, ((30, 246, 150, 292), (462, 246, 585, 292), (145, 425, 205, 600), (395, 425, 455, 600))),  # μπότες
+    ((0.10, 0.10, 0.10), 1, ((0, 515, 115, 600), (465, 515, 600, 600))),  # γάντια
+):
+    m = area(*boxes)
+    o = o * (1 - m) + cloth(im, tint, camo) * m
+Image.fromarray(o.astype('u1')).save(SRC + '/m_body.png')
+Image.fromarray(cloth(Image.open(D + 'equipment_color_acu.tga').convert('RGB'), (0.50, 0.42, 0.30), 0.6).astype('u1')).save(SRC + '/m_equipment.png')
 im = Image.open(D + 'head_color.tga').convert('RGB')
 W, H = im.size
 k = W / 600

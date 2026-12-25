@@ -67,7 +67,7 @@ export const EN = {
   'Πιο γρήγορη μονομαχία': 'Fastest duel', 'Ρεκόρ στην προπόνηση': 'Training record', 'Κρατιούνται μόνο σε αυτό το κινητό.': 'Kept only on this phone.', 'Πίσω': 'Back',
 
   // Δωμάτιο
-  'Στείλε το link': 'Send the link', 'Παιχνίδι': 'Game', 'Τρόπος παιχνιδιού': 'Game mode', 'Σταθμοί QR στους τοίχους': 'QR stations on the walls', 'Τύπωσέ τους': 'Print them', 'Εχθροί στον αγώνα': 'Enemies in the match', 'Drones, ζώα, ένοπλοι, τανκ': 'Drones, animals, gunmen, tanks', 'Παίκτες': 'Players', 'Ξεκίνα': 'Start',
+  'Στείλε το link': 'Send the link', 'Παιχνίδι': 'Game', 'Τρόπος παιχνιδιού': 'Game mode', 'Σταθμοί QR στους τοίχους': 'QR stations on the walls', 'Τύπωσέ τους': 'Print them', 'Εχθροί στον αγώνα': 'Enemies in the match', 'Τέρατα, λύκοι, τρομοκράτες, drones, τανκ': 'Monsters, wolves, terrorists, drones, tanks', 'Παίκτες': 'Players', 'Ξεκίνα': 'Start',
   'Έλα να παίξουμε. Κωδικός: {0}': "Let's play. Code: {0}", 'Το link αντιγράφηκε': 'Link copied', 'κούπα': 'cup', 'κούπες': 'cups', 'εσύ': 'you', '{0} (εσύ)': '{0} (you)',
   'Η αναγνώριση δεν φόρτωσε': 'Recognition did not load', 'Φορτώνει {0}%': 'Loading {0}%', 'Φορτώνει…': 'Loading…', 'Θέλει σκανάρισμα': 'Needs a scan', 'Έτοιμος, {0}': 'Ready, {0}', 'Α': 'A', 'Β': 'B', 'Αλλαγή ομάδας: {0}': 'Switch team: {0}', 'Ξανά': 'Again', 'Σκάναρε': 'Scan',
   'Βραδιά, αγώνας {0} από {1}: {2}': 'Game night, match {0} of {1}: {2}', 'Σε {0} αγώνες, όποιος μαζέψει τους περισσότερους βαθμούς παίρνει την κούπα.': 'Over {0} matches, whoever collects the most points wins the cup.',
@@ -115,7 +115,7 @@ export const EN = {
   'Πέφτει ζωή!': 'Health drop!', 'Σημάδεψε το κουτί και κράτα πατημένο το κουμπί': 'Aim at the box and hold the button', 'Κράτα το πατημένο για να έρθει η ζωή': 'Hold to pull the health to you', '+{0} ζωή': '+{0} health',
 
   // Εχθροί του υπολογιστή
-  'Σκύλος': 'Dog', 'Λύκος': 'Wolf', 'Ένοπλος': 'Gunman', 'Τανκ': 'Tank', 'Έρχονται drones!': 'Drones incoming!', 'Σκυλιά!': 'Dogs!', 'Λύκοι!': 'Wolves!', 'Ένοπλοι!': 'Gunmen!', 'Τανκ!': 'Tank!', 'Καθάρισε!': 'All clear!', 'Κύμα {0}': 'Wave {0}', 'Χωρίς άδεια κίνησης οι εχθροί μένουν μπροστά σου': 'Without motion permission, the enemies stay in front of you', 'Έτοιμος;': 'Ready?', '{0} πόντοι': '{0} points',
+  'Τέρας': 'Monster', 'Λύκος': 'Wolf', 'Τρομοκράτης': 'Terrorist', 'Τανκ': 'Tank', 'Έρχονται drones!': 'Drones incoming!', 'Τέρας!': 'Monster!', 'Λύκοι!': 'Wolves!', 'Τρομοκράτες!': 'Terrorists!', 'Τανκ!': 'Tank!', 'Καθάρισε!': 'All clear!', 'Κύμα {0}': 'Wave {0}', 'Χωρίς άδεια κίνησης οι εχθροί μένουν μπροστά σου': 'Without motion permission, the enemies stay in front of you', 'Έτοιμος;': 'Ready?', '{0} πόντοι': '{0} points',
   'Έφτασες στο κύμα {0}': 'You reached wave {0}', 'έριξες {0}': 'took down {0}', 'ευστοχία {0}%': 'accuracy {0}%', 'Νέο ρεκόρ!': 'New record!', 'Ρεκόρ: {0}': 'Record: {0}', 'Σε έριξαν!': 'They got you!', 'Αρχική': 'Home',
 
   // Τέλος αγώνα

@@ -6,12 +6,12 @@ import { Drones } from '../js/drones.js';
 import { Game, RULES, DRONE } from '../js/logic.js';
 
 test('κύματα: πρώτα ένας ένας οι εχθροί, τανκ κάθε πέντε, ποτέ πάνω από επτά', () => {
-  assert.deepEqual([waveOf(1), waveOf(4)], [['dog', 'dog'], ['wolf', 'wolf', 'wolf']]);
-  for (let n = 1; n <= 40; n++) { const w = waveOf(n); assert.ok(w.length >= 2 && w.length <= 7 && w.every((k) => FOES[k]), `${n}`); assert.equal(w.filter((k) => k === 'tank').length, n % 5 ? 0 : 1); }
+  assert.deepEqual([waveOf(1), waveOf(4)], [['monster'], ['wolf', 'wolf', 'wolf']]);
+  for (let n = 1; n <= 40; n++) { const w = waveOf(n); assert.ok(w.length >= (n === 1 ? 1 : 2) && w.length <= 7 && w.every((k) => FOES[k]), `${n}`); assert.equal(w.filter((k) => k === 'tank').length, n % 5 ? 0 : 1); }
 });
 test('στον αγώνα: έρχονται όλα τα είδη, ποτέ το ίδιο δύο φορές, το τανκ μόνο του', () => {
   const seen = new Set(); let last = null;
-  for (let i = 0; i < 400; i++) { const v = visitOf(2, last); assert.notEqual(v[0], last); assert.equal(new Set(v).size, 1); assert.equal(v.length, { tank: 1, dog: 3 }[v[0]] ?? 2); seen.add(last = v[0]); }
+  for (let i = 0; i < 400; i++) { const v = visitOf(2, last); assert.notEqual(v[0], last); assert.equal(new Set(v).size, 1); assert.equal(v.length, { tank: 1 }[v[0]] ?? 2); seen.add(last = v[0]); }
   assert.equal(seen.size, Object.keys(FOES).length);
 });
 test('ο αγώνας λέει ποιος σε σκότωσε, και το τανκ δίνει πόντο μόνο του', () => {
@@ -20,7 +20,7 @@ test('ο αγώνας λέει ποιος σε σκότωσε, και το τα�
   g.setDrones(true); assert.ok(g.start(0)); for (const p of g.players.values()) p.mission = null; g.tick(RULES.countdownMs);
   const t = RULES.countdownMs + 10000, a = g.players.get('a');
   g.droneHit('b', 14, t, 'wolf'); assert.equal(events.at(-1).foe, 'wolf');
-  g.droneDown('a', 'dog', t); assert.equal(a.score, 0);
+  g.droneDown('a', 'monster', t); assert.equal(a.score, 0);
   g.droneDown('a', 'tank', t); assert.equal(a.score, 1); assert.ok(events.some((e) => e.e === 'downed' && e.point)); assert.equal(DRONE.perPoint, 3);
 });
 

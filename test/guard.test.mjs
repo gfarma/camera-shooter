@@ -41,7 +41,7 @@ test('εχθροί του υπολογιστή: πόντοι μόνο με ρυ�
   const { g, t } = match(), a = g.players.get('a'); a.mission = null;
   for (let i = 0; i < 500; i++) g.droneDown('a', 'tank', t);
   assert.ok(a.score <= 2);
-  for (let s = 1, before = a.downed; s < 10; s++) { for (let i = 0; i < 3; i++) assert.ok(g.droneDown('a', 'dog', t + 9000 + s * 11000)); assert.equal(a.downed, before + s * 3); } // το πιο γρήγορο που στέλνει το παιχνίδι
+  for (let s = 1, before = a.downed; s < 10; s++) { for (let i = 0; i < 3; i++) assert.ok(g.droneDown('a', 'monster', t + 9000 + s * 11000)); assert.equal(a.downed, before + s * 3); } // το πιο γρήγορο που στέλνει το παιχνίδι
   assert.ok(3 * DRONE.everyMs <= 11000);
 });
 
