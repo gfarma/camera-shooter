@@ -87,6 +87,7 @@ function keepSignalling(peer) {
 // Όσο έστελνες το link από άλλη εφαρμογή, η γραμμή με τον server γνωριμίας μπορεί να κόπηκε χωρίς να το μάθει κανείς. Την ανοίγει ξανά.
 const AWAY_MS = 3000;
 function wakeSignalling(peer) {
+  if (!globalThis.document) return; // στα τεστ δεν υπάρχει σελίδα
   let hiddenAt = 0;
   const seen = () => {
     if (peer.destroyed) { document.removeEventListener('visibilitychange', seen); return; }
