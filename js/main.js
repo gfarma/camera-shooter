@@ -26,7 +26,7 @@ $('lang').textContent = english ? 'Ελληνικά' : 'English';
 $('lang').lang = english ? 'el' : 'en';
 $('lang').onclick = () => { if (busy) return; try { localStorage.name = $('name').value.trim(); } catch { /* ιδιωτική περιήγηση */ } setLang(english ? 'el' : 'en'); };
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-const fill = fillScreen($('play'), standalone);
+const fill = fillScreen($('play'), $('swipe'), standalone);
 const show = (screen) => { if (document.body.dataset.screen === screen) return; document.body.dataset.screen = screen; $('leave').close(); scrollTo(0, 0); fill(screen === 'game' || screen === 'scan'); };
 // Δείγμα μπλούζας με τα χρώματά της στις πραγματικές αναλογίες.
 function shirt(look) {
@@ -93,7 +93,7 @@ function toast(text, ms = 3000) {
 }
 
 // ---------- Είσοδος ----------
-const VERSION = 'v22'; // φαίνεται κάτω στο μενού και σε κάθε σφάλμα, για να ξέρουμε από μια φωτογραφία ποια έκδοση τρέχει. Αλλάζει σε κάθε ανέβασμα, μαζί με αυτήν στο index.html.
+const VERSION = 'v23'; // φαίνεται κάτω στο μενού και σε κάθε σφάλμα, για να ξέρουμε από μια φωτογραφία ποια έκδοση τρέχει. Αλλάζει σε κάθε ανέβασμα, μαζί με αυτήν στο index.html.
 const page = $('version')?.textContent; // λείπει αν η σελίδα ήρθε παλιά από τη μνήμη και μόνο ο κώδικας είναι νέος
 if (page) $('version').textContent = VERSION;
 try { sessionStorage.removeItem('key'); } catch { /* ιδιωτική περιήγηση */ } // έμεινε από παλιά έκδοση

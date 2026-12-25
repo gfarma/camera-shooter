@@ -98,7 +98,7 @@ export const EN = {
   // Όπλα και κουμπιά
   'Πιστόλι': 'Pistol', 'Τουφέκι': 'Rifle', 'Καραμπίνα': 'Shotgun', 'Μαχαίρι': 'Knife', 'Νύχια': 'Claws', 'Νύχια: πλησίασε στα 2 μέτρα και χτύπα': 'Claws: get within 2 metres and hit', 'Χειροβομβίδα': 'Grenade', 'Τέλος': 'End',
   'Πυρ': 'Fire', 'Χτύπα': 'Hit', 'ζουμ': 'zoom', 'γέμισμα': 'reload', 
-  'Γύρνα το κινητό στο πλάι': 'Turn your phone sideways', 'Βλέπεις πιο πολύ δεξιά και αριστερά. Αν δεν γυρίζει, ξεκλείδωσε την περιστροφή.': 'You see more to the left and right. If it does not rotate, unlock screen rotation.', 'Χειροβομβίδα! Κρύψου!': 'Grenade! Take cover!',
+  'Σύρε το δάχτυλο προς τα πάνω για όλη την οθόνη': 'Swipe up for full screen', 'Γύρνα το κινητό στο πλάι': 'Turn your phone sideways', 'Βλέπεις πιο πολύ δεξιά και αριστερά. Αν δεν γυρίζει, ξεκλείδωσε την περιστροφή.': 'You see more to the left and right. If it does not rotate, unlock screen rotation.', 'Χειροβομβίδα! Κρύψου!': 'Grenade! Take cover!',
 
   // Αγώνας
   'Είσαι το ζόμπι. Κυνήγησέ τους!': 'You are the zombie. Hunt them!', 'Ένα ζόμπι είναι ανάμεσά σας. Τρέξε!': 'There is a zombie among you. Run!', 'Είσαι ο καταζητούμενος!': 'You are wanted!',
