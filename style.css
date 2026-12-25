@@ -24,6 +24,7 @@ h2 { font-weight: 800; font-size: 28px; }
 .page { flex-direction: column; gap: 14px; max-width: 480px; min-height: 100%; margin: 0 auto; padding: calc(20px + var(--safe-t)) 20px calc(24px + var(--safe-b)); }
 .error:empty { display: none; } .error { font-size: 20px; background: #46120e; border-left: 4px solid var(--blood); padding: 10px 12px; color: #ffdcd6; }
 #play { position: fixed; inset: 0; flex-direction: column; }
+#play.tall { position: absolute; bottom: auto; } #play.tall, #play.tall * { touch-action: none; } /* πίσω από τις μπάρες του Safari, δες js/fullview.js */
 #stage { position: relative; flex: 1; min-height: 0; min-width: 0; overflow: hidden; background: #000; }
 #cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #glow { position: absolute; inset: 0; visibility: hidden; opacity: 0; pointer-events: none; mix-blend-mode: color-dodge; background: radial-gradient(circle at 54% 58%, #b3a08a 0%, #a18e78 18%, #857360 38%, #5f5145 62%, #3a322b 85%, #2a2520 100%); }

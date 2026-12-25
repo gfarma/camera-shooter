@@ -17,6 +17,7 @@ import { BodyFx } from './bodyfx.js';
 import { Cloak } from './cloak.js';
 import { Tally, readStats, saveCup, saveDrones } from './stats.js';
 import { capture, keep, photos, clearPhotos, sharePhoto, lastStill } from './shots.js';
+import { fillScreen } from './fullview.js';
 import { testing, setTesting, misses, tallyMisses, clearMisses, reason, keepMiss, shareMisses, speed, WHY } from './blackbox.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,7 +25,9 @@ translatePage();
 $('lang').textContent = english ? 'Ελληνικά' : 'English';
 $('lang').lang = english ? 'el' : 'en';
 $('lang').onclick = () => { if (busy) return; try { localStorage.name = $('name').value.trim(); } catch { /* ιδιωτική περιήγηση */ } setLang(english ? 'el' : 'en'); };
-const show = (screen) => { if (document.body.dataset.screen === screen) return; document.body.dataset.screen = screen; $('leave').close(); scrollTo(0, 0); };
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const fill = fillScreen($('play'), standalone);
+const show = (screen) => { if (document.body.dataset.screen === screen) return; document.body.dataset.screen = screen; $('leave').close(); scrollTo(0, 0); fill(screen === 'game' || screen === 'scan'); };
 // Δείγμα μπλούζας με τα χρώματά της στις πραγματικές αναλογίες.
 function shirt(look) {
   if (!look) return 'none';
@@ -90,7 +93,7 @@ function toast(text, ms = 3000) {
 }
 
 // ---------- Είσοδος ----------
-const VERSION = 'v20'; // φαίνεται κάτω στο μενού και σε κάθε σφάλμα, για να ξέρουμε από μια φωτογραφία ποια έκδοση τρέχει. Αλλάζει σε κάθε ανέβασμα, μαζί με αυτήν στο index.html.
+const VERSION = 'v21'; // φαίνεται κάτω στο μενού και σε κάθε σφάλμα, για να ξέρουμε από μια φωτογραφία ποια έκδοση τρέχει. Αλλάζει σε κάθε ανέβασμα, μαζί με αυτήν στο index.html.
 const page = $('version')?.textContent; // λείπει αν η σελίδα ήρθε παλιά από τη μνήμη και μόνο ο κώδικας είναι νέος
 if (page) $('version').textContent = VERSION;
 try { sessionStorage.removeItem('key'); } catch { /* ιδιωτική περιήγηση */ } // έμεινε από παλιά έκδοση
@@ -376,7 +379,6 @@ $('openSettings').onclick = () => show('settings');
 for (const b of document.querySelectorAll('.back')) b.onclick = () => { if (busy) { if (!client?.stop) return; client.stop(); } problem(''); try { $('name').value ||= localStorage.name ?? ''; } catch { /* ιδιωτική περιήγηση */ } showName(); show('home'); }; // όσο συνδέεται, το Πίσω ακυρώνει
 addEventListener('click', (e) => { if (e.target.closest('.page button')) play('empty'); }); // μόνο αφού ξεκλειδώσει ο ήχος, για να μην κόβει τη μουσική σου από την αρχική
 
-const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
 let installer = null;
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installer = e; $('install').hidden = false; });
