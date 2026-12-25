@@ -90,14 +90,14 @@ function toast(text, ms = 3000) {
 }
 
 // ---------- Είσοδος ----------
-const VERSION = 'v18'; // φαίνεται κάτω στο μενού και σε κάθε σφάλμα, για να ξέρουμε από μια φωτογραφία ποια έκδοση τρέχει. Αλλάζει σε κάθε ανέβασμα, μαζί με αυτήν στο index.html.
+const VERSION = 'v19'; // φαίνεται κάτω στο μενού και σε κάθε σφάλμα, για να ξέρουμε από μια φωτογραφία ποια έκδοση τρέχει. Αλλάζει σε κάθε ανέβασμα, μαζί με αυτήν στο index.html.
 const page = $('version')?.textContent; // λείπει αν η σελίδα ήρθε παλιά από τη μνήμη και μόνο ο κώδικας είναι νέος
 if (page) $('version').textContent = VERSION;
 try { sessionStorage.removeItem('key'); } catch { /* ιδιωτική περιήγηση */ } // έμεινε από παλιά έκδοση
 
 // Καρτέλα που έμεινε ανοιχτή ή παλιά αρχεία στη μνήμη: αν βγήκε νέα έκδοση, τη φέρνει μόνη της. Ποτέ μέσα σε δωμάτιο, και μία φορά για κάθε έκδοση.
 async function freshen() {
-  const idle = () => !busy && !state && !host && !client && document.visibilityState === 'visible' && document.body.dataset.screen === 'home';
+  const idle = () => !busy && !state && !host && !client && document.visibilityState === 'visible' && (document.body.dataset.screen === 'home' || (fromLink && document.body.dataset.screen === 'enter'));
   if (!idle()) return;
   try {
     const now = /id="version"[^>]*>(v\d+)</.exec(await (await fetch('./', { cache: 'no-store' })).text())?.[1];
@@ -110,11 +110,10 @@ async function freshen() {
     location.reload();
   } catch { /* χωρίς internet: μένει αυτή που έχουμε */ }
 }
+const fromLink = cleanCode(location.hash);
 freshen();
 document.addEventListener('visibilitychange', freshen);
 addEventListener('pageshow', (e) => { if (e.persisted) freshen(); });
-const fromLink = cleanCode(location.hash);
-if (fromLink) { $('code').value = fromLink; document.body.classList.add('invited'); }
 try { $('name').value = localStorage.name ?? ''; } catch { /* ιδιωτική περιήγηση */ }
 
 function explain(e) {
@@ -133,19 +132,36 @@ function explain(e) {
   }[type] ?? (e?.camera ? L`Δεν άνοιξε η κάμερα. Κλείσε τις άλλες εφαρμογές και δοκίμασε ξανά.` : null) ?? L`Δεν έγινε σύνδεση. Έλεγξε το internet και δοκίμασε ξανά.`;
 }
 
+// Μία σελίδα για ό,τι γράφεις πριν μπεις: κωδικός και όνομα, ή μόνο το όνομα.
+let asks = 'join', pressed = null;
+function ask(what, focus = true) {
+  asks = what;
+  $('enter').dataset.asks = what;
+  $('enterTitle').textContent = { create: L`Φτιάξε παιχνίδι`, join: L`Μπες σε παιχνίδι`, name: L`Το όνομά σου` }[what];
+  $('join').textContent = { create: L`Φτιάξε το`, join: L`Μπες`, name: L`Εντάξει` }[what];
+  problem('');
+  show('enter');
+  if (focus) (what === 'join' && !$('code').value ? $('code') : $('name')).focus(); // μέσα στο πάτημα, αλλιώς το iPhone δεν ανοίγει πληκτρολόγιο
+}
+function problem(text) { $('homeError').textContent = $('enterError').textContent = text; }
+function showName() { const name = $('name').value.trim(); $('who').hidden = !name; $('who').lastElementChild.textContent = name; }
+
 async function enter(connect, button) {
-  if (busy) { if (button === $('join')) client?.stop?.(); return; } // δεύτερο πάτημα: άκυρο
+  if (busy) { if (button === pressed) client?.stop?.(); return; } // δεύτερο πάτημα: άκυρο
   const name = $('name').value.trim();
-  if (!name) { $('homeError').textContent = L`Γράψε πρώτα το όνομά σου.`; $('name').focus(); return; }
+  if (!name) { problem(L`Γράψε πρώτα το όνομά σου.`); $('name').focus(); return; }
+  document.activeElement?.blur(); // κλείνει το πληκτρολόγιο
   try { localStorage.name = name; } catch { /* ιδιωτική περιήγηση */ }
   busy = true;
   state = null;
   unlock(); warmVoice();
   Drones.askSensors(); // για την κίνηση του όπλου, το iPhone το θέλει μέσα στο πάτημα
   loadArsenal();
-  $('homeError').textContent = '';
-  const label = button.textContent;
-  button.textContent = L`Σύνδεση…`;
+  problem('');
+  showName();
+  pressed = button;
+  const face = button.querySelector('b') ?? button, label = face.textContent;
+  face.textContent = L`Σύνδεση…`;
   try {
     if (!$('cam').srcObject) { await openCamera($('cam')); keepCamera($('cam')); }
     await known;
@@ -154,10 +170,11 @@ async function enter(connect, button) {
   } catch (e) {
     console.warn('enter', e);
     stopHost(); client?.close(); client = null;
-    $('homeError').textContent = e.type === 'stopped' ? '' : `${explain(e)} (${[VERSION, e.type ?? e.name ?? 'Error', e.trace ?? (e.type ? '' : String(e.message ?? '').slice(0, 60))].filter(Boolean).join(' ')})`; // τα γράμματα εξηγούνται στο trace του net.js
-    show('home');
+    problem(e.type === 'stopped' ? '' : `${explain(e)} (${[VERSION, e.type ?? e.name ?? 'Error', e.trace ?? (e.type ? '' : String(e.message ?? '').slice(0, 60))].filter(Boolean).join(' ')})`); // τα γράμματα εξηγούνται στο trace του net.js
+    if (document.body.dataset.screen !== 'enter') show('home');
   }
-  button.textContent = label;
+  face.textContent = label;
+  pressed = null;
   busy = false;
 }
 
@@ -256,10 +273,10 @@ async function joinRoom(name, epoch = 0, patient = true) {
   if (code.length !== 5) throw { type: 'peer-unavailable' };
   await follow(epoch).open(patient, (type, trace, away) => {
     if (type === 'peer-unavailable') return;
-    $('homeError').textContent = `${away ? L`Το κινητό που έφτιαξε το δωμάτιο βγήκε από το παιχνίδι. Μόλις το ανοίξει ξανά, μπαίνεις μόνος σου.` : L`Αργεί να απαντήσει το άλλο κινητό. Δοκιμάζω ξανά…`} (${trace})`;
-    $('join').textContent = L`Άκυρο`;
+    problem(`${away ? L`Το κινητό που έφτιαξε το δωμάτιο βγήκε από το παιχνίδι. Μόλις το ανοίξει ξανά, μπαίνεις μόνος σου.` : L`Αργεί να απαντήσει το άλλο κινητό. Δοκιμάζω ξανά…`} (${trace})`);
+    if (pressed) pressed.textContent = L`Άκυρο`;
   });
-  $('homeError').textContent = '';
+  problem('');
   if (!state || state.phase === 'lobby') openLobby(); // αλλιώς γυρίζει κατευθείαν στον αγώνα
 }
 
@@ -278,8 +295,21 @@ async function resumeRoom(name) {
 $('resume').hidden = !lastRoom() || !$('name').value;
 $('resume').onclick = () => enter(resumeRoom, $('resume'));
 
-$('create').onclick = () => enter(createRoom, $('create'));
-$('joinForm').onsubmit = (e) => { e.preventDefault(); enter(joinRoom, $('join')); };
+// Αν ξέρουμε το όνομα, το «Φτιάξε παιχνίδι» ανοίγει κατευθείαν δωμάτιο.
+$('create').onclick = () => { if (busy || $('name').value.trim()) enter(createRoom, $('create')); else ask('create'); };
+$('goJoin').onclick = () => { if (!busy) ask('join'); };
+$('who').onclick = () => { if (!busy) ask('name'); };
+$('joinForm').onsubmit = (e) => {
+  e.preventDefault();
+  if (asks === 'join' && !busy && cleanCode($('code').value).length !== 5) { problem(L`Ο κωδικός έχει 5 γράμματα ή αριθμούς.`); $('code').focus(); return; }
+  if (asks !== 'name') { enter(asks === 'join' ? joinRoom : createRoom, $('join')); return; }
+  const name = $('name').value.trim();
+  if (!name) { problem(L`Γράψε πρώτα το όνομά σου.`); $('name').focus(); return; }
+  try { localStorage.name = name; } catch { /* ιδιωτική περιήγηση */ }
+  showName(); show('home');
+};
+showName();
+if (fromLink) { $('code').value = fromLink; if ($('resume').hidden) ask('join', false); } // από link ή QR: μένει μόνο ένα πάτημα
 
 // ---------- Έξοδος ----------
 function leaveGame() { release(); setScope(false); arsenal.stop(); body.stop(); cloak.stop(); stopSwarm(); marks.clear(); noCrate(); }
@@ -299,7 +329,7 @@ function goHome(error = '') {
   document.body.classList.remove('host');
   wakeLock?.release().catch(() => {}); wakeLock = null;
   toast('');
-  $('homeError').textContent = error;
+  problem(error);
   show('home');
 }
 
@@ -343,7 +373,7 @@ $('openStats').onclick = () => {
 $('closeStats').onclick = () => show('home');
 $('openHelp').onclick = () => show('help');
 $('openSettings').onclick = () => show('settings');
-for (const b of document.querySelectorAll('.back')) b.onclick = () => show('home');
+for (const b of document.querySelectorAll('.back')) b.onclick = () => { if (busy) { if (!client?.stop) return; client.stop(); } problem(''); try { $('name').value ||= localStorage.name ?? ''; } catch { /* ιδιωτική περιήγηση */ } showName(); show('home'); }; // όσο συνδέεται, το Πίσω ακυρώνει
 addEventListener('click', (e) => { if (e.target.closest('.page button')) play('empty'); }); // μόνο αφού ξεκλειδώσει ο ήχος, για να μην κόβει τη μουσική σου από την αρχική
 
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -1157,7 +1187,7 @@ async function startDrones() {
   unlock(); warmVoice();
   const sensors = Drones.askSensors(); // πρώτα αυτό, το iPhone το θέλει μέσα στο πάτημα
   loadArsenal();
-  $('homeError').textContent = '';
+  problem('');
   try {
     if (!$('cam').srcObject) { await openCamera($('cam')); keepCamera($('cam')); }
     const allowed = await sensors;
@@ -1181,7 +1211,7 @@ async function startDrones() {
   } catch (e) {
     console.warn('drones', e);
     solo = null; state = null;
-    $('homeError').textContent = explain(e);
+    problem(explain(e));
     show('home');
   }
   busy = false;

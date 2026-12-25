@@ -27,8 +27,10 @@ export const EN = {
   // Αρχική
   'Laser tag με την κάμερα του κινητού, για 2 έως 6 παίκτες στον ίδιο χώρο.': 'Laser tag with your phone camera, for 2 to 6 players in the same place.',
   'Laser tag με την κάμερα του κινητού. 2 έως 6 παίκτες, στον ίδιο χώρο.': 'Laser tag with your phone camera. 2 to 6 players, in the same place.',
-  'Το όνομά σου': 'Your name', 'Νέο δωμάτιο': 'New room', 'Κωδικός': 'Code', 'Κωδικός δωματίου': 'Room code', 'Μπες': 'Join',
-  'Προπόνηση με εχθρούς': 'Enemy training', 'Μόνος σου: drones, λύκοι, τανκ': 'Solo: drones, wolves, tanks',
+  'Το όνομά σου': 'Your name', 'Φτιάξε παιχνίδι': 'Create game', 'Παίρνεις κωδικό και καλείς τους άλλους': 'Get a code and invite the others', 'Μπες σε παιχνίδι': 'Join game', 'Έχεις τον κωδικό από κάποιον άλλο': 'Someone gave you a code', 'Φτιάξε το': 'Create', 'Εντάξει': 'OK', 'Άλλαξε το όνομά σου': 'Change your name', 'Ο κωδικός έχει 5 γράμματα ή αριθμούς.': 'The code has 5 letters or numbers.',
+  'Τον βλέπει όποιος έφτιαξε το παιχνίδι. Μπορείς και να σκανάρεις το QR του με την κάμερα του κινητού.': 'It is on the screen of whoever created the game. You can also scan their QR with your phone camera.', 'Παίξτε σε ασφαλή χώρο και κοιτάτε γύρω σας.': 'Play somewhere safe and watch your surroundings.',
+  'Κωδικός': 'Code', 'Κωδικός δωματίου': 'Room code', 'Μπες': 'Join',
+  'Προπόνηση': 'Training', 'Μόνος σου με εχθρούς': 'Solo against enemies',
   'Στατιστικά': 'Stats', "Βάλ' το στην οθόνη": 'Add to home screen', 'Εκφωνητής': 'Announcer', 'Λειτουργία δοκιμής': 'Test mode',
   'Στο Safari πάτα το κουμπί κοινοποίησης και μετά «Προσθήκη στην οθόνη Αφετηρίας». Θα ανοίγει σαν εφαρμογή, σε όλη την οθόνη.': 'In Safari, tap the share button and then "Add to Home Screen". It will open like an app, in full screen.',
   'Κράτα το κινητό στο πλάι. Η κάμερα πιάνει όλη την οθόνη και βλέπεις πιο πολύ δεξιά και αριστερά.': 'Hold your phone sideways. You see more to the left and right.',
@@ -58,7 +60,7 @@ export const EN = {
   'Χάθηκε η σύνδεση. Προσπαθώ ξανά…': 'Connection lost. Trying again…',
 
   'Οδηγίες': 'How to play', 'Ρυθμίσεις': 'Settings', 'Κρατά τις χαμένες βολές, για να δεις τι πήγε στραβά.': 'Keeps your missed shots, so you can see what went wrong.',
-  'Ένας πατά «Νέο δωμάτιο». Οι άλλοι μπαίνουν με το QR ή τον κωδικό.': 'One player taps "New room". The others join with the QR or the code.',
+  'Ένας πατά «Φτιάξε παιχνίδι». Οι άλλοι μπαίνουν με το QR ή τον κωδικό.': 'One player taps "Create game". The others join with the QR or the code.',
 
   // Έξοδος
   'Φύγε από το δωμάτιο': 'Leave the room', 'Το δωμάτιο έκλεισε.': 'The room was closed.', 'Κλείνει το δωμάτιο;': 'Close the room?', 'Το έφτιαξες εσύ, οπότε θα βγουν και οι άλλοι.': 'You made it, so everyone else will leave too.', 'Μείνε': 'Stay', 'Κλείσε το': 'Close it',

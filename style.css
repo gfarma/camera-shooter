@@ -16,16 +16,12 @@ h2 { font-weight: 800; font-size: 28px; }
 
 /* ποια οθόνη φαίνεται */
 .page, #play, #hud, #scan { display: none; }
-[data-screen=home] #home, [data-screen=lobby] #lobby, [data-screen=end] #end, [data-screen=stats] #stats, [data-screen=help] #help, [data-screen=settings] #settings, [data-screen=droneend] #droneend { display: flex; } #droneend { justify-content: center; } [data-screen=droneend] h1 { font-size: 66px; }
+[data-screen=home] #home, [data-screen=lobby] #lobby, [data-screen=end] #end, [data-screen=stats] #stats, [data-screen=help] #help, [data-screen=enter] #enter, [data-screen=settings] #settings, [data-screen=droneend] #droneend { display: flex; } #droneend { justify-content: center; } [data-screen=droneend] h1 { font-size: 66px; }
 [data-screen=game] #play, [data-screen=scan] #play { display: flex; }
 [data-screen=game] #hud, [data-screen=scan] #scan { display: block; }
 [data-screen=scan] #deck { display: none; }
 
 .page { flex-direction: column; gap: 14px; max-width: 480px; min-height: 100%; margin: 0 auto; padding: calc(20px + var(--safe-t)) 20px calc(24px + var(--safe-b)); }
-body.invited .choices { direction: ltr; } body.invited #joinForm { order: -1; }
-body.invited #join { background: var(--tracer); border-color: var(--tracer); color: #1a0d03; }
-body.invited #create { background: var(--panel); border-color: var(--line); color: inherit; font-size: 21px; font-weight: 700; min-height: 52px; }
-#resume:not([hidden]) + .choices #create { background: var(--panel); border-color: var(--line); color: inherit; font-size: 21px; font-weight: 700; min-height: 52px; }
 .error:empty { display: none; } .error { font-size: 20px; background: #46120e; border-left: 4px solid var(--blood); padding: 10px 12px; color: #ffdcd6; }
 #play { position: fixed; inset: 0; flex-direction: column; }
 #stage { position: relative; flex: 1; min-height: 0; min-width: 0; overflow: hidden; background: #000; }
@@ -139,12 +135,15 @@ body:not([data-screen=game], [data-screen=scan]) { background: radial-gradient(9
 #home h1 { position: relative; font-size: min(23vw, 11.5svh, 98px); line-height: .8; transform: skewX(-6deg); transform-origin: 0 100%; color: #fff3d6; text-shadow: 0 3px 0 #14170f, 0 0 26px var(--ink); }
 #home #lang { position: absolute; z-index: 1; right: 20px; top: calc(14px + var(--safe-t)); min-height: 44px; padding: 0 16px; font-size: 18px; background: #14170fd9; }
 .menu { display: grid; gap: 10px; }
-.menu > label { position: relative; z-index: 1; margin: 6px 0 -36px 16px; top: 10px; font-size: 16px; line-height: 1; height: 26px; pointer-events: none; } #name { min-height: 64px; padding: 24px 16px 4px; font-size: 27px; font-weight: 800; color: #fff3d6; }
-.choices { display: grid; gap: 10px; } #joinForm { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
-#code { min-width: 0; min-height: 56px; text-transform: uppercase; letter-spacing: .14em; font-weight: 800; font-size: 25px; } #code::placeholder { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--dim); } #join { font-size: 25px; font-weight: 800; padding: 0 26px; }
+#home #who { position: absolute; z-index: 1; left: 20px; top: calc(14px + var(--safe-t)); min-height: 44px; max-width: 52%; padding: 0 16px 0 12px; display: flex; align-items: center; gap: 8px; font-size: 20px; background: #14170fd9; } #home #who[hidden] { display: none; } #who svg { flex: none; width: 21px; } #who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none; }
+.choices { display: grid; gap: 10px; } .choices button { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: center; text-align: left; min-height: 92px; padding: 8px 16px; color: #1a0d03; background: linear-gradient(#ff9540, var(--tracer) 55%, #ea6309); } #goJoin { background: linear-gradient(#f3e8c6, var(--sand) 55%, #c6b88e); }
+.choices svg { width: 42px; stroke-width: 2.8; } .choices b, .choices small { display: block; line-height: 1.05; } .choices b { font-size: 33px; font-weight: 900; } .choices small { margin-top: 3px; font-size: 19px; font-weight: 600; text-transform: none; letter-spacing: 0; } .choices button:focus-visible { outline-color: #1a0d03; }
+#resume:not([hidden]) + .choices button { min-height: 66px; color: inherit; background: var(--plate); }
+#joinForm, #joinForm > div { display: grid; gap: 8px; } #joinForm { gap: 18px; } #joinForm label { margin: 0; font-size: 22px; line-height: 1; } #enter:not([data-asks=join]) #codeRow { display: none; }
+#name { min-height: 60px; font-size: 28px; font-weight: 800; color: #fff3d6; } #code { min-height: 72px; text-transform: uppercase; text-align: center; letter-spacing: .24em; font-weight: 900; font-size: 44px; color: #fff3d6; }
 #drones { display: grid; grid-template-columns: 104px 1fr; gap: 12px; align-items: center; text-align: left; min-height: 68px; padding: 4px 14px 4px 10px; } #drones img { width: 100%; filter: brightness(1.7); } #drones b, #drones small { display: block; line-height: 1.1; } #drones b { font-size: 24px; font-weight: 800; } #drones small { color: var(--dim); font-weight: 500; font-size: 18px; text-transform: none; letter-spacing: 0; }
 #home nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } #home nav button { min-width: 0; min-height: 60px; padding: 6px 2px; display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 18px; line-height: 1; background: none; color: var(--dim); } #home nav svg { width: 26px; color: var(--sand); }
-.safe { color: var(--dim); font-size: 17px; line-height: 1.2; } #home .safe { text-align: center; text-wrap: balance; }
+.safe { color: var(--dim); font-size: 17px; line-height: 1.2; } #home .safe { display: flex; justify-content: space-between; gap: 14px; }
 
 .steps { list-style: none; padding: 0; counter-reset: step; display: grid; gap: 14px; } .steps li { counter-increment: step; display: grid; grid-template-columns: 46px 1fr; gap: 12px; align-items: center; line-height: 1.2; } .steps li::before { content: counter(step); display: grid; place-items: center; height: 46px; font-size: 32px; font-weight: 900; color: var(--tracer); background: var(--plate); clip-path: var(--cut); }
 .switch { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 48px; margin: 0; color: var(--sand); line-height: 1.15; } .switch small { display: block; color: var(--dim); font-size: 18px; }
@@ -175,7 +174,9 @@ body:not(.host) #start, body:not(.host) #again { display: none; }
   .page { max-width: 900px; padding: calc(12px + var(--safe-t)) calc(20px + var(--safe-r)) calc(12px + var(--safe-b)) calc(20px + var(--safe-l)); }
   #home { display: none; grid-template-columns: 1fr minmax(0, 1.05fr); gap: 24px; align-items: center; } [data-screen=home] #home { display: grid; }
   #home header { align-self: stretch; min-height: 0; max-height: none; margin: 0 0 0 -20px; padding: 0 0 6px 20px; } #home header img { left: -4%; width: 106%; top: 13%; } #home h1 { font-size: min(12vw, 27svh, 104px); } .reticle { top: 12%; right: 20%; } #home #lang { left: 20px; right: auto; top: 0; }
-  .menu { gap: 8px; } #name { min-height: 56px; padding-top: 24px; padding-bottom: 2px; font-size: 25px; } .menu > label { margin: 0 0 -34px 16px; top: 9px; } .choices { grid-template-columns: 1fr 1fr; } #home .choices button, #code { min-height: 54px; font-size: 24px; padding: 0 12px; } #drones { min-height: 56px; grid-template-columns: 84px 1fr; } #home nav button { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 7px; } #home nav svg { width: 22px; } .safe { font-size: 16px; }
+  .menu { gap: 8px; } .choices { grid-template-columns: 1fr 1fr; gap: 8px; } .choices button { grid-template-columns: 1fr; gap: 4px; align-content: start; min-height: 128px; padding: 10px 14px; } .choices svg { width: 32px; } .choices b { font-size: 27px; } .choices small { font-size: 17px; } #resume:not([hidden]) + .choices button { min-height: 56px; align-content: center; } #resume:not([hidden]) + .choices :is(svg, small) { display: none; }
+  #enter h1 { font-size: 46px; } #joinForm { grid-template-columns: 1fr 1fr; gap: 12px 24px; align-items: start; } #joinForm .error, #join { grid-column: 1 / -1; } #enter:not([data-asks=join]) #joinForm { grid-template-columns: 1fr; } #name, #code { min-height: 60px; } #code { font-size: 36px; } #enter { gap: 12px; } #home #who { top: 52px; left: 20px; }
+  #drones { min-height: 56px; grid-template-columns: 84px 1fr; } #home nav button { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 7px; } #home nav svg { width: 22px; } .safe { font-size: 16px; }
   #lobby { display: none; grid-template: "invite rules" auto "squad rules" 1fr "foot foot" auto / 1fr 1fr; gap: 14px 24px; padding-bottom: 0; } [data-screen=lobby] #lobby { display: grid; } #invite { grid-area: invite; grid-template-columns: 104px 1fr; } #squad { grid-area: squad; } #rules { grid-area: rules; } #lobby footer { grid-area: foot; margin: 0; padding: 18px 0 calc(10px + var(--safe-b)); grid-template-columns: 1fr 1fr; align-items: center; gap: 24px; } #lobby footer .main { min-height: 52px; } body:not(.host) #lobby footer { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { #home header img, .reticle { animation: none; } }
