@@ -90,8 +90,29 @@ function toast(text, ms = 3000) {
 }
 
 // ---------- Είσοδος ----------
-const VERSION = 'v18'; // φαίνεται κάτω στο μενού και σε κάθε σφάλμα, για να ξέρουμε από μια φωτογραφία ποια έκδοση τρέχει. Αλλάζει σε κάθε ανέβασμα.
-$('version').textContent = VERSION;
+const VERSION = 'v18'; // φαίνεται κάτω στο μενού και σε κάθε σφάλμα, για να ξέρουμε από μια φωτογραφία ποια έκδοση τρέχει. Αλλάζει σε κάθε ανέβασμα, μαζί με αυτήν στο index.html.
+const page = $('version')?.textContent; // λείπει αν η σελίδα ήρθε παλιά από τη μνήμη και μόνο ο κώδικας είναι νέος
+if (page) $('version').textContent = VERSION;
+try { sessionStorage.removeItem('key'); } catch { /* ιδιωτική περιήγηση */ } // έμεινε από παλιά έκδοση
+
+// Καρτέλα που έμεινε ανοιχτή ή παλιά αρχεία στη μνήμη: αν βγήκε νέα έκδοση, τη φέρνει μόνη της. Ποτέ μέσα σε δωμάτιο, και μία φορά για κάθε έκδοση.
+async function freshen() {
+  const idle = () => !busy && !state && !host && !client && document.visibilityState === 'visible' && document.body.dataset.screen === 'home';
+  if (!idle()) return;
+  try {
+    const now = /id="version"[^>]*>(v\d+)</.exec(await (await fetch('./', { cache: 'no-store' })).text())?.[1];
+    if (!now || (now === VERSION && now === page) || sessionStorage.getItem('fresh') === now) return;
+    const ours = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin) && /\.(js|css)$/.test(u) && !u.includes('/vendor/'));
+    await Promise.all(ours.map((u) => fetch(u, { cache: 'reload' })));
+    if (!idle()) return;
+    sessionStorage.setItem('fresh', now);
+    if ($('name').value.trim()) localStorage.name = $('name').value.trim();
+    location.reload();
+  } catch { /* χωρίς internet: μένει αυτή που έχουμε */ }
+}
+freshen();
+document.addEventListener('visibilitychange', freshen);
+addEventListener('pageshow', (e) => { if (e.persisted) freshen(); });
 const fromLink = cleanCode(location.hash);
 if (fromLink) { $('code').value = fromLink; document.body.classList.add('invited'); }
 try { $('name').value = localStorage.name ?? ''; } catch { /* ιδιωτική περιήγηση */ }
@@ -334,7 +355,7 @@ $('install').onclick = async () => {
   if (installer) { installer.prompt(); installer = null; $('install').hidden = true; return; }
   $('installHelp').hidden = !$('installHelp').hidden;
 };
-if (navigator.serviceWorker && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch((e) => console.warn('sw', e));
+if (navigator.serviceWorker && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch((e) => console.warn('sw', e));
 
 async function loadVision() {
   if (visionState === 1) { send({ t: 'ready', cups: readStats().cups }); return; }

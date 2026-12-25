@@ -17,3 +17,8 @@ test('κάθε αρχείο του js/ διαβάζεται χωρίς συντ�
 test('καμία αποθήκευση με όνομα που το Safari κρατά για μέθοδο του Storage', () => {
   for (const f of fs.readdirSync(new URL('../js', import.meta.url))) assert.doesNotMatch(fs.readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8').replace(/\/\/.*$/gm, ''), /Storage\.(key|length|clear|constructor|toString|valueOf)\b(?!\()/, f);
 });
+
+test('το μενού και ο κώδικας λένε την ίδια έκδοση, αλλιώς η σελίδα θα ξαναφορτώνει άδικα', () => {
+  const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  assert.equal(/id="version"[^>]*>(v\d+)</.exec(read('index.html'))[1], /const VERSION = '(v\d+)'/.exec(read('js/main.js'))[1]);
+});
