@@ -1,6 +1,9 @@
 // Δεύτερος δρόμος: όταν το δίκτυο δεν αφήνει δύο κινητά να μιλήσουν απευθείας, τα μηνύματα περνούν από έναν server (φάκελος relay/).
 // Οι συνδέσεις εδώ μοιάζουν με του PeerJS (on, send, close, open), για να μην ξεχωρίζει κανείς άλλος από πού ήρθε ένα μήνυμα.
-const RELAY = 'wss://camera-shooter-relay.camshoot-live.workers.dev'; // ο server. Κενό: μόνο απευθείας σύνδεση
+// Κάθε διεύθυνση του παιχνιδιού έχει τον δικό της server. Κενό: μόνο απευθείας σύνδεση.
+const RELAY = globalThis.location?.hostname === 'gfarma.github.io'
+  ? 'wss://camera-shooter-relay.camshoot-live.workers.dev'
+  : 'wss://camera-shooter.camshoot-live.workers.dev';
 export const relayUrl = () => globalThis.RELAY_URL ?? RELAY;
 
 class Line {

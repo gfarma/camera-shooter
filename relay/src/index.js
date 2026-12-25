@@ -7,9 +7,9 @@ const MAX_GUESTS = 35, MAX_SIZE = 64 * 1024, PER_SECOND = 120, BURST = 1200;
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), room = /^\/r\/([A-Za-z0-9-]{5,40})$/.exec(url.pathname)?.[1];
-    if (!room) return new Response('camera-shooter relay');
+    if (!room) return new Response('not found', { status: 404 });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
-    if (req.headers.get('Origin') !== env.ORIGIN) return new Response('forbidden', { status: 403 });
+    if (![url.origin, env.ORIGIN].includes(req.headers.get('Origin') ?? '')) return new Response('forbidden', { status: 403 });
     return env.ROOM.get(env.ROOM.idFromName(room)).fetch(req);
   },
 };
