@@ -89,40 +89,47 @@
   <header>
     <img src="img/hero.webp" alt="">
     <svg class="reticle" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="30"/><path d="M0-46V-20M0 20V46M-46 0H-20M20 0H46"/></svg>
+    <button id="who" class="ghost" aria-label="Άλλαξε το όνομά σου" hidden><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M4 20.5c.8-4.2 4-6 8-6s7.2 1.8 8 6"/></svg><span></span></button>
     <button id="lang" class="ghost">English</button>
     <h1>Camera<br>Shooter</h1>
   </header>
   <div class="menu">
-  <label for="name">Το όνομά σου</label>
-  <input id="name" maxlength="14" autocomplete="off" enterkeyhint="done">
-  <button id="resume" class="main" hidden>Γύρνα στο παιχνίδι</button>
-  <div class="choices">
-    <button id="create" class="main">Νέο δωμάτιο</button>
-    <form id="joinForm">
-      <input id="code" maxlength="5" placeholder="Κωδικός" aria-label="Κωδικός δωματίου" autocomplete="off" autocapitalize="characters" spellcheck="false">
-      <button id="join">Μπες</button>
-    </form>
-  </div>
+    <button id="resume" class="main" hidden>Γύρνα στο παιχνίδι</button>
+    <div class="choices">
+      <button id="create"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg><span><b>Φτιάξε παιχνίδι</b><small>Παίρνεις κωδικό και καλείς τους άλλους</small></span></button>
+      <button id="goJoin"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3.5h7v17h-7M3 12h11M10 7.5l4.5 4.5-4.5 4.5"/></svg><span><b>Μπες σε παιχνίδι</b><small>Έχεις τον κωδικό από κάποιον άλλο</small></span></button>
+    </div>
     <p id="homeError" class="error" role="alert"></p>
-    <button id="drones"><img src="img/drone-front.webp" alt=""><span><b>Προπόνηση με εχθρούς</b><small>Μόνος σου: drones, λύκοι, τανκ</small></span></button>
+    <button id="drones"><img src="img/drone-front.webp" alt=""><span><b>Προπόνηση</b><small>Μόνος σου με εχθρούς</small></span></button>
     <nav>
       <button id="openHelp"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.4a2.9 2.9 0 1 1 4.3 2.5c-1 .6-1.5 1.1-1.5 2.2M12 17.3v.1"/></svg>Οδηγίες</button>
       <button id="openStats"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3.5c0 3.4 1.3 5 3.8 5.4M17 5h3.5c0 3.4-1.3 5-3.8 5.4M12 14v4M8 21h8M9.5 18h5"/></svg>Στατιστικά</button>
       <button id="openSettings"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg>Ρυθμίσεις</button>
     </nav>
-    <p class="safe">Παίξτε σε ασφαλή χώρο, μακριά από δρόμους και σκάλες. Κοιτάτε και γύρω σας, όχι μόνο την οθόνη.</p>
-    <p id="version" class="safe">v20</p>
+    <p class="safe"><span>Παίξτε σε ασφαλή χώρο και κοιτάτε γύρω σας.</span> <span id="version">v20</span></p>
   </div>
+</main>
+
+<main id="enter" class="page">
+  <h1 id="enterTitle"></h1>
+  <form id="joinForm">
+    <div id="codeRow"><label for="code">Κωδικός</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><p class="safe">Τον βλέπει όποιος έφτιαξε το παιχνίδι. Μπορείς και να σκανάρεις το QR του με την κάμερα του κινητού.</p></div>
+    <div><label for="name">Το όνομά σου</label><input id="name" maxlength="14" autocomplete="off" enterkeyhint="go"></div>
+    <p id="enterError" class="error" role="alert"></p>
+    <button id="join" class="main"></button>
+  </form>
+  <button class="back">Πίσω</button>
 </main>
 
 <main id="help" class="page">
   <h1>Οδηγίες</h1>
   <ol class="steps">
     <li>Φορέστε μπλούζες που ξεχωρίζουν μεταξύ τους. Πιάνει και μαύρες, άσπρες ή με στάμπα, αλλά όχι δύο ίδιες.</li>
-    <li>Ένας πατά «Νέο δωμάτιο». Οι άλλοι μπαίνουν με το QR ή τον κωδικό.</li>
+    <li>Ένας πατά «Φτιάξε παιχνίδι». Οι άλλοι μπαίνουν με το QR ή τον κωδικό.</li>
     <li>Σκανάρετε ο ένας τη μπλούζα του άλλου.</li>
     <li>Κράτα το κινητό στο πλάι. Η κάμερα πιάνει όλη την οθόνη και βλέπεις πιο πολύ δεξιά και αριστερά.</li>
   </ol>
+  <p class="safe">Παίξτε σε ασφαλή χώρο, μακριά από δρόμους και σκάλες. Κοιτάτε και γύρω σας, όχι μόνο την οθόνη.</p>
   <p class="safe">Η εικόνα της κάμερας δεν φεύγει από το κινητό σου.</p>
   <p class="credits">Μοντέλα όπλων με άδεια <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>:
     <a href="https://sketchfab.com/bumstrum">όπλα και χέρια σε 3D</a> του DJMaesen,
