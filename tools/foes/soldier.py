@@ -1,4 +1,4 @@
-# Ένοπλος: python soldier.py <φάκελος> <καρέ, π.χ. 0,1,2>
+# Τρομοκράτης: python soldier.py <φάκελος> <καρέ, π.χ. 0,1,2>
 # Περπάτημα (0-11), σημάδεμα (12), κλότσημα (13), πτώση (14-19). Θέλει πρώτα το textures.py.
 import bpy, sys, math, os
 from mathutils import Matrix, Vector, Quaternion
@@ -23,6 +23,42 @@ def T(nt, f, cs='sRGB'):
     return t
 
 
+# χωρίς κράνος, γυαλιά, ακουστικά και μαχαίρι: μένει η κουκούλα
+import bmesh
+
+bm = bmesh.new()
+bm.from_mesh(body.data)
+names = [s.material.name.split('_', 1)[1] for s in body.material_slots]
+height = lambda v: (body.matrix_world @ v.co).z
+
+
+def island(f):  # όσα τρίγωνα ενώνονται με αυτό
+    seen, todo = {f}, [f]
+    while todo:
+        for e in todo.pop().edges:
+            new = [g for g in e.link_faces if g not in seen]
+            seen.update(new)
+            todo += new
+    return seen
+
+
+head = {f for f in bm.faces if names[f.material_index] == 'head'}
+goggles = set()
+while head:
+    part = island(head.pop())
+    head -= part
+    if min(height(v) for f in part for v in f.verts) > 1.72:
+        goggles |= part
+
+
+def extra(f):
+    name = names[f.material_index]
+    return f in goggles or name in ('helmet', 'combat_knife') or (name == 'equipment' and height(f.verts[0]) > 1.5)
+
+
+off = [f for f in bm.faces if extra(f)]
+bmesh.ops.delete(bm, geom=off, context='FACES')
+bm.to_mesh(body.data)
 for s in body.material_slots:
     n = s.material.name.split('_', 1)[1]
     m = bpy.data.materials.new(n)
@@ -31,7 +67,9 @@ for s in body.material_slots:
     nt = m.node_tree
     p = nt.nodes['Principled BSDF']
     D = SRC + '/soldier/Textures/sm002_' + n
-    c = T(nt, f'{SRC}/m_{n}.png' if n != 'combat_knife' else D + '_color.tga')
+    if n in ('helmet', 'combat_knife'):
+        continue
+    c = T(nt, f'{SRC}/m_{n}.png')
     nt.links.new(c.outputs[0], p.inputs['Base Color'])
     q = T(nt, D + '_normal.tga', 'Non-Color')
     nm = nt.nodes.new('ShaderNodeNormalMap')

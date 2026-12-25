@@ -1,7 +1,7 @@
 // Σύνδεση κινητό με κινητό (WebRTC μέσω PeerJS). Αστέρι: όλοι μιλούν με ένα κινητό, τον host.
 // Αν ο host χαθεί, συνεχίζει άλλο κινητό με τον ίδιο κωδικό και επόμενο αριθμό (epoch), γιατί το παλιό όνομα μένει πιασμένο ως ένα λεπτό.
 /* global Peer */
-const PREFIX = 'camshooter-v16-';
+const PREFIX = 'camshooter-v17-';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const SILENCE_MS = 7000, HOST_SILENCE_MS = 4000; // ο host μιλά κάθε μισό δευτερόλεπτο, άρα η σιωπή του φαίνεται πιο γρήγορα
 const options = () => ({ debug: 1, ...(globalThis.PEER_OPTIONS ?? {}) });

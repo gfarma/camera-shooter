@@ -25,12 +25,13 @@
 
 | Εχθρός | Μοντέλο | Δημιουργός | Άδεια |
 |---|---|---|---|
-| Ένοπλος | [Rocketbox Military_Male_01](https://github.com/microsoft/Microsoft-Rocketbox) | Microsoft | MIT |
+| Τρομοκράτης | [Rocketbox Military_Male_01](https://github.com/microsoft/Microsoft-Rocketbox) | Microsoft | MIT |
 | Το τουφέκι του | [fps animated carbine](https://sketchfab.com/3d-models/fps-animated-carbine-62977bb4c53047a185b9f3a0cdf56b87) | DJMaesen | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| Λύκος, σκύλος | [Λύκος του 0 A.D.](https://github.com/0ad/0ad) | Wildfire Games | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| Τέρας | [Tyrant του Unvanquished](https://github.com/UnvanquishedAssets/res-players_src.dpkdir) | [Unvanquished team](https://unvanquished.net/about/) | [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/) |
+| Λύκος | [Λύκος του 0 A.D.](https://github.com/0ad/0ad) | Wildfire Games | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | Τανκ (σκάφος, ερπύστριες) | [M113 του Project Chrono](https://github.com/projectchrono/chrono) | Project Chrono Development Team | BSD 3-Clause |
 
-Αλλαγές: γούνα, μάτια, νέα χρώματα στη στολή, κουκούλα, πόζες, πύργος και βάψιμο στο τανκ, φωτισμός (`tools/foes/`). Οι εικόνες `img/foe-wolf.webp` και `img/foe-dog.webp` δίνονται κι αυτές με CC BY-SA 3.0. Τα κείμενα των αδειών MIT και BSD είναι στο [licenses/foes.txt](licenses/foes.txt).
+Αλλαγές: γούνα, μάτια, νέα ρούχα και κουκούλα, πόζες, πύργος και βάψιμο στο τανκ, φωτισμός (`tools/foes/`). Η εικόνα `img/foe-wolf.webp` δίνεται κι αυτή με CC BY-SA 3.0, και η `img/foe-monster.webp` με CC BY-SA 2.5. Τα κείμενα των αδειών MIT και BSD είναι στο [licenses/foes.txt](licenses/foes.txt).
 
 Φωτισμός: [Rooitou Park](https://polyhaven.com/a/rooitou_park) από το Poly Haven, CC0, μέσα από το πακέτο [@pmndrs/assets](https://www.npmjs.com/package/@pmndrs/assets).
 
@@ -50,4 +51,4 @@
 
 Οι σφαίρες στον τοίχο και οι εξοστρακισμοί βγήκαν με το `tools/make_impacts.py`, επίσης από εγγραφές CC0: [Rifle ricochets](https://freesound.org/people/craigsmith/sounds/675955/) και [Bullets flying overhead and hitting objects](https://freesound.org/people/craigsmith/sounds/675946/) του craigsmith, [Bullet Hits](https://freesound.org/s/161001/) και [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx).
 
-Γάβγισμα, γρύλισμα και πέσιμο βγήκαν με το `tools/make_foe_sounds.py` από εγγραφές CC0 του OpenGameArt, μέσα από το πακέτο [game-sound-effects](https://www.npmjs.com/package/game-sound-effects).
+Βρυχηθμός, γρύλισμα και πέσιμο βγήκαν με το `tools/make_foe_sounds.py` από εγγραφές CC0 του OpenGameArt, μέσα από το πακέτο [game-sound-effects](https://www.npmjs.com/package/game-sound-effects).

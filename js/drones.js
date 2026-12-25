@@ -1,4 +1,4 @@
-// Drones, ζώα, ένοπλοι και τανκ καρφωμένα στον χώρο γύρω σου. Χωρίς δίκτυο και χωρίς αναγνώριση ανθρώπων.
+// Drones, τέρατα, λύκοι, τρομοκράτες και τανκ καρφωμένα στον χώρο γύρω σου. Χωρίς δίκτυο και χωρίς αναγνώριση ανθρώπων.
 import { WEAPONS, shotDamage } from './logic.js';
 import { EYE, FOES, waveOf } from './foes.js';
 import { RoomLight, castShadow, darkSmoke, lit, picture, play, sheet, still } from './sprites.js';
@@ -203,7 +203,7 @@ export class Drones {
     d.tilt += (d.va * 0.55 - d.tilt) * Math.min(1, dt * 5);
   }
 
-  // Ένοπλος και τανκ: πλησιάζουν ως ένα σημείο, πάνε δεξιά αριστερά, και σταματούν για να σημαδέψουν.
+  // Τρομοκράτης και τανκ: πλησιάζουν ως ένα σημείο, πάνε δεξιά αριστερά, και σταματούν για να σημαδέψουν.
   #march(d, dt) {
     if (d.age > d.to) { d.to = d.age + rand(1.2, 3); d.wa = d.home + rand(-d.spread, d.spread) * RAD; }
     const go = d.charge ? 0 : 1, gap = d.goal - d.dist, across = Math.abs(d.wa - d.az) * d.dist > 0.3 ? Math.sign(d.wa - d.az) : 0;
@@ -214,7 +214,7 @@ export class Drones {
     d.step += (d.moving * dt) / (d.kind === 'tank' ? 0.3 : 0.9) * (d.va < 0 ? -1 : 1);
   }
 
-  // Σκύλος και λύκος: τρέχουν με ελιγμούς καταπάνω σου, δαγκώνουν, κάνουν κύκλο και ξανάρχονται.
+  // Τέρας και λύκος: τρέχουν με ελιγμούς καταπάνω σου, χτυπούν, κάνουν κύκλο και ξανάρχονται.
   #hunt(d, dt) {
     d.stun = Math.max(0, d.stun - dt);
     if (d.bite) {

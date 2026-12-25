@@ -1,9 +1,9 @@
 // Ήχοι από αληθινές εγγραφές (βλ. CREDITS.md), έτοιμοι στη μνήμη ώστε να παίζουν τη στιγμή που πατάς.
 const VARIANTS = { pistol: 2, rifle: 2, shotgun: 2, sniper: 2, knife: 2, impact: 4, ricochet: 3 };
-const NAMES = ['rifle-reload', 'shotgun-reload', 'sniper-reload', 'empty', 'swap', 'pin', 'throw', 'boom', 'boom-far', 'hurt', 'hit', 'head', 'kill', 'die', 'spawn', 'beep', 'go', 'shutter', 'zoom', 'heart', 'claw', 'infected', 'took', 'denied', 'draw', 'stab', 'unsheathe', 'bark', 'growl', 'yelp', 'foe-shot', 'thud',
+const NAMES = ['rifle-reload', 'shotgun-reload', 'sniper-reload', 'empty', 'swap', 'pin', 'throw', 'boom', 'boom-far', 'hurt', 'hit', 'head', 'kill', 'die', 'spawn', 'beep', 'go', 'shutter', 'zoom', 'heart', 'claw', 'infected', 'took', 'denied', 'draw', 'stab', 'unsheathe', 'roar', 'roar-die', 'growl', 'yelp', 'foe-shot', 'thud',
   ...Object.entries(VARIANTS).flatMap(([n, k]) => Array.from({ length: k }, (_, i) => n + (i + 1)))];
-const LEVEL = { hit: 0.8, head: 0.9, beep: 0.6, zoom: 0.6, swap: 0.7, 'boom-far': 0.9, spawn: 0.7, impact: 1.15, ricochet: 0.35, bark: 0.8, growl: 0.9, yelp: 0.7, 'foe-shot': 0.8 };
-const NATURAL = new Set([...Object.keys(VARIANTS), 'boom', 'boom-far', 'hurt', 'throw', 'empty', 'bark', 'growl', 'yelp', 'foe-shot', 'thud']); // λίγο διαφορετικός τόνος κάθε φορά
+const LEVEL = { hit: 0.8, head: 0.9, beep: 0.6, zoom: 0.6, swap: 0.7, 'boom-far': 0.9, spawn: 0.7, impact: 1.15, ricochet: 0.35, roar: 1, 'roar-die': 0.9, growl: 0.9, yelp: 0.7, 'foe-shot': 0.8 };
+const NATURAL = new Set([...Object.keys(VARIANTS), 'boom', 'boom-far', 'hurt', 'throw', 'empty', 'roar', 'roar-die', 'growl', 'yelp', 'foe-shot', 'thud']); // λίγο διαφορετικός τόνος κάθε φορά
 
 let ctx, out;
 const files = new Map(), clips = new Map(), playing = new Map();
