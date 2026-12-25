@@ -104,7 +104,7 @@ function explain(e) {
     closed: L`Το δωμάτιο έκλεισε.`,
     full: L`Το δωμάτιο έχει ήδη 6 παίκτες.`,
     started: L`Το παιχνίδι έχει ξεκινήσει. Μπες μόλις τελειώσει ο γύρος.`,
-    asleep: L`Το κινητό που έφτιαξε το δωμάτιο δεν απαντά. Άνοιξε εκεί το παιχνίδι, κράτα το ανοιχτό στην οθόνη και δοκίμασε ξανά.`,
+    asleep: L`Δεν ήρθε απάντηση από το κινητό που έφτιαξε το δωμάτιο. Κάντε και οι δύο ανανέωση, φτιάξτε καινούργιο δωμάτιο και δοκίμασε ξανά.`,
     unreachable: L`Τα κινητά βρέθηκαν, αλλά το δίκτυο δεν τα αφήνει να μιλήσουν μεταξύ τους. Κλείστε το VPN, μην είστε σε Wi-Fi για επισκέπτες, ή ανοίξτε hotspot από ένα κινητό.`,
   }[type] ?? L`Δεν έγινε σύνδεση. Έλεγξε το internet και δοκίμασε ξανά.`;
 }
@@ -130,7 +130,7 @@ async function enter(connect, button) {
   } catch (e) {
     console.warn('enter', e);
     stopHost(); client?.close(); client = null;
-    $('homeError').textContent = explain(e);
+    $('homeError').textContent = explain(e) + (e.trace ? ` (${e.trace})` : ''); // τα γράμματα εξηγούνται στο trace του net.js
     show('home');
   }
   button.textContent = label;
@@ -229,7 +229,7 @@ async function createRoom(name) {
 async function joinRoom(name, epoch = 0, tries = 3) {
   code = cleanCode($('code').value);
   if (code.length !== 5) throw { type: 'peer-unavailable' };
-  await follow(epoch).open(tries, (type) => { if (type === 'asleep') $('homeError').textContent = L`Ξύπνα το κινητό που έφτιαξε το δωμάτιο. Δοκιμάζω ξανά…`; });
+  await follow(epoch).open(tries, (type) => { if (type === 'asleep') $('homeError').textContent = L`Αργεί να απαντήσει το άλλο κινητό. Δοκιμάζω ξανά…`; });
   $('homeError').textContent = '';
   if (!state || state.phase === 'lobby') openLobby(); // αλλιώς γυρίζει κατευθείαν στον αγώνα
 }

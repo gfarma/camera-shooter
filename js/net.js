@@ -1,6 +1,7 @@
 // Σύνδεση κινητό με κινητό (WebRTC μέσω PeerJS). Αστέρι: όλοι μιλούν με ένα κινητό, τον host.
 // Αν ο host χαθεί, συνεχίζει άλλο κινητό με τον ίδιο κωδικό και επόμενο αριθμό (epoch), γιατί το παλιό όνομα μένει πιασμένο ως ένα λεπτό.
 /* global Peer */
+import { dial, Exchange, relayUrl } from './relay.js';
 const PREFIX = 'camshooter-v16-';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const SILENCE_MS = 7000, HOST_SILENCE_MS = 4000; // ο host μιλά κάθε μισό δευτερόλεπτο, άρα η σιωπή του φαίνεται πιο γρήγορα
@@ -43,32 +44,43 @@ export const epochsNear = (epoch) => Array.from({ length: 6 }, (_, i) => Math.ma
 
 // Γιατί δεν απάντησε κανείς. asleep: το κινητό του host δεν μίλησε καθόλου (κλειστή οθόνη, άλλη εφαρμογή).
 // unreachable: απάντησε, αλλά το δίκτυο δεν αφήνει τα δύο κινητά να μιλήσουν μεταξύ τους.
-const answered = (c) => !!c.peerConnection?.remoteDescription;
+const answered = (c) => !!(c.ice || c.peerConnection?.remoteDescription); // το ice μένει και αφού κλείσει η σύνδεση
 export const whyLost = (conns) => (conns.some((c) => answered(c) && !c.open) && !conns.some((c) => c.open) ? 'unreachable' : 'asleep');
 
+// Τι ακριβώς έγινε, σε λίγα γράμματα κάτω από το σφάλμα. Χωρίς αυτό δεν ξεχωρίζει από μακριά ποιο κομμάτι κόπηκε.
+// D: διευθύνσεις που δεν υπάρχουν, A: απάντησε ο host, η κατάσταση του ICE, R: γραμμές αναμετάδοσης που άνοιξαν.
+const trace = (conns, dead, lines) => `D${dead.size} A${conns.filter(answered).length} ${conns.map((c) => c.ice).filter(Boolean).join(',') || '-'}${lines.length ? ` R${lines.filter((c) => c.open).length}` : ''}`;
+
 // Ρωτά όλες τις πιθανές διευθύνσεις μαζί, γιατί μια νεκρή αργεί 5 δευτερόλεπτα να απαντήσει. Επιστρέφει { c, epoch, others }.
+// Αν η απευθείας σύνδεση αργεί, δοκιμάζει και μέσω του server αναμετάδοσης. Όπου πέτυχε μία φορά έτσι, αρχίζει κατευθείαν από εκεί.
+const DIRECT_MS = 3000;
+let needsRelay = false;
 function seek(peer, code, epochs, ms) {
   return new Promise((ok, no) => {
-    const conns = [], dead = new Set();
+    const conns = [], dead = new Set(), lines = [], hung = new Set();
     let best = null, grace = null, done = false;
     const finish = (error) => {
       if (done) return;
-      done = true; clearTimeout(t); clearTimeout(grace); peer.off('error', onError);
-      for (const c of conns) if (c !== best?.c) c.close();
-      if (best) ok(best); else no(error);
+      done = true; clearTimeout(t); clearTimeout(grace); clearTimeout(later); peer.off('error', onError);
+      const what = trace(conns, dead, lines); // πριν κλείσουν, γιατί μετά δεν φαίνεται τίποτα
+      for (const c of [...conns, ...lines]) if (c !== best?.c) c.close();
+      if (best) { needsRelay = !!best.c.relayed; ok(best); } else no(Object.assign(error, { trace: what }));
     };
-    const gone = (epoch) => { dead.add(epoch); if (dead.size === epochs.length) finish(Object.assign(new Error('nobody there'), { type: 'peer-unavailable' })); };
+    const nobody = () => { if (dead.size === epochs.length && (!relayUrl() || hung.size === epochs.length) && !best) finish(Object.assign(new Error('nobody there'), { type: 'peer-unavailable' })); };
+    const gone = (epoch) => { dead.add(epoch); if (dead.size === epochs.length) relay(); nobody(); };
+    const relay = () => {
+      if (done || lines.length || !relayUrl()) return;
+      for (const epoch of epochs) { const c = dial(address(code, epoch), () => { hung.add(epoch); nobody(); }); lines.push(c); listen(c, epoch); }
+    };
     const onError = (e) => {
       if (e.type !== 'peer-unavailable') { finish(e); return; }
       const epoch = epochs.find((n) => String(e.message).endsWith(` ${address(code, n)}`));
       if (epoch !== undefined) gone(epoch);
     };
-    const t = setTimeout(() => finish(Object.assign(new Error('timeout'), { type: whyLost(conns) })), ms);
+    const t = setTimeout(() => finish(Object.assign(new Error('timeout'), { type: whyLost([...conns, ...lines.filter((c) => c.open)]) })), ms);
+    const later = setTimeout(relay, needsRelay ? 0 : DIRECT_MS);
     peer.on('error', onError);
-    for (const epoch of epochs) {
-      const c = peer.connect(address(code, epoch), { reliable: true, serialization: 'json' });
-      if (!c) { finish(Object.assign(new Error('signalling lost'), { type: 'network' })); return; }
-      conns.push(c);
+    const listen = (c, epoch) => {
       c.on('open', () => c.send({ t: 'probe' }));
       c.on('data', (m) => {
         if (done || m?.t !== 'here') return;
@@ -76,6 +88,13 @@ function seek(peer, code, epochs, ms) {
         if (!best || better(found, best)) best = found;
         if (found.others) finish(); else grace ??= setTimeout(finish, 400); // μόνος του: μήπως υπάρχει και άλλος με παίκτες
       });
+    };
+    for (const epoch of epochs) {
+      const c = peer.connect(address(code, epoch), { reliable: true, serialization: 'json' });
+      if (!c) { finish(Object.assign(new Error('signalling lost'), { type: 'network' })); return; }
+      conns.push(c);
+      c.on('iceStateChanged', (st) => { c.ice = st; });
+      listen(c, epoch);
     }
   });
 }
@@ -119,6 +138,7 @@ export class Host {
     if (this.closed) { this.peer.destroy(); return this.code; }
     keepSignalling(this.peer); wakeSignalling(this.peer);
     this.peer.on('connection', (c) => this.#accept(c));
+    if (relayUrl()) this.exchange = new Exchange(address(this.code, epoch), newKey(), (c) => this.#accept(c));
     if (code) this.aloneAt = Date.now();
     const stalled = stallMeter();
     this.timer = setInterval(() => {
@@ -145,7 +165,7 @@ export class Host {
   #accept(c) {
     if (c.serialization !== 'json' || this.waiting.size >= MAX_WAITING) { c.close(); return; }
     let pid = null, joining = false;
-    const count = meter(), late = setTimeout(() => { if (!pid) c.close(); }, JOIN_MS);
+    const count = meter(), late = setTimeout(() => { if (!pid) { this.waiting.delete(c); c.close(); } }, JOIN_MS); // όποια δεν άνοιξε ποτέ δεν στέλνει close
     this.waiting.add(c);
     c.on('data', async (m) => {
       if (this.closed || !m || typeof m !== 'object') return;
@@ -189,7 +209,7 @@ export class Host {
     this.closed = true;
     clearInterval(this.timer);
     if (last) this.broadcast(last);
-    const end = () => { this.peer?.destroy(); this.conns.clear(); };
+    const end = () => { this.peer?.destroy(); this.exchange?.close(); this.conns.clear(); };
     if (last) setTimeout(end, 400); else end();
   }
 
@@ -212,7 +232,8 @@ export class Client {
   async open(tries = 1, onWait) {
     for (let left = tries - 1; ; left--) {
       try { await this.#connect(12000); break; } catch (e) {
-        if (this.closed || left <= 0 || !['asleep', 'unreachable'].includes(e.type)) throw e;
+        if (this.closed || left <= 0 || !['asleep', 'unreachable', 'peer-unavailable'].includes(e.type)) throw e;
+        if (e.type === 'peer-unavailable') { left = 1; await new Promise((r) => setTimeout(r, 2500)); if (this.closed) throw e; } // ίσως ο host μόλις ξανασυνδέεται
         onWait?.(e.type);
         if (e.type === 'unreachable') left--; // αν κόβει το δίκτυο, μία δεύτερη προσπάθεια φτάνει
         this.peer?.destroy(); // καινούργια γραμμή, μήπως κόπηκε η δική μας
@@ -286,7 +307,7 @@ export class Client {
     this.closed = true;
     clearInterval(this.timer);
     if (last) this.send(last);
-    const end = () => { this.conn = null; this.peer?.destroy(); };
+    const end = () => { this.conn?.close(); this.conn = null; this.peer?.destroy(); };
     if (last) setTimeout(end, 400); else end();
   }
 
