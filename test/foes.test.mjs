@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { FOES, waveOf, visitOf } from '../js/foes.js';
+import { FOES, KINDS, waveOf, visitOf } from '../js/foes.js';
 import { Drones } from '../js/drones.js';
 import { Game, RULES, DRONE } from '../js/logic.js';
 
@@ -17,7 +17,7 @@ test('στον αγώνα: έρχονται όλα τα είδη, ποτέ το 
 test('ο αγώνας λέει ποιος σε σκότωσε, και το τανκ δίνει πόντο μόνο του', () => {
   const events = [], g = new Game((e) => events.push(e));
   ['a', 'b'].forEach((id, i) => { g.join(id, id); g.setLook(id, [[i / 4, 0.5, 0.5, 1]]); g.setReady(id); });
-  g.setDrones(true); assert.ok(g.start(0)); for (const p of g.players.values()) p.mission = null; g.tick(RULES.countdownMs);
+  g.setFoes(KINDS); assert.ok(g.start(0)); for (const p of g.players.values()) p.mission = null; g.tick(RULES.countdownMs);
   const t = RULES.countdownMs + 10000, a = g.players.get('a');
   g.droneHit('b', 14, t, 'wolf'); assert.equal(events.at(-1).foe, 'wolf');
   g.droneDown('a', 'monster', t); assert.equal(a.score, 0);
@@ -59,4 +59,20 @@ test('κάθε εχθρός πεθαίνει με βολές όταν τον έ�
 test('στην προπόνηση τα χτυπήματα κόβουν ζωή και κάποτε χάνεις', () => {
   let over = 0; const { d, run } = field({ over: () => { over++; d.stop(); } }, false);
   run(120); assert.deepEqual([over, d.hp], [1, 0]);
+});
+test('έρχονται μόνο τα είδη που διάλεξε ο host', () => {
+  for (const allowed of [['wolf'], ['tank'], ['drone', 'gunman']]) {
+    const seen = new Set(); let last = null;
+    for (let i = 0; i < 100; i++) seen.add(last = visitOf(2, last, allowed)[0]);
+    assert.deepEqual([...seen].sort(), [...allowed].sort());
+  }
+  const g = new Game(); ['a', 'b'].forEach((id, i) => { g.join(id, id); g.setLook(id, [[i / 4, 0.5, 0.5, 1]]); g.setReady(id); });
+  assert.deepEqual(g.snapshot(0).foes, []);
+  g.setFoes(['wolf', 'constructor', 'drone', 'wolf']); assert.deepEqual(g.foes, ['drone', 'wolf']);
+  for (const junk of [null, 'wolf', {}]) { g.setFoes(junk); assert.deepEqual(g.foes, []); }
+  g.setFoes(['wolf']); assert.ok(g.start(0)); g.tick(RULES.countdownMs);
+  const t = RULES.countdownMs + 9000;
+  assert.equal(g.droneHit('a', 26, t, 'tank'), false); assert.equal(g.droneDown('a', 'tank', t), false); assert.ok(g.droneHit('a', 14, t, 'wolf'));
+  g.setFoes(KINDS); assert.deepEqual(g.foes, ['wolf']); // όχι στη μέση του αγώνα
+  assert.deepEqual(Game.load(JSON.parse(JSON.stringify(g.save(t, 'a'))), t).foes, ['wolf']); // συνεχίζει άλλο κινητό
 });

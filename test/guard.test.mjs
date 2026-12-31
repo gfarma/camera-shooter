@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Game, RULES, DRONE } from '../js/logic.js';
+import { KINDS } from '../js/foes.js';
 import { validState, validEvent } from '../js/guard.js';
 import { Host, newKey, isKey, idOf, meter } from '../js/net.js';
 
 function match(mode = 'ffa', ids = ['a', 'b', 'c']) {
   const events = [], g = new Game((e) => events.push(e));
   ids.forEach((id, i) => { g.join(id, id); g.setLook(id, [[i / 4, 0.5, 0.5, 1]]); g.setReady(id); });
-  g.setMode(mode); g.setDrones(true); g.setStations(true);
+  g.setMode(mode); g.setFoes(KINDS); g.setStations(true);
   assert.ok(g.start(0)); g.tick(RULES.countdownMs);
   return { g, events, t: RULES.countdownMs + 5000 };
 }

@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, RULES, DRONE } from '../js/logic.js';
+import { KINDS } from '../js/foes.js';
 import { pickMission, advance, MISSION } from '../js/missions.js';
 import { blankFeats } from '../js/titles.js';
 
 function match(mode = 'ffa', n = 3, drones = false) {
   const events = [], g = new Game((e) => events.push(e));
   ['a', 'b', 'c', 'd'].slice(0, n).forEach((id, i) => { g.join(id, `Π${id}`); g.setLook(id, [[i / 4, 0.5, 0.5, 1]]); g.setReady(id); });
-  g.setMode(mode); g.setDrones(drones); assert.ok(g.start(0)); g.tick(RULES.countdownMs);
+  g.setMode(mode); g.setFoes(drones ? KINDS : []); assert.ok(g.start(0)); g.tick(RULES.countdownMs);
   const p = (id) => g.players.get(id);
   const give = (id, mission, who = null) => { p(id).mission = { id: mission, text: '', args: [], who, n: 0, need: { shotgun: 2, sniper: 2, pistol: 2, heads: 3, run: 3, guns: 3, drones: 4, hunt: 2 }[mission] ?? 1, done: false }; };
   return { g, events, p, give, t: RULES.countdownMs + 3000, won: (id) => events.filter((e) => e.e === 'mission' && e.by === id).length };

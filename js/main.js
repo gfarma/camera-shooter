@@ -9,7 +9,7 @@ import { unlock, play, hush, hum } from './sound.js';
 import { Effects } from './fx.js';
 import { say, warmVoice, voiceOn, setVoice } from './voice.js';
 import { Drones, viewFrom } from './drones.js';
-import { FOES, visitOf } from './foes.js';
+import { FOES, KINDS, cleanKinds, visitOf } from './foes.js';
 import { Marks } from './marks.js';
 import { Crate } from './crate.js';
 import { Arsenal } from './arsenal.js';
@@ -95,7 +95,7 @@ function toast(text, ms = 3000) {
 }
 
 // ---------- Είσοδος ----------
-const VERSION = 'v26'; // φαίνεται κάτω στο μενού και σε κάθε σφάλμα, για να ξέρουμε από μια φωτογραφία ποια έκδοση τρέχει. Αλλάζει σε κάθε ανέβασμα, μαζί με αυτήν στο index.html.
+const VERSION = 'v27'; // φαίνεται κάτω στο μενού και σε κάθε σφάλμα, για να ξέρουμε από μια φωτογραφία ποια έκδοση τρέχει. Αλλάζει σε κάθε ανέβασμα, μαζί με αυτήν στο index.html.
 const page = $('version')?.textContent; // λείπει αν η σελίδα ήρθε παλιά από τη μνήμη και μόνο ο κώδικας είναι νέος
 if (page) $('version').textContent = VERSION;
 try { sessionStorage.removeItem('key'); } catch { /* ιδιωτική περιήγηση */ } // έμεινε από παλιά έκδοση
@@ -142,11 +142,14 @@ let asks = 'join', pressed = null;
 function ask(what, focus = true) {
   asks = what;
   $('enter').dataset.asks = what;
+  $('enter').classList.toggle('named', what === 'create' && !!$('name').value.trim()); // το όνομα το ξέρουμε ήδη
+  if (what === 'create') drawPlan();
   $('enterTitle').textContent = { create: L`Φτιάξε παιχνίδι`, join: L`Μπες σε παιχνίδι`, name: L`Το όνομά σου` }[what];
   $('join').textContent = { create: L`Φτιάξε το`, join: L`Μπες`, name: L`Εντάξει` }[what];
   problem('');
   show('enter');
-  if (focus) (what === 'join' && !$('code').value ? $('code') : $('name')).focus(); // μέσα στο πάτημα, αλλιώς το iPhone δεν ανοίγει πληκτρολόγιο
+  scrollTo(0, 0);
+  if (focus && what !== 'create') (what === 'join' && !$('code').value ? $('code') : $('name')).focus(); // μέσα στο πάτημα, αλλιώς το iPhone δεν ανοίγει πληκτρολόγιο
 }
 function problem(text) { $('homeError').textContent = $('enterError').textContent = text; }
 function showName() { const name = $('name').value.trim(); $('who').hidden = !name; $('who').lastElementChild.textContent = name; }
@@ -154,7 +157,7 @@ function showName() { const name = $('name').value.trim(); $('who').hidden = !na
 async function enter(connect, button) {
   if (busy) { if (button === pressed) client?.stop?.(); return; } // δεύτερο πάτημα: άκυρο
   const name = $('name').value.trim();
-  if (!name) { problem(L`Γράψε πρώτα το όνομά σου.`); $('name').focus(); return; }
+  if (!name) { $('enter').classList.remove('named'); problem(L`Γράψε πρώτα το όνομά σου.`); $('name').focus(); return; }
   document.activeElement?.blur(); // κλείνει το πληκτρολόγιο
   try { localStorage.name = name; } catch { /* ιδιωτική περιήγηση */ }
   busy = true;
@@ -269,6 +272,7 @@ async function createRoom(name) {
   forget();
   await startHost((emit) => new Game(emit));
   game.join(me, name);
+  game.setMode(plan.mode); game.setFoes(plan.foes);
   openLobby();
   sync();
 }
@@ -300,8 +304,7 @@ async function resumeRoom(name) {
 $('resume').hidden = !lastRoom() || !$('name').value;
 $('resume').onclick = () => enter(resumeRoom, $('resume'));
 
-// Αν ξέρουμε το όνομα, το «Φτιάξε παιχνίδι» ανοίγει κατευθείαν δωμάτιο.
-$('create').onclick = () => { if (busy || $('name').value.trim()) enter(createRoom, $('create')); else ask('create'); };
+$('create').onclick = () => { if (!busy) ask('create'); }; // πρώτα διαλέγει τι θα παίξουν
 $('goJoin').onclick = () => { if (!busy) ask('join'); };
 $('who').onclick = () => { if (!busy) ask('name'); };
 $('joinForm').onsubmit = (e) => {
@@ -428,7 +431,7 @@ function handle(pid, m) { // τρέχει μόνο στο κινητό που έ
   else if (m.t === 'team' && (m.id === pid || pid === me)) game.switchTeam(m.id);
   else if (m.t === 'mode' && pid === me) game.setMode(m.mode);
   else if (m.t === 'stations' && pid === me) game.setStations(m.on);
-  else if (m.t === 'drones' && pid === me) game.setDrones(m.on);
+  else if (m.t === 'foes' && pid === me) game.setFoes(m.kinds);
   else return;
   syncing ||= setTimeout(sync, 80);
 }
@@ -510,14 +513,12 @@ function renderLobby() {
     }
     return li;
   }), ...(free ? [Object.assign(document.createElement('li'), { className: 'empty', textContent: L`Ελεύθερες θέσεις: ${free}` })] : []));
-  for (const b of $('modes').children) { b.setAttribute('aria-pressed', b.dataset.mode === state.mode); b.disabled = !game; }
-  $('modeInfo').textContent = MODES[state.mode].info;
+  modePick.draw(state.mode, !!game);
   const { played, total, table } = state.night;
   $('night').textContent = played ? L`Βραδιά, αγώνας ${played + 1} από ${total}: ${table.map((r) => `${r.name} ${r.points}`).join(', ')}` : L`Σε ${total} αγώνες, όποιος μαζέψει τους περισσότερους βαθμούς παίρνει την κούπα.`;
   $('stationsRow').hidden = state.mode === 'duel';
   $('stations').checked = state.stations; $('stations').disabled = !game;
-  $('dronesRow').hidden = state.mode === 'duel';
-  $('withDrones').checked = state.drones; $('withDrones').disabled = !game;
+  foePick.draw(state.foes, state.mode, !!game);
   $('start').disabled = !state.canStart;
   const need = MODES[state.mode].min - state.players.length;
   $('lobbyHint').textContent = visionState < 0 ? L`Η αναγνώριση δεν φόρτωσε. Κάνε ανανέωση στη σελίδα και ξαναμπές.` : {
@@ -548,14 +549,55 @@ const ICON = {
   zombies: '<path d="M4 4c.5 7 2.5 12 6 16M10 3.500c.5 7 2.8 12.5 6.5 16.500M16 4c.4 5.5 2 10 4.5 13"/>',
   wanted: '<path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.100L6.4 20l1.2-6.200L3 9.500l6.3-.8z"/>',
 };
-$('modes').append(...Object.entries(MODES).map(([k, m]) => {
-  const b = document.createElement('button');
-  b.dataset.mode = k; b.innerHTML = `<svg class="line" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`; b.append(m.name);
-  b.onclick = () => send({ t: 'mode', mode: k });
-  return b;
-}));
+// Οι ίδιες επιλογές φαίνονται δύο φορές: πριν ανοίξει το δωμάτιο και μέσα σε αυτό.
+function modePicker(box, pick) {
+  const grid = document.createElement('div'), info = document.createElement('p');
+  grid.className = 'modes'; grid.role = 'group'; grid.ariaLabel = L`Τρόπος παιχνιδιού`;
+  grid.append(...Object.entries(MODES).map(([k, m]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.mode = k; b.innerHTML = `<svg class="line" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`; b.append(m.name);
+    b.onclick = () => pick(k);
+    return b;
+  }));
+  box.append(grid, info);
+  return { draw(mode, mine) {
+    for (const b of grid.children) { b.setAttribute('aria-pressed', b.dataset.mode === mode); b.disabled = !mine; }
+    info.textContent = MODES[mode].info;
+  } };
+}
+function foePicker(box, pick) {
+  const title = document.createElement('h3'), grid = document.createElement('div'), info = document.createElement('p');
+  let now = [];
+  const button = (key, text, next) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.foe = key; b.append(text); b.onclick = () => pick(next());
+    return b;
+  };
+  title.textContent = L`Έξτρα αντίπαλοι`;
+  grid.className = 'foes'; grid.role = 'group'; grid.ariaLabel = L`Έξτρα αντίπαλοι`;
+  grid.append(button('none', L`Κανένας`, () => []), button('all', L`Όλοι`, () => KINDS), ...KINDS.map((k) => {
+    const b = button(k, FOES[k].many, () => (now.includes(k) ? now.filter((x) => x !== k) : [...now, k]));
+    b.prepend(Object.assign(new Image(), { src: `img/pick-${k}.webp`, alt: '' }));
+    return b;
+  }));
+  box.append(title, grid, info);
+  return { draw(kinds, mode, mine) {
+    now = kinds;
+    const duel = mode === 'duel';
+    grid.hidden = duel;
+    for (const b of grid.children) { const k = b.dataset.foe; b.setAttribute('aria-pressed', k === 'none' ? !kinds.length : k === 'all' ? kinds.length === KINDS.length : kinds.includes(k)); b.disabled = !mine; }
+    info.textContent = duel ? L`Στη μονομαχία παίζετε μόνοι σας, χωρίς έξτρα αντιπάλους.` : kinds.length ? L`Τους ελέγχει ο υπολογιστής. Κάθε τόσο έρχεται ένα από τα είδη που διάλεξες.` : L`Παίζετε μόνο μεταξύ σας.`;
+  } };
+}
+
+// Τι διάλεξε όποιος φτιάχνει παιχνίδι. Το κινητό του το θυμάται για την επόμενη φορά.
+const plan = { mode: 'ffa', foes: [] };
+try { const p = JSON.parse(localStorage.plan ?? 'null'); if (p && Object.hasOwn(MODES, p.mode)) Object.assign(plan, { mode: p.mode, foes: cleanKinds(p.foes) }); } catch { /* ιδιωτική περιήγηση */ }
+function setPlan(change) { Object.assign(plan, change); try { localStorage.plan = JSON.stringify(plan); } catch { /* ιδιωτική περιήγηση */ } }
+const planModes = modePicker($('planModes'), (mode) => { setPlan({ mode }); drawPlan(); }), planFoes = foePicker($('planFoes'), (foes) => { setPlan({ foes }); drawPlan(); });
+function drawPlan() { planModes.draw(plan.mode, true); planFoes.draw(plan.foes, plan.mode, true); }
+const modePick = modePicker($('modePick'), (mode) => { setPlan({ mode }); send({ t: 'mode', mode }); }), foePick = foePicker($('foePick'), (foes) => { setPlan({ foes }); send({ t: 'foes', kinds: foes }); });
 $('stations').onchange = (e) => send({ t: 'stations', on: e.target.checked });
-$('withDrones').onchange = (e) => send({ t: 'drones', on: e.target.checked });
 
 $('start').onclick = () => { if (game.start(Date.now())) sync(); };
 $('again').onclick = () => { if (game.backToLobby()) sync(); };
@@ -1124,7 +1166,7 @@ const foeHum = (foes) => hum(foes.threat('drone'), foes.threat('tank'));
 let swarm = null, swarmAt = 0, lastVisit = null;
 function startSwarm() {
   stopSwarm();
-  if (!state?.drones || state.mode === 'duel') return;
+  if (!state?.foes?.length || state.mode === 'duel') return;
   swarm = new Drones({
     canvas: $('air'), stage: $('stage'), video: $('cam'), zoom: () => (scoped ? WEAPONS[weapon].zoom : 1), match: true,
     on: {
@@ -1146,7 +1188,7 @@ function tickSwarm(p) {
   const now = performance.now();
   if (!p.alive || p.side === 'zombie') { if (swarm.alive) swarm.clear(); swarmAt = Math.max(swarmAt, now + 9000); }
   else if (swarm.alive) swarmAt = now + 11000 + Math.random() * 12000; // το επόμενο μετράει από τότε που καθάρισε
-  else if (now >= swarmAt) { swarmAt = now + 20000; swarm.send(visitOf(Game.swarm(state.players, me), lastVisit)); }
+  else if (now >= swarmAt) { swarmAt = now + 20000; swarm.send(visitOf(Game.swarm(state.players, me), lastVisit, state.foes)); }
   foeHum(swarm);
 }
 

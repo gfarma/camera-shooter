@@ -31,7 +31,7 @@
 | Λύκος | [Λύκος του 0 A.D.](https://github.com/0ad/0ad) | Wildfire Games | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | Τανκ (σκάφος, ερπύστριες) | [M113 του Project Chrono](https://github.com/projectchrono/chrono) | Project Chrono Development Team | BSD 3-Clause |
 
-Αλλαγές: γούνα, μάτια, νέα ρούχα και κουκούλα, πόζες, πύργος και βάψιμο στο τανκ, φωτισμός (`tools/foes/`). Η εικόνα `img/foe-wolf.webp` δίνεται κι αυτή με CC BY-SA 3.0, και η `img/foe-monster.webp` με CC BY-SA 2.5. Τα κείμενα των αδειών MIT και BSD είναι στο [licenses/foes.txt](licenses/foes.txt).
+Αλλαγές: γούνα, μάτια, νέα ρούχα και κουκούλα, πόζες, πύργος και βάψιμο στο τανκ, φωτισμός (`tools/foes/`). Η εικόνα `img/foe-wolf.webp` δίνεται κι αυτή με CC BY-SA 3.0, και η `img/foe-monster.webp` με CC BY-SA 2.5. Το ίδιο ισχύει για τις μικρές εικόνες τους στο μενού, `img/pick-wolf.webp` και `img/pick-monster.webp`. Τα κείμενα των αδειών MIT και BSD είναι στο [licenses/foes.txt](licenses/foes.txt).
 
 Φωτισμός: [Rooitou Park](https://polyhaven.com/a/rooitou_park) από το Poly Haven, CC0, μέσα από το πακέτο [@pmndrs/assets](https://www.npmjs.com/package/@pmndrs/assets).
 

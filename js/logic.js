@@ -2,6 +2,7 @@
 // Χωρίς κάμερα, δίκτυο ή DOM, ώστε να ελέγχονται με node --test.
 import { blankFeats, giveTitles } from './titles.js';
 import { MISSION, hasMissions, pickMission, advance } from './missions.js';
+import { cleanKinds } from './foes.js';
 import { L } from './lang.js';
 
 export const RULES = {
@@ -90,7 +91,7 @@ export class Game {
     this.phase = 'lobby'; // lobby | countdown | playing | ended
     this.mode = 'ffa';
     this.stations = false;
-    this.drones = false;
+    this.foes = []; // ποιοι εχθροί του υπολογιστή έρχονται, από το js/foes.js
     this.startsAt = 0;
     this.endsAt = 0;
     this.live = new Map();  // χειροβομβίδες στον αέρα
@@ -169,7 +170,7 @@ export class Game {
   setReady(id, cups) { const p = this.players.get(id); if (!p) return; p.ready = true; if (Number.isInteger(cups) && cups >= 0) p.cups = Math.min(999, cups); }
   setMode(mode) { if (this.phase !== 'lobby' || !Object.hasOwn(MODES, mode)) return false; this.mode = mode; return true; }
   setStations(on) { if (this.phase === 'lobby') this.stations = !!on; }
-  setDrones(on) { if (this.phase === 'lobby') this.drones = !!on; }
+  setFoes(kinds) { if (this.phase === 'lobby') this.foes = cleanKinds(kinds); }
   switchTeam(id) { const p = this.players.get(id); if (p && this.phase === 'lobby') p.team = p.team === 'a' ? 'b' : 'a'; }
 
   // Τι λείπει για να ξεκινήσει: null όταν είναι όλα έτοιμα.
@@ -227,7 +228,7 @@ export class Game {
     if (!hasMissions(this.mode)) { p.mission = null; return; }
     const others = this.#all().filter((q) => q !== p), foes = others.filter((q) => q.online && !(this.mode === 'teams' && allies(this.mode, p, q)));
     // Στην αρχή του αγώνα οι άλλοι έχουν ακόμα την προηγούμενη αποστολή τους, οπότε αποφεύγεται κι αυτή.
-    p.mission = pickMission({ mode: this.mode, drones: this.drones, foes, taken: [p, ...others].map((q) => q.mission?.id), random: this.random });
+    p.mission = pickMission({ mode: this.mode, drones: this.foes.some((k) => k !== 'tank'), foes, taken: [p, ...others].map((q) => q.mission?.id), random: this.random });
   }
   #mission(p, e) {
     if (!advance(p.mission, p, e)) return;
@@ -349,12 +350,12 @@ export class Game {
 
   // ---------- Εχθροί του υπολογιστή ----------
   // foe: ποιος ήταν (js/foes.js). Κάθε κινητό έχει τους δικούς του εχθρούς και λέει στον host τι έγινε. Τα ζόμπι δεν τα κυνηγάει κανείς.
-  #droneTarget(id) {
+  #droneTarget(id, foe) {
     const p = this.players.get(id);
-    return this.phase === 'playing' && this.drones && this.mode !== 'duel' && p?.alive && p.side !== 'zombie' ? p : null;
+    return this.phase === 'playing' && this.foes.includes(foe) && this.mode !== 'duel' && p?.alive && p.side !== 'zombie' ? p : null;
   }
   droneHit(id, dmg, now, foe = 'drone') {
-    const p = this.#droneTarget(id);
+    const p = this.#droneTarget(id, foe);
     if (!p || !(dmg > 0) || now < p.stung || now < p.shieldUntil) return false;
     p.stung = now + 350;
     p.hp = Math.max(0, p.hp - Math.min(DRONE.maxHit, dmg));
@@ -366,7 +367,7 @@ export class Game {
     return true;
   }
   droneDown(id, foe, now) {
-    const p = this.#droneTarget(id);
+    const p = this.#droneTarget(id, foe);
     if (!p || p.preyAt - now > DRONE.slackMs) return false; // τόσοι εχθροί δεν έρχονται ποτέ τόσο γρήγορα
     p.preyAt = Math.max(p.preyAt, now) + (foe === 'tank' ? DRONE.tankMs : DRONE.everyMs);
     p.downed++;
@@ -513,7 +514,7 @@ export class Game {
   save(now, host) {
     const rest = (t) => (Number.isFinite(t) ? t - now : null), d = this.duel;
     return {
-      host, phase: this.phase, mode: this.mode, stations: this.stations, drones: this.drones, winner: this.winner, bitten: this.bitten,
+      host, phase: this.phase, mode: this.mode, stations: this.stations, foes: this.foes, winner: this.winner, bitten: this.bitten,
       startsAt: rest(this.startsAt), endsAt: rest(this.endsAt),
       ready: Object.fromEntries(Object.entries(this.ready).map(([k, t]) => [k, rest(t)])),
       duel: d && { state: d.state, round: d.round, last: d.last, at: rest(d.at) },
@@ -525,7 +526,8 @@ export class Game {
   // Οι χειροβομβίδες στον αέρα χάνονται, και ο γύρος της μονομαχίας ξαναπαίζεται.
   static load(s, now, emit, random) {
     const g = new Game(emit, random), when = (t) => (t === null || t === undefined ? -Infinity : now + t);
-    for (const k of ['phase', 'mode', 'stations', 'drones', 'winner', 'bitten']) g[k] = s[k];
+    for (const k of ['phase', 'mode', 'stations', 'winner', 'bitten']) g[k] = s[k];
+    g.foes = cleanKinds(s.foes);
     g.startsAt = when(s.startsAt); g.endsAt = when(s.endsAt);
     for (const [k, t] of Object.entries(s.ready)) g.ready[k] = when(t);
     g.night = { ...s.night, table: new Map(s.night.table) };
@@ -552,7 +554,7 @@ export class Game {
   snapshot(now) {
     const rest = (t) => Math.max(0, t - now);
     return {
-      phase: this.phase, mode: this.mode, stations: this.stations, drones: this.drones,
+      phase: this.phase, mode: this.mode, stations: this.stations, foes: this.foes,
       startsIn: rest(this.startsAt),
       left: this.mode === 'duel' ? 0 : rest(this.endsAt),
       canStart: this.canStart(), missing: this.phase === 'lobby' ? this.missing() : null, winner: this.winner,

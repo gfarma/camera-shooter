@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, RULES, WEAPONS, STATION_WAIT, weaponsFor } from '../js/logic.js';
+import { KINDS } from '../js/foes.js';
 
 function match(mode, n = 3, { random = () => 0, stations = false, drones = false } = {}) {
   const events = [], g = new Game((e) => events.push(e), random), ids = ['a', 'b', 'c', 'd'].slice(0, n);
   ids.forEach((id, i) => { g.join(id, id); g.setLook(id, [[i / 4, 0.5, 0.5, 1]]); g.setReady(id); });
-  g.setStations(stations); g.setDrones(drones);
+  g.setStations(stations); g.setFoes(drones ? KINDS : []);
   assert.ok(g.setMode(mode));
   assert.ok(g.start(0), g.missing());
   for (const p of g.players.values()) p.mission = null; // οι πόντοι τους έχουν δικό τους τεστ
