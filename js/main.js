@@ -18,6 +18,7 @@ import { Cloak } from './cloak.js';
 import { Tally, readStats, saveCup, saveDrones } from './stats.js';
 import { capture, keep, photos, clearPhotos, sharePhoto, lastStill } from './shots.js';
 import { fillScreen } from './fullview.js';
+import { needsView, startView } from './view.js';
 import { testing, setTesting, misses, tallyMisses, clearMisses, reason, keepMiss, shareMisses, speed, WHY } from './blackbox.js';
 
 const $ = (id) => document.getElementById(id);
@@ -46,7 +47,8 @@ let game = null, host = null, client = null;   // game και host υπάρχο�
 let code = '', state = null, stateAt = 0, visionState = 0, busy = false;
 const myLooks = new Map();                      // μπλούζες όπως τις είδε η δική μου κάμερα
 const vision = new Vision($('cam'));
-const fx = new Effects({ stage: $('stage'), cam: $('cam'), gun: $('gun'), body: $('gunbody'), scope: $('scope'), cross: $('cross'), grenade: $('nade'), canvas: $('fx'), world: [$('holes'), $('air'), $('drop'), $('body'), $('cloak')] });
+startView($('cam'), $('view'), needsView(navigator.userAgent, navigator.maxTouchPoints));
+const fx = new Effects({ stage: $('stage'), cam: $('cam'), gun: $('gun'), body: $('gunbody'), scope: $('scope'), cross: $('cross'), grenade: $('nade'), canvas: $('fx'), world: [$('view'), $('holes'), $('air'), $('drop'), $('body'), $('cloak')] });
 const marks = new Marks({ canvas: $('holes'), stage: $('stage'), video: $('cam'), zoom: () => (scoped ? WEAPONS[weapon].zoom : 1) });
 
 const arsenal = new Arsenal({ canvas: $('gl'), stage: $('stage'), video: $('cam'), pose: () => fx.pose });
@@ -93,7 +95,7 @@ function toast(text, ms = 3000) {
 }
 
 // ---------- Είσοδος ----------
-const VERSION = 'v24'; // φαίνεται κάτω στο μενού και σε κάθε σφάλμα, για να ξέρουμε από μια φωτογραφία ποια έκδοση τρέχει. Αλλάζει σε κάθε ανέβασμα, μαζί με αυτήν στο index.html.
+const VERSION = 'v25'; // φαίνεται κάτω στο μενού και σε κάθε σφάλμα, για να ξέρουμε από μια φωτογραφία ποια έκδοση τρέχει. Αλλάζει σε κάθε ανέβασμα, μαζί με αυτήν στο index.html.
 const page = $('version')?.textContent; // λείπει αν η σελίδα ήρθε παλιά από τη μνήμη και μόνο ο κώδικας είναι νέος
 if (page) $('version').textContent = VERSION;
 try { sessionStorage.removeItem('key'); } catch { /* ιδιωτική περιήγηση */ } // έμεινε από παλιά έκδοση

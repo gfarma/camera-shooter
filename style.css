@@ -27,7 +27,7 @@ h2 { font-weight: 800; font-size: 28px; }
 #play.tall { position: absolute; bottom: auto; } /* πίσω από τις μπάρες του Safari, δες js/fullview.js */
 html.room body { min-height: 300vh; } #play, #play * { touch-action: none; } #play.pan, #play.pan :not(button, button *, #deck) { touch-action: pan-y; }
 #stage { position: relative; flex: 1; min-height: 0; min-width: 0; overflow: hidden; background: #000; }
-#cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#cam, #view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #glow { position: absolute; inset: 0; visibility: hidden; opacity: 0; pointer-events: none; mix-blend-mode: color-dodge; background: radial-gradient(circle at 54% 58%, #b3a08a 0%, #a18e78 18%, #857360 38%, #5f5145 62%, #3a322b 85%, #2a2520 100%); }
 #cloak, #holes, #air, #drop, #body { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #hud, #scan { position: absolute; inset: 0; }
@@ -53,7 +53,7 @@ html.room body { min-height: 300vh; } #play, #play * { touch-action: none; } #pl
 #gunbody img { position: absolute; inset: 0; width: 100%; height: 100%; } #gunback, .open #gunimg.moves { visibility: hidden; } .open #gunback.moves { visibility: visible; }
 @keyframes breathe { 50% { translate: 0 .7%; } }
 #fx, #gl { inset: 0; width: 100%; height: 100%; } .live #hud > #gun, .live #nade, #play:not(.live) #gl { display: none; }
-#cam { transition: scale .12s; } .scoped #cam { scale: 3; } .scoped #gun, .scoped #cross > path:first-child, .scoped #cross > circle { visibility: hidden; }
+:is(#cam, #view) { transition: scale .12s; } .scoped :is(#cam, #view) { scale: 3; } .scoped #gun, .scoped #cross > path:first-child, .scoped #cross > circle { visibility: hidden; }
 #hud > #scope { display: none; left: 50%; top: 50%; width: min(96vw, 100%); max-height: 96%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 5px solid #000; box-shadow: 0 0 0 200vmax #000, inset 0 0 50px 14px #000c; } .scoped #hud > #scope { display: block; }
 #scope svg { width: 100%; height: 100%; fill: #000; stroke: #000; stroke-width: .7; } #scope .thick { stroke-width: 3; }
 .scoped #cross.enemy ~ #target { color: #ff5a4d; }
@@ -63,7 +63,7 @@ html.room body { min-height: 300vh; } #play, #play * { touch-action: none; } #pl
 #hud > #take { display: flex; align-items: center; gap: 10px; min-width: 76px; justify-content: center; } #take > :is(svg, img) { height: 34px; width: auto; } #take > .double { font-size: 34px; font-weight: 900; line-height: 1; } #take:not(.for-health) .health, #take:not(.for-ammo) .ammo, #take:not(.for-grenade) .grenade, #take:not(.for-double) .double, #takeWait:empty { display: none; }
 #hud > #pull { pointer-events: auto; touch-action: none; left: 50%; bottom: calc(210px + var(--safe-b)); width: 78px; height: 78px; margin-left: -39px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 0; color: #fff; z-index: 3; background: radial-gradient(circle, #23803bf2 0 60%, #0000 61%), conic-gradient(#fff calc(var(--k, 0) * 1turn), #0008 0); } #pull svg { width: 38px; fill: currentColor; } #pull .chev { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } #hud:has(#pull:not([hidden])) #take { display: none; }
 #danger { inset: 0; opacity: 0; box-shadow: inset 0 0 90px 26px #c4180c; } #danger.on { animation: pulse .85s ease-out infinite; } @keyframes pulse { 0% { opacity: .95; } 60% { opacity: .35; } }
-[data-side=zombie] :is(#cam, #cloak) { filter: sepia(.6) hue-rotate(52deg) saturate(2.1) contrast(1.15) brightness(.86); }
+[data-side=zombie] :is(#cam, #view, #cloak) { filter: sepia(.6) hue-rotate(52deg) saturate(2.1) contrast(1.15) brightness(.86); }
 #hurt, #blast { inset: 0; opacity: 0; } #hurt { background: radial-gradient(ellipse at center, #d3261b1f 25%, #c81a1073 62%, #8c0a04eb 100%); box-shadow: inset 0 0 70px 12px #7a0602cc; } #blast { background: radial-gradient(circle at 50% 55%, #fff, #ffc55a 25%, #ff6a10cc 55%, #3a1205aa 100%); }
 #cover { inset: 0; display: none; place-content: center; text-align: center; background: #14060490; color: #fff; padding: 20px; font-size: 28px; font-weight: 700; } #cover.on { display: grid; } #cover b { font-size: 130px; font-weight: 900; line-height: 1; } #cover.calm { background: #0c0e0999; } #cover.duel { background: #0c0e0970; } #cover.duel b { font-size: 92px; } #cover.fire { background: #1f8f3a99; } #cover.fire b { font-size: 150px; } #cover.won { background: #14521fb0; } #cover.lost { background: #5a1009b0; }
 
@@ -114,7 +114,7 @@ html.room body { min-height: 300vh; } #play, #play * { touch-action: none; } #pl
   #top { padding-left: calc(12px + var(--safe-l)); padding-right: calc(12px + var(--safe-r)); } #feed { left: calc(12px + var(--safe-l)); top: 74px; } #clock { font-size: 36px; } #ranks { font-size: 18px; min-width: 110px; }
   #hud > #pull { bottom: 14px; }
   #hud > #take { left: 54%; bottom: 66px; min-height: 48px; padding: 0 14px; font-size: 21px; } #hud > #scope { width: auto; height: 96%; } #toast { top: 62px; } #cover b { font-size: 96px; } #warn { top: 14%; }
-  .sheet { left: auto; top: 0; width: 280px; align-content: end; } [data-screen=scan] #cam, [data-screen=scan] #snap { width: calc(100% - 280px); } #frame { left: calc(50% - 140px); top: 50%; width: 24%; max-height: 80%; }
+  .sheet { left: auto; top: 0; width: 280px; align-content: end; } [data-screen=scan] :is(#cam, #view), [data-screen=scan] #snap { width: calc(100% - 280px); } #frame { left: calc(50% - 140px); top: 50%; width: 24%; max-height: 80%; }
 }
 @media (prefers-reduced-motion: reduce) { #blast { filter: brightness(.6); } }
 
