@@ -18,7 +18,7 @@ export function bands({ ua, standalone, screenW, screenH, innerW, innerH }) {
 export const barShows = ({ ua, standalone, innerW, innerH, full }) => !standalone && /iPhone/.test(ua) && /Version\/\d/.test(ua) && innerW > innerH && full - innerH > 12;
 
 export function fillScreen(play, hint, standalone) {
-  let on = false, full = 0, before = 0, from = 0, check = 0, fails = 0;
+  let on = false, full = 0, before = 0, from = 0, check = 0, fails = 0, hide = 0, was = false;
 
   // Όσο φαίνεται η μπάρα, η σελίδα από κάτω έχει χώρο να κυλήσει και το σύρσιμο περνά ως εκεί. Μόλις φύγει, κλειδώνει ώστε να μην ξαναβγεί κατά λάθος.
   const side = () => {
@@ -27,7 +27,10 @@ export function fillScreen(play, hint, standalone) {
     const shows = land && fails < 3 && barShows({ ua: navigator.userAgent, standalone, innerW: innerWidth, innerH: innerHeight, full: full || Math.min(screen.width, screen.height) });
     if (shows) root.add('room'); else if (!land) root.remove('room'); // αν μικρύνει η σελίδα μόλις κρυφτεί η μπάρα, το Safari την ξαναβγάζει
     play.classList.toggle('pan', shows);
-    hint.hidden = !shows;
+    if (shows !== was) { // η οδηγία φαίνεται λίγο και φεύγει, το σύρσιμο συνεχίζει να πιάνει και μετά
+      was = shows; hint.hidden = !shows; clearTimeout(hide);
+      if (shows) hide = setTimeout(() => { hint.hidden = true; }, 5000);
+    }
   };
   // Μετρά μόνο το δάχτυλο. Το γύρισμα του κινητού κυλά κι αυτό τη σελίδα, και δεν είναι σύρσιμο.
   // Αν τρία σύρσιμα δεν αλλάξουν τίποτα, αυτό το Safari δεν κρύβει τη μπάρα και σταματά να ρωτά. Αν έμεινε ένα κομμάτι της, αρκείται σε όσο κέρδισε.

@@ -95,7 +95,7 @@ function toast(text, ms = 3000) {
 }
 
 // ---------- Είσοδος ----------
-const VERSION = 'v25'; // φαίνεται κάτω στο μενού και σε κάθε σφάλμα, για να ξέρουμε από μια φωτογραφία ποια έκδοση τρέχει. Αλλάζει σε κάθε ανέβασμα, μαζί με αυτήν στο index.html.
+const VERSION = 'v26'; // φαίνεται κάτω στο μενού και σε κάθε σφάλμα, για να ξέρουμε από μια φωτογραφία ποια έκδοση τρέχει. Αλλάζει σε κάθε ανέβασμα, μαζί με αυτήν στο index.html.
 const page = $('version')?.textContent; // λείπει αν η σελίδα ήρθε παλιά από τη μνήμη και μόνο ο κώδικας είναι νέος
 if (page) $('version').textContent = VERSION;
 try { sessionStorage.removeItem('key'); } catch { /* ιδιωτική περιήγηση */ } // έμεινε από παλιά έκδοση
@@ -679,12 +679,13 @@ function beginMatch() {
   else if (side === 'wanted') say(L`Είσαι ο καταζητούμενος!`, true);
 }
 
-// Όρθιο κινητό: θυμίζει για λίγο ότι στο πλάι φαίνεται πιο πολύς χώρος δεξιά και αριστερά. Μόλις γυρίσει, το κρύβει το style.css.
-let tiltTimer;
+// Όρθιο κινητό: λέει μία φορά, για λίγο, ότι παίζει και στο πλάι. Δεν είναι υποχρεωτικό, οπότε δεν το ξαναλέει. Μόλις γυρίσει, το κρύβει το style.css.
+let tiltSaid = false;
 function askTilt() {
+  if (tiltSaid) return;
+  tiltSaid = true;
   $('tilt').hidden = false;
-  clearTimeout(tiltTimer);
-  tiltTimer = setTimeout(() => { $('tilt').hidden = true; }, 9000);
+  setTimeout(() => { $('tilt').hidden = true; }, 5000);
 }
 
 // Ο ρόλος αλλάζει μέσα στον αγώνα (ζόμπι, καταζητούμενος), και μαζί του τα όπλα.
